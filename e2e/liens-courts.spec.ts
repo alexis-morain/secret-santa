@@ -182,3 +182,37 @@ test('lien court : serveur injoignable, puis réessayer ; lien effacé ou inconn
   await expect(q.getByRole('heading', { name: 'Ce lien a expiré ou a été effacé' })).toBeVisible()
   await page.goto(ACCUEIL)
 })
+
+test('serveur qui refuse le tirage (4xx) : liens longs et message exact', async ({ page }) => {
+  await page.route('**/secretsanta/api/tirages', (route) =>
+    route.fulfill({
+      status: 400,
+      contentType: 'application/json',
+      body: '{"erreur":"requete-invalide"}',
+    }),
+  )
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await tirer(page, { noms: NOMS.slice(0, 3) })
+  await expect(
+    page.getByText(/Le serveur a refusé ce tirage : des liens plus longs ont été utilisés/),
+  ).toBeVisible()
+  await expect(page.getByText(/injoignable ou occupé/)).toHaveCount(0)
+  expect((await liens(page, NOMS.slice(0, 3))).get('Alice')).toContain('#1.')
+})
+
+test('un texte chiffré publié a la même taille pour des prénoms de longueurs différentes', async ({
+  page,
+}) => {
+  const tailles: number[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/secretsanta/api/tirages')) {
+      const { missions } = JSON.parse(r.postData() ?? '{}') as { missions: string[] }
+      tailles.push(...missions.map((m) => m.length))
+    }
+  })
+  await tirer(page, { noms: ['Al', 'Bo', 'Marie-Charlotte Delacroix-Beaumont'] })
+  expect(tailles).toHaveLength(3)
+  expect(new Set(tailles).size).toBe(1)
+  // 256 octets de clair + vecteur 12 + étiquette 16 = 284 octets, soit 379 caractères en base64url.
+  expect(tailles[0]).toBe(379)
+})

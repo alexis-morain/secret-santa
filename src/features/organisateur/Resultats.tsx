@@ -52,7 +52,7 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder }: P
       <p className="chapo">{t.chapo}</p>
       {tirage.repli && (
         <p className="aide" role="status">
-          {t.repli}
+          {tirage.repli === 'refuse' ? t.repliRefuse : t.repliInjoignable}
         </p>
       )}
       <p className="compteur" aria-live="polite">

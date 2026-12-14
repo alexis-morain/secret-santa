@@ -45,3 +45,8 @@ export function dateAcceptee(date: string, maintenant: number): string | undefin
   if (debut > maintenant + 790 * JOUR) return undefined
   return date
 }
+
+/** Quand le serveur effacera le tirage : 30 jours après la fin de l'événement, sinon 90 jours après la création. */
+export function echeanceServeur(date: string | undefined, maintenant: number): number {
+  return date === undefined ? maintenant + 90 * JOUR : Date.parse(`${date}T00:00:00Z`) + 31 * JOUR
+}

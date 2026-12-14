@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { dateAcceptee, fragmentCourt, lireFragmentCourt, rangEnTexte } from './liensCourts'
+import {
+  dateAcceptee,
+  echeanceServeur,
+  fragmentCourt,
+  lireFragmentCourt,
+  rangEnTexte,
+} from './liensCourts'
 
 const ID = 'AbCdEf_-'
 const CLE = 'k'.repeat(22)
@@ -58,5 +64,11 @@ describe('format des liens courts « #2. »', () => {
     expect(dateAcceptee('', maintenant)).toBeUndefined()
     expect(dateAcceptee('2026-13-40', maintenant)).toBeUndefined()
     expect(dateAcceptee('24/12/2026', maintenant)).toBeUndefined()
+  })
+
+  it('connaît la date d’effacement du serveur : 30 jours après l’événement, ou 90 jours après sans date', () => {
+    const maintenant = Date.parse('2026-12-14T10:00:00Z')
+    expect(echeanceServeur('2026-12-24', maintenant)).toBe(Date.parse('2027-01-24T00:00:00Z'))
+    expect(echeanceServeur(undefined, maintenant)).toBe(maintenant + 90 * 86_400_000)
   })
 })

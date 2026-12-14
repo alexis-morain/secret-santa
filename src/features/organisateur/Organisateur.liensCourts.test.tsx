@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { dechiffrerMission, dechiffrerMissionCourte } from '../../crypto/lienChiffre'
@@ -11,19 +11,24 @@ import { Organisateur } from './Organisateur'
 const NOMS = ['Alice', 'Bob', 'Chloé', 'David']
 
 /** Un faux serveur qui garde les textes comme le vrai : par id et rang. */
-function serveur(options: { echec?: boolean } = {}) {
+function serveur(options: { echec?: boolean | 'refuse'; suppressionEchoue?: boolean } = {}) {
   const gardes = new Map<string, string[]>()
   let n = 0
   const client = {
     publier: vi.fn(async (missions: readonly string[], date?: string) => {
       void date
-      if (options.echec) throw new ErreurTirages('injoignable')
+      if (options.echec)
+        throw new ErreurTirages(options.echec === 'refuse' ? 'refuse' : 'injoignable')
       n += 1
       const id = `Id${String(n).padStart(6, '0')}`
       gardes.set(id, [...missions])
       return { id, jetonSuppression: `jeton-${n}` }
     }),
-    supprimer: vi.fn(async (id: string) => void gardes.delete(id)),
+    supprimer: vi.fn(async (id: string) => {
+      if (options.suppressionEchoue) return false
+      gardes.delete(id)
+      return true
+    }),
     lire: vi.fn(),
   }
   return { client, gardes }
@@ -58,6 +63,7 @@ async function lienDe(user: ReturnType<typeof userEvent.setup>, nom: string) {
 }
 
 beforeEach(() => localStorage.clear())
+afterEach(() => vi.restoreAllMocks())
 
 describe('liens courts produits par l’écran organisateur', () => {
   it('publie les textes chiffrés et donne à chacun un lien court qui se déchiffre ici', async () => {
@@ -100,7 +106,8 @@ describe('liens courts produits par l’écran organisateur', () => {
     const { client } = serveur()
     await tirer(client)
     const groupe = chargerGroupe(localStorage)
-    expect(groupe.tirage?.serveur).toEqual({ id: 'Id000001', jeton: 'jeton-1' })
+    expect(groupe.tirage?.serveur).toMatchObject({ id: 'Id000001', jeton: 'jeton-1' })
+    expect(typeof groupe.tirage?.serveur?.expire).toBe('number')
     expect(localStorage.getItem(CLE_GROUPE)).toContain('Id000001')
   })
 
@@ -200,7 +207,7 @@ describe('repli sur les liens longs', () => {
       expect(mission?.de).toBe(nom)
     }
     expect(chargerGroupe(localStorage).tirage?.serveur).toBeUndefined()
-    expect(chargerGroupe(localStorage).tirage?.repli).toBe(true)
+    expect(chargerGroupe(localStorage).tirage?.repli).toBe('injoignable')
   })
 
   it('un lien long n’a rien à supprimer : refaire ne contacte pas le serveur', async () => {
@@ -209,5 +216,124 @@ describe('repli sur les liens longs', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await user.click(screen.getByRole('button', { name: 'Refaire le tirage' }))
     expect(client.supprimer).not.toHaveBeenCalled()
+  })
+})
+
+describe('causes du repli', () => {
+  it('serveur injoignable ou occupé : repli avec ce message', async () => {
+    const { client } = serveur({ echec: true })
+    await tirer(client)
+    expect(await screen.findByText(/serveur injoignable ou occupé/)).toBeInTheDocument()
+    expect(screen.queryByText(/a refusé ce tirage/)).not.toBeInTheDocument()
+  })
+
+  it('serveur qui refuse (4xx) : repli aussi, avec le message exact', async () => {
+    const { client } = serveur({ echec: 'refuse' })
+    const user = await tirer(client)
+    expect(
+      await screen.findByText(
+        /Le serveur a refusé ce tirage : des liens plus longs ont été utilisés/,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/injoignable ou occupé/)).not.toBeInTheDocument()
+    expect((await lienDe(user, 'Alice')).includes('#1.')).toBe(true)
+    expect(chargerGroupe(localStorage).tirage?.repli).toBe('refuse')
+  })
+
+  it('erreur de chiffrement : un message d’erreur, pas « injoignable », et pas de tirage', async () => {
+    const { client } = serveur()
+    const user = userEvent.setup()
+    render(
+      <ContexteTirages.Provider value={client as ClientTirages}>
+        <Organisateur />
+      </ContexteTirages.Provider>,
+    )
+    const champ = screen.getByLabelText('Nom du participant')
+    for (const nom of NOMS) await user.type(champ, `${nom}{Enter}`)
+    vi.spyOn(crypto.subtle, 'generateKey').mockRejectedValue(new Error('pas de WebCrypto'))
+    await user.click(screen.getByRole('button', { name: /Lancer le tirage/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/ne sait pas chiffrer/)
+    expect(screen.queryByText(/Tirage prêt/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/injoignable ou occupé/)).not.toBeInTheDocument()
+    expect(client.publier).not.toHaveBeenCalled()
+  })
+})
+
+describe('refaire, effacer : ce que l’organisateur apprend avant de confirmer', () => {
+  it('refaire un tirage publié : les liens envoyés cesseront de fonctionner', async () => {
+    const { client } = serveur()
+    const user = await tirer(client)
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await user.click(screen.getByRole('button', { name: 'Refaire le tirage' }))
+    expect(confirmer.mock.calls[0]?.[0]).toMatch(/cesseront de fonctionner/)
+    expect(confirmer.mock.calls[0]?.[0]).toMatch(/lien expiré ou effacé/)
+  })
+
+  it('refaire un tirage en repli : l’ancien texte (les liens longs montrent l’ancienne cible)', async () => {
+    const { client } = serveur({ echec: true })
+    const user = await tirer(client)
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await user.click(screen.getByRole('button', { name: 'Refaire le tirage' }))
+    expect(confirmer.mock.calls[0]?.[0]).toMatch(/montreront encore l’ancienne cible/)
+    expect(confirmer.mock.calls[0]?.[0]).not.toMatch(/cesseront de fonctionner/)
+  })
+
+  it('effacer un groupe publié : dit que le tirage est supprimé du serveur et que les liens ne marcheront plus', async () => {
+    const { client } = serveur()
+    const user = await tirer(client)
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await user.click(screen.getByRole('button', { name: 'Effacer ce groupe' }))
+    expect(confirmer.mock.calls[0]?.[0]).toMatch(/supprimé du serveur/)
+    expect(confirmer.mock.calls[0]?.[0]).toMatch(/ne marcheront plus/)
+  })
+
+  it('effacer un groupe sans tirage publié : le texte d’avant, sans parler du serveur', async () => {
+    const { client } = serveur({ echec: true })
+    const user = await tirer(client)
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await user.click(screen.getByRole('button', { name: 'Effacer ce groupe' }))
+    expect(confirmer.mock.calls[0]?.[0]).toMatch(/Effacer ce groupe de ce navigateur/)
+    expect(confirmer.mock.calls[0]?.[0]).not.toMatch(/serveur/)
+  })
+
+  it('si la suppression côté serveur échoue, le dit avec la date d’effacement automatique', async () => {
+    const { client } = serveur({ suppressionEchoue: true })
+    const user = await tirer(client)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await user.click(screen.getByRole('button', { name: 'Effacer ce groupe' }))
+    expect(
+      await screen.findByText(
+        /n’a pas pu être joint : le tirage y sera effacé automatiquement le .*20\d\d/,
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('suppression réussie : aucun avertissement', async () => {
+    const { client } = serveur()
+    const user = await tirer(client)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await user.click(screen.getByRole('button', { name: 'Refaire le tirage' }))
+    await screen.findByRole('button', { name: /Lancer le tirage/ })
+    expect(screen.queryByText(/effacé automatiquement/)).not.toBeInTheDocument()
+  })
+})
+
+describe('l’écran de tirage dit ce que le serveur garde', () => {
+  it('une ligne avant « Lancer le tirage »', async () => {
+    const user = userEvent.setup()
+    render(
+      <ContexteTirages.Provider value={serveur().client as unknown as ClientTirages}>
+        <Organisateur />
+      </ContexteTirages.Provider>,
+    )
+    const champ = screen.getByLabelText('Nom du participant')
+    await user.type(champ, 'Alice{Enter}')
+    await user.type(champ, 'Bob{Enter}')
+    const ligne = screen.getByText(
+      /le tirage chiffré est gardé par le serveur jusqu’à 30 jours après l’événement/,
+    )
+    const bouton = screen.getByRole('button', { name: 'Lancer le tirage' })
+    expect(ligne.compareDocumentPosition(bouton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(ligne).toHaveTextContent(/raccourcir les liens/)
   })
 })
