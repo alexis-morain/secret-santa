@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Evenement } from '../../domain/evenement'
 import { tirer, verifierFaisable, type Exclusion } from '../../domain/tirage'
 import { exclusionsDepuisEmpreintes } from '../../crypto/empreintes'
-import { creerFichier, lireFichier } from './fichierGroupe'
+import { creerFichier, lireFichier, TAILLE_MAX } from './fichierGroupe'
 import { retirerExclusionsDe } from '../../domain/exclusions'
 import { ajouterParticipant } from '../../domain/noms'
 import { Exclusions } from './Exclusions'
@@ -34,6 +34,7 @@ export function Organisateur() {
   const [enCours, setEnCours] = useState(false)
   const [erreurChiffrement, setErreurChiffrement] = useState(false)
   const [erreurFichier, setErreurFichier] = useState<string | null>(null)
+  const [messageReprise, setMessageReprise] = useState<string | null>(null)
   const [exclusionsPassees, setExclusionsPassees] = useState<Exclusion[]>([])
 
   const [stockageRefuse, setStockageRefuse] = useState(false)
@@ -56,24 +57,31 @@ export function Organisateur() {
   const modifierEvenement = (champ: keyof Evenement, valeur: string) =>
     setGroupe((g) => ({ ...g, evenement: { ...g.evenement, [champ]: valeur } }))
 
-  // Paires des années passées à éviter, recalculées quand le groupe change.
+  // Seul le dernier tirage est évité (« l'an dernier ») : cumuler les années
+  // rendrait vite le tirage impossible dans un petit groupe.
+  const dernier = [...passes].sort((a, b) => a.date.localeCompare(b.date)).at(-1)
+
+  // Paires de l'an dernier à éviter, recalculées quand le groupe change.
   useEffect(() => {
     let actif = true
-    const calcul = eviterPasses
-      ? exclusionsDepuisEmpreintes(participants, passes)
-      : Promise.resolve<Exclusion[]>([])
+    const calcul =
+      eviterPasses && dernier
+        ? exclusionsDepuisEmpreintes(participants, dernier)
+        : Promise.resolve<Exclusion[]>([])
     void calcul.then((liste) => {
       if (actif) setExclusionsPassees(liste)
     })
     return () => {
       actif = false
     }
-  }, [participants, passes, eviterPasses])
+  }, [participants, dernier, eviterPasses])
 
   const exclusionsDuTirage = eviterPasses ? [...exclusions, ...exclusionsPassees] : exclusions
 
   // Vérifié à chaque changement : on sait que le tirage est impossible avant de cliquer.
   const echec = participants.length >= 2 ? verifierFaisable(participants, exclusionsDuTirage) : null
+  const bloqueParAnDernier =
+    echec !== null && eviterPasses && verifierFaisable(participants, exclusions) === null
 
   const ajouterSaisie = () => {
     const ajout = ajouterParticipant(participants, nom)
@@ -95,13 +103,14 @@ export function Organisateur() {
 
   const lancerTirage = async () => {
     if (enCours) return
-    // Recalculées ici : le tirage ne dépend pas d'un calcul encore en cours.
-    const passees = eviterPasses ? await exclusionsDepuisEmpreintes(participants, passes) : []
-    const resultat = tirer(participants, [...exclusions, ...passees], hasardCrypto)
-    if (!resultat.ok) return
     setEnCours(true)
     setErreurChiffrement(false)
     try {
+      // Recalculées ici : le tirage ne dépend pas d'un calcul encore en cours.
+      const passees =
+        eviterPasses && dernier ? await exclusionsDepuisEmpreintes(participants, dernier) : []
+      const resultat = tirer(participants, [...exclusions, ...passees], hasardCrypto)
+      if (!resultat.ok) return
       // Liens chiffrés tout de suite : le partage au clic reste synchrone (exigé par Safari).
       const paires = await Promise.all(
         resultat.paires.map(async (paire) => ({
@@ -127,12 +136,20 @@ export function Organisateur() {
     const adresse = URL.createObjectURL(new Blob([texte], { type: 'application/json' }))
     const lien = document.createElement('a')
     lien.href = adresse
-    lien.download = `secret-santa-${new Date().getFullYear()}.json`
+    lien.download = `secret-santa-${(groupe.evenement.date || new Date().toISOString()).slice(0, 4)}.json`
+    // Dans la page le temps du clic : Safari sur iPhone ne télécharge pas sinon.
+    document.body.append(lien)
     lien.click()
-    setTimeout(() => URL.revokeObjectURL(adresse), 1000)
+    lien.remove()
+    setTimeout(() => URL.revokeObjectURL(adresse), 30_000)
   }
 
   const reprendre = async (fichier: File) => {
+    setMessageReprise(null)
+    if (fichier.size > TAILLE_MAX) {
+      setErreurFichier(t.fichierTropGros)
+      return
+    }
     const lecture = lireFichier(await fichier.text())
     if (!lecture.ok) {
       setErreurFichier(lecture.raison === 'version' ? t.fichierVersion : t.fichierIllisible)
@@ -141,6 +158,8 @@ export function Organisateur() {
     if (!estVide(groupe) && !window.confirm(t.confirmerRemplacer)) return
     setErreurFichier(null)
     setGroupe(lecture.groupe)
+    const annee = [...lecture.groupe.passes].sort((a, b) => a.date.localeCompare(b.date)).at(-1)
+    setMessageReprise(t.repris(lecture.groupe.participants.length, annee?.date.slice(0, 4) ?? null))
   }
 
   const effacer = () => {
@@ -261,6 +280,11 @@ export function Organisateur() {
               />
             )}
           </Champ>
+          {messageReprise && (
+            <p className="message-succes" role="status">
+              {messageReprise}
+            </p>
+          )}
         </section>
 
         <div>
@@ -324,12 +348,9 @@ export function Organisateur() {
                 />
                 {t.eviter}
               </label>
-              {eviterPasses && (
+              {eviterPasses && dernier && (
                 <p className="aide">
-                  {t.eviterAide(
-                    exclusionsPassees.length,
-                    passes.map((p) => p.date.slice(0, 4)),
-                  )}
+                  {t.eviterAide(exclusionsPassees.length, dernier.date.slice(0, 4))}
                 </p>
               )}
             </div>
@@ -344,7 +365,7 @@ export function Organisateur() {
               )}
               {echec && (
                 <p className="message-erreur" role="alert">
-                  {messageEchec(echec, textes)}
+                  {messageEchec(echec, textes)} {bloqueParAnDernier && t.eviterBloque}
                 </p>
               )}
               <Bouton
@@ -359,6 +380,13 @@ export function Organisateur() {
         </div>
       </div>
 
+      {participants.length > 0 && (
+        <div className="pied-actions">
+          <Bouton variante="discret" onClick={() => void garder()}>
+            {t.telecharger}
+          </Bouton>
+        </div>
+      )}
       {piedDeGroupe}
     </>
   )

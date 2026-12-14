@@ -32,22 +32,15 @@ export async function empreintesDesPaires(
   return Promise.all(paires.map((p) => empreinte(sel, p.de, p.pour)))
 }
 
-/** Les paires passées qui concernent les participants de cette année, en exclusions. */
+/** Les paires d'un tirage passé qui concernent les participants de cette année, en exclusions. */
 export async function exclusionsDepuisEmpreintes(
   participants: readonly string[],
-  passes: readonly TiragePasse[],
+  passe: TiragePasse,
 ): Promise<Exclusion[]> {
-  const exclusions: Exclusion[] = []
-  for (const de of participants) {
-    for (const pour of participants) {
-      if (cleNom(de) === cleNom(pour)) continue
-      for (const { sel, empreintes } of passes) {
-        if (empreintes.includes(await empreinte(sel, de, pour))) {
-          exclusions.push({ de, pour })
-          break
-        }
-      }
-    }
-  }
-  return exclusions
+  const connues = new Set(passe.empreintes)
+  const candidates = participants.flatMap((de) =>
+    participants.filter((pour) => cleNom(de) !== cleNom(pour)).map((pour) => ({ de, pour })),
+  )
+  const empreintes = await Promise.all(candidates.map((p) => empreinte(passe.sel, p.de, p.pour)))
+  return candidates.filter((_, i) => connues.has(empreintes[i] ?? ''))
 }

@@ -127,7 +127,7 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder }: P
       </div>
 
       <div className="bloc-soiree">
-        <h2>{t.garder}</h2>
+        <h2>{t.anProchain}</h2>
         <p className="aide">{t.garderAide}</p>
         <Bouton variante="secondaire" onClick={onGarder}>
           {t.garder}

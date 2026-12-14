@@ -28,10 +28,11 @@ describe('empreintes des paires passées', () => {
   it('redonnent les paires passées comme exclusions, pour les participants de cette année', async () => {
     const sel = nouveauSel()
     const empreintes = await empreintesDesPaires(paires, sel)
-    const exclusions = await exclusionsDepuisEmpreintes(
-      ['alice', 'Bob', 'Chloé', 'David'],
-      [{ date: '2025-12-21', sel, empreintes }],
-    )
+    const exclusions = await exclusionsDepuisEmpreintes(['alice', 'Bob', 'Chloé', 'David'], {
+      date: '2025-12-21',
+      sel,
+      empreintes,
+    })
     expect(exclusions).toEqual([
       { de: 'alice', pour: 'Bob' },
       { de: 'Bob', pour: 'Chloé' },

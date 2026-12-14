@@ -36,13 +36,48 @@ describe('fichier du groupe (tirages récurrents)', () => {
     expect(relu.groupe.eviterPasses).toBe(true)
   })
 
-  it('cumule les années : les tirages passés du fichier restent avec le nouveau', async () => {
-    const an1 = lireFichier(await creerFichier(groupe, new Date('2025-12-21')))
+  it('garde l’historique des années, le tirage daté du jour de l’événement', async () => {
+    const an1 = lireFichier(await creerFichier(groupe, new Date('2026-12-28')))
     if (!an1.ok) throw new Error(an1.raison)
-    const an2 = { ...an1.groupe, tirage: groupe.tirage }
-    const relu = lireFichier(await creerFichier(an2, new Date('2026-12-21')))
+    expect(an1.groupe.passes.map((p) => p.date)).toEqual(['2026-12-21'])
+    const an2 = {
+      ...an1.groupe,
+      evenement: { ...an1.groupe.evenement, date: '2027-12-20' },
+      tirage: groupe.tirage,
+    }
+    const relu = lireFichier(await creerFichier(an2, new Date('2027-12-20')))
     if (!relu.ok) throw new Error(relu.raison)
-    expect(relu.groupe.passes).toHaveLength(2)
+    expect(relu.groupe.passes.map((p) => p.date)).toEqual(['2026-12-21', '2027-12-20'])
+  })
+
+  it('ne compte pas deux fois un tirage gardé deux fois ou refait le même jour', async () => {
+    const premier = lireFichier(await creerFichier(groupe, new Date('2026-12-21')))
+    if (!premier.ok) throw new Error(premier.raison)
+    const encore = { ...groupe, passes: premier.groupe.passes }
+    const relu = lireFichier(await creerFichier(encore, new Date('2026-12-21')))
+    if (!relu.ok) throw new Error(relu.raison)
+    expect(relu.groupe.passes).toHaveLength(1)
+  })
+
+  it('refuse un fichier hors bornes et ne garde que les champs connus', async () => {
+    const trop = JSON.stringify({
+      format: 'secret-santa/groupe',
+      version: 1,
+      evenement: { date: '', lieu: '', budget: '', notes: '' },
+      participants: Array.from({ length: 101 }, (_, i) => `P${i}`),
+      exclusions: [],
+      passes: [],
+    })
+    expect(lireFichier(trop)).toEqual({ ok: false, raison: 'illisible' })
+    const fichier = JSON.parse(await creerFichier(groupe, new Date('2026-12-21'))) as Record<
+      string,
+      unknown
+    >
+    const lu = lireFichier(
+      JSON.stringify({ ...fichier, evenement: { ...groupe.evenement, intrus: 'x' }, autre: 1 }),
+    )
+    if (!lu.ok) throw new Error(lu.raison)
+    expect(Object.keys(lu.groupe.evenement).sort()).toEqual(['budget', 'date', 'lieu', 'notes'])
   })
 
   it('refuse un fichier qui n’est pas un groupe Secret Santa, en disant pourquoi', () => {

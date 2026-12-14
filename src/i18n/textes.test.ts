@@ -12,7 +12,8 @@ function aplatir(objet: object, prefixe = ''): Map<string, string> {
         blocage: [['Alice', 'Bob'], ['Chloé']],
         compteur: [2, 6],
         formaterDate: ['2026-12-24'],
-        eviterAide: [2, ['2024', '2025']],
+        eviterAide: [2, '2025'],
+        repris: [6, '2025'],
       }
       const args = exemples[cle] ?? ['Alice', 'Bob']
       sortie.set(chemin, String((valeur as (...a: unknown[]) => unknown)(...args)))
