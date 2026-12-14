@@ -14,7 +14,7 @@ Ce projet a été conçu pour offrir une expérience utilisateur fluide, sans in
   - Configuration des détails de l'événement (Date, Lieu, Budget, Notes).
   - Algorithme de tirage au sort intelligent (empêche de se tirer soi-même).
 - **🔗 Partage Simplifié :** Génération de liens uniques pour chaque participant. Aucune base de données n'est utilisée ; les données sont encodées et sécurisées directement dans l'URL.
-- **🎁 Page de Révélation (Reveal) :** Une page dédiée pour les invités avec animation d'ouverture de cadeau et affichage des détails de l'événement.
+- **🎁 Page de Révélation :** Une page dédiée pour les invités avec animation d'ouverture de cadeau et affichage des détails de l'événement.
 - **📱 100% Responsive :** Fonctionne parfaitement sur mobile et ordinateur.
 
 ## 🚀 Technologies Utilisées
@@ -28,11 +28,11 @@ Ce projet est une Single Page Application (SPA) construite avec :
 
 ## 📂 Structure du Projet
 
-- `/src` : Contient tout le code source React.
-  - `App.jsx` : Logique principale (Admin) et routage simple.
-  - `Reveal.jsx` : Page de révélation du cadeau.
-  - `santaLogic.js` : Algorithme de mélange (Fisher-Yates) et attribution.
-  - `App.css` : Styles globaux, animations de neige et design des cartes.
+- `src/domain/` : règles métier pures (tirage, événement), sans dépendance à l'interface.
+- `src/crypto/` : fabrication et lecture des liens partagés.
+- `src/features/` : écrans (organisateur, révélation) et composants communs.
+- `src/i18n/` : formats propres à la langue (dates).
+- `src/App.tsx` : choisit l'écran selon l'URL.
 
 ## 🛡️ Comment ça marche techniquement ?
 
