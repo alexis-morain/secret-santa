@@ -1360,3 +1360,8 @@ button:disabled {
 .messagerie .aide {
   margin-bottom: 1rem;
 }
+
+/* L'aide sous les étiquettes des inscrits ne les touche pas. */
+.chapeau + .aide {
+  margin-top: 1.5rem;
+}

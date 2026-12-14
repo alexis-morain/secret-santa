@@ -13,9 +13,12 @@ import { PiedDePage } from '../commun/PiedDePage'
 import { images } from '../commun/images'
 import { useTextes } from '../../i18n/contexte'
 import { ModeSoiree } from '../soiree/ModeSoiree'
-import { hasardCrypto } from '../../domain/hasard'
+import { hasardCrypto, melanger } from '../../domain/hasard'
 import { messageEchec } from './messages'
-import { chiffrerMission } from '../../crypto/lienChiffre'
+import { chiffrerMission, chiffrerMissionCourte } from '../../crypto/lienChiffre'
+import { useTirages } from '../commun/contexteTirages'
+import { dateAcceptee, echeanceServeur, fragmentCourt } from '../commun/liensCourts'
+import { ErreurTirages } from '../commun/tirages'
 import { adresseLien } from '../commun/adresses'
 import {
   chargerGroupe,
@@ -27,11 +30,13 @@ import {
   envieDe,
   sauverGroupe,
   type Groupe,
+  type TirageFait,
 } from './groupe'
 
 export function Organisateur() {
   const textes = useTextes()
   const t = textes.organisateur
+  const tirages = useTirages()
   const [groupe, setGroupe] = useState<Groupe>(() => chargerGroupe(localStorage))
   const { evenement, participants, exclusions, tirage, passes, eviterPasses, envies } = groupe
   const [nom, setNom] = useState('')
@@ -43,6 +48,8 @@ export function Organisateur() {
   const [exclusionsPassees, setExclusionsPassees] = useState<Exclusion[]>([])
 
   const [stockageRefuse, setStockageRefuse] = useState(false)
+  // La suppression côté serveur n'a pas abouti : on le dit, avec la date d'effacement automatique.
+  const [avertissement, setAvertissement] = useState<string | null>(null)
 
   // Chaque changement est gardé dans le navigateur : un rechargement ne perd rien.
   useEffect(() => {
@@ -111,6 +118,7 @@ export function Organisateur() {
     if (enCours) return
     setEnCours(true)
     setErreurChiffrement(false)
+    setAvertissement(null)
     try {
       // Recalculées ici : le tirage ne dépend pas d'un calcul encore en cours.
       const passees =
@@ -118,19 +126,54 @@ export function Organisateur() {
       const resultat = tirer(participants, [...exclusions, ...passees], hasardCrypto)
       if (!resultat.ok) return
       // Liens chiffrés tout de suite : le partage au clic reste synchrone (exigé par Safari).
-      const paires = await Promise.all(
-        resultat.paires.map(async (paire) => {
-          // L'idée est figée au tirage : le lien et le mode soirée montrent la même.
-          const envie = nettoyerEnvie(envieDe(envies, paire.pour))
-          const mission = { ...paire, ...evenement, ...(envie && { envie }) }
-          return {
-            ...paire,
-            ...(envie && { envie }),
-            lien: adresseLien(await chiffrerMission(mission), textes.langue),
-          }
-        }),
-      )
-      modifier({ tirage: { paires, envoyes: [], vus: [], soiree: false } })
+      // L'idée est figée au tirage : le lien et le mode soirée montrent la même.
+      const missions = resultat.paires.map((paire) => {
+        const envie = nettoyerEnvie(envieDe(envies, paire.pour))
+        return { paire, envie, mission: { ...paire, ...evenement, ...(envie && { envie }) } }
+      })
+      const lien = (fragment: string) => adresseLien(fragment, textes.langue)
+      let serveur: TirageFait['serveur']
+      let repli: TirageFait['repli']
+      let liens: string[]
+      // Chaque mission est chiffrée ici avec sa propre clé ; le serveur ne garde que les textes.
+      // Un échec ici est une erreur de chiffrement (navigateur), pas une panne du serveur.
+      const courtes = await Promise.all(missions.map((m) => chiffrerMissionCourte(m.mission)))
+      try {
+        // Le rang ne suit pas l'ordre de la liste : il ne dit rien de la place de chacun.
+        const ordre = melanger(courtes.map((_, i) => i))
+        const date = dateAcceptee(evenement.date, Date.now())
+        const publie = await tirages.publier(
+          ordre.map((i) => courtes[i]?.donnees ?? ''),
+          date,
+        )
+        serveur = {
+          id: publie.id,
+          jeton: publie.jetonSuppression,
+          expire: echeanceServeur(date, Date.now()),
+        }
+        liens = courtes.map((c, i) =>
+          lien(fragmentCourt({ id: publie.id, rang: ordre.indexOf(i), cle: c.cle })),
+        )
+      } catch (e) {
+        // Repli sans perte : les liens longs « #1. » marchent sans serveur.
+        repli = e instanceof ErreurTirages && e.code === 'refuse' ? 'refuse' : 'injoignable'
+        liens = await Promise.all(missions.map(async (m) => lien(await chiffrerMission(m.mission))))
+      }
+      const paires = missions.map(({ paire, envie }, i) => ({
+        ...paire,
+        ...(envie && { envie }),
+        lien: liens[i] ?? '',
+      }))
+      modifier({
+        tirage: {
+          paires,
+          envoyes: [],
+          vus: [],
+          soiree: false,
+          ...(serveur && { serveur }),
+          ...(repli && { repli }),
+        },
+      })
     } catch {
       setErreurChiffrement(true)
     } finally {
@@ -138,9 +181,25 @@ export function Organisateur() {
     }
   }
 
+  /**
+   * L'ancien tirage quitte le serveur, sans faire attendre l'écran. Si le serveur n'est pas
+   * joint, l'alarme du serveur l'effacera : on dit quand.
+   */
+  const supprimerSurServeur = () => {
+    const serveur = tirage?.serveur
+    if (!serveur) return
+    void tirages.supprimer(serveur.id, serveur.jeton).then((fait) => {
+      if (fait) return
+      const jour = new Date(serveur.expire).toISOString().slice(0, 10)
+      setAvertissement(t.suppressionEchouee(textes.evenement.formaterDate(jour)))
+    })
+  }
+
   const refaireTirage = () => {
-    const ok = window.confirm(t.confirmerRefaire)
-    if (ok) modifier({ tirage: null })
+    const ok = window.confirm(tirage?.serveur ? t.confirmerRefaireServeur : t.confirmerRefaire)
+    if (!ok) return
+    supprimerSurServeur()
+    modifier({ tirage: null })
   }
 
   const garder = async () => {
@@ -168,6 +227,7 @@ export function Organisateur() {
       return
     }
     if (!estVide(groupe) && !window.confirm(t.confirmerRemplacer)) return
+    supprimerSurServeur()
     setErreurFichier(null)
     setGroupe(lecture.groupe)
     const annee = [...lecture.groupe.passes].sort((a, b) => a.date.localeCompare(b.date)).at(-1)
@@ -175,8 +235,9 @@ export function Organisateur() {
   }
 
   const effacer = () => {
-    const ok = window.confirm(t.confirmerEffacer)
+    const ok = window.confirm(tirage?.serveur ? t.confirmerEffacerServeur : t.confirmerEffacer)
     if (!ok) return
+    supprimerSurServeur()
     effacerGroupe(localStorage)
     setGroupe(GROUPE_VIDE)
     setNom('')
@@ -195,13 +256,18 @@ export function Organisateur() {
             onQuitter={() => modifier({ tirage: { ...tirage, soiree: false } })}
           />
         </div>
-        <PiedDePage />
+        <PiedDePage mode="soiree" />
       </>
     )
   }
 
   const piedDeGroupe = (
     <>
+      {avertissement && (
+        <p className="message-erreur" role="status">
+          {avertissement}
+        </p>
+      )}
       {stockageRefuse && (
         <p className="message-erreur" role="status">
           {t.stockageRefuse}
@@ -437,6 +503,7 @@ export function Organisateur() {
 
               {participants.length > 1 && (
                 <div className="zone-tirage">
+                  <p className="aide">{t.tirageServeur}</p>
                   {erreurChiffrement && (
                     <p className="message-erreur" role="alert">
                       {t.navigateurSansChiffrement}

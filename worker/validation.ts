@@ -16,6 +16,10 @@ export const BORNES = {
   /** Un champ chiffré fait au moins vecteur (12) + étiquette (16) octets. */
   octetsChiffreMin: 28,
   joursAvantEvenementMax: 800,
+  /** Liens courts : jusqu'à 100 missions de 4 Ko de clair rempli, soit 4124 octets chiffrés (5499 caractères en base64url). */
+  missionsMax: 100,
+  chaineMission: 5499,
+  corpsTiragesOctets: 600 * 1024,
 } as const
 
 export class ErreurHttp extends Error {
@@ -33,6 +37,8 @@ const refuser = (code = 'requete-invalide'): never => {
 }
 
 export const IDENTIFIANT_GROUPE = /^[A-Za-z0-9_-]{22}$/
+export const IDENTIFIANT_TIRAGE = /^[A-Za-z0-9_-]{8}$/
+export const RANG_TIRAGE = /^[0-9a-z]{1,2}$/
 export const IDENTIFIANT_PARTICIPANT = /^[0-9a-f]{24}$/
 const JETON = /^Bearer ([A-Za-z0-9_-]{43})$/
 

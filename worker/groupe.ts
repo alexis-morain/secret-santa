@@ -37,6 +37,7 @@ export type CodeEchec =
   | 'cle-differente'
   | 'fil-vide'
   | 'fil-plein'
+  | 'alarme'
 
 export type Echec = { ok: false; code: CodeEchec; raison?: string }
 
@@ -121,12 +122,12 @@ export class Groupe extends DurableObject<Env> {
     return this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM participants').one().n
   }
 
-  creer(p: {
+  async creer(p: {
     empreinteOrganisateur: string
     evenement: string
     dateEvenement: string | null
     reglages: Reglages
-  }): Resultat {
+  }): Promise<Resultat> {
     if (this.existe()) return echec('existe')
     const maintenant = Date.now()
     this.ctx.storage.transactionSync(() => {
@@ -183,7 +184,13 @@ export class Groupe extends DurableObject<Env> {
       p.dateEvenement === null
         ? maintenant + EFFACEMENT_SANS_DATE
         : Date.parse(`${p.dateEvenement}T00:00:00Z`) + EFFACEMENT_APRES_EVENEMENT
-    void this.ctx.storage.setAlarm(echeance)
+    // Jamais de groupe sans date d'effacement : si l'alarme ne se pose pas, rien n'est gardé.
+    try {
+      await this.ctx.storage.setAlarm(echeance)
+    } catch {
+      await this.ctx.storage.deleteAll()
+      return echec('alarme')
+    }
     return { ok: true }
   }
 

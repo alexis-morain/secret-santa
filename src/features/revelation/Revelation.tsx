@@ -1,7 +1,9 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Mission } from '../../domain/evenement'
 import { decoderBase64 } from '../../crypto/lienBase64'
-import { dechiffrerMission } from '../../crypto/lienChiffre'
+import { dechiffrerMission, dechiffrerMissionCourte } from '../../crypto/lienChiffre'
+import { useTirages } from '../commun/contexteTirages'
+import { ErreurTirages, type ClientTirages } from '../commun/tirages'
 import { InfosEvenement } from '../commun/InfosEvenement'
 import { Envie } from '../commun/Envie'
 import type { Lien } from '../commun/adresses'
@@ -12,23 +14,36 @@ import { PapierRevele } from '../commun/PapierRevele'
 import { PiedDePage } from '../commun/PiedDePage'
 import { useTextes } from '../../i18n/contexte'
 
-type Chargement = Mission | 'illisible' | 'navigateur'
+type Chargement = Mission | 'illisible' | 'navigateur' | 'injoignable' | 'expire'
 
-async function chargerMission(lien: Lien): Promise<Chargement> {
+async function chargerMission(lien: Lien, tirages: ClientTirages): Promise<Chargement> {
   if (lien.type === 'ancien') return decoderBase64(lien.code) ?? 'illisible'
   if (!crypto?.subtle) return 'navigateur'
+  if (lien.type === 'court') {
+    // Le serveur ne reçoit que l'id et le rang : la clé reste ici, déchiffrement dans le navigateur.
+    let donnees: string
+    try {
+      donnees = await tirages.lire(lien.id, lien.rang)
+    } catch (e) {
+      return e instanceof ErreurTirages && e.code === 'introuvable' ? 'expire' : 'injoignable'
+    }
+    return (await dechiffrerMissionCourte(lien.cle, donnees)) ?? 'illisible'
+  }
   return (await dechiffrerMission(lien.fragment)) ?? 'illisible'
 }
 
 export function Revelation({ lien }: { lien: Lien }) {
   const { revelation: t, langue, accueil } = useTextes()
+  const tirages = useTirages()
+  // Nouvel essai quand le serveur n'a pas répondu.
+  const [essai, setEssai] = useState(0)
   // undefined : déchiffrement en cours.
   const [chargement, setChargement] = useState<Chargement | undefined>(undefined)
   const [ouvert, setOuvert] = useState(false)
 
   useEffect(() => {
     let actif = true
-    chargerMission(lien)
+    chargerMission(lien, tirages)
       .catch((): Chargement => 'illisible')
       .then((resultat) => {
         if (actif) setChargement(resultat)
@@ -36,7 +51,7 @@ export function Revelation({ lien }: { lien: Lien }) {
     return () => {
       actif = false
     }
-  }, [lien])
+  }, [lien, tirages, essai])
 
   const cadre = (contenu: ReactNode, avecImage = false) => (
     <>
@@ -55,7 +70,7 @@ export function Revelation({ lien }: { lien: Lien }) {
   if (chargement === undefined) {
     return cadre(
       <div className="revelation">
-        <p>{t.ouverture}</p>
+        <h1>{t.ouverture}</h1>
       </div>,
     )
   }
@@ -64,6 +79,31 @@ export function Revelation({ lien }: { lien: Lien }) {
       <div className="revelation">
         <h1>{t.illisibleTitre}</h1>
         <p className="chapo">{t.illisible}</p>
+      </div>,
+    )
+  }
+  if (chargement === 'injoignable') {
+    return cadre(
+      <div className="revelation">
+        <h1>{t.injoignableTitre}</h1>
+        <p className="chapo">{t.injoignable}</p>
+        <Bouton
+          variante="principal"
+          onClick={() => {
+            setChargement(undefined)
+            setEssai((n) => n + 1)
+          }}
+        >
+          {t.reessayer}
+        </Bouton>
+      </div>,
+    )
+  }
+  if (chargement === 'expire') {
+    return cadre(
+      <div className="revelation">
+        <h1>{t.expireTitre}</h1>
+        <p className="chapo">{t.expire}</p>
       </div>,
     )
   }

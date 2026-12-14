@@ -261,8 +261,11 @@ describe('page personnelle', () => {
     await user.click(await screen.findByRole('button', { name: /À ma cible/ }))
     await user.type(await screen.findByLabelText('Ton message'), 'Quelle taille de gants ?')
     await user.click(screen.getByRole('button', { name: 'Envoyer' }))
-    expect(await screen.findByText('Quelle taille de gants ?')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Quelle taille de gants ?', { selector: '.message-texte' }),
+    ).toBeInTheDocument()
     expect(s.journal.join()).not.toContain('gants')
+    // Le message est dans la liste (pas seulement dans le champ de saisie) : l'envoi est terminé.
     a.unmount()
 
     // Autre navigateur : Bastien voit le message non lu, ouvert d'office, et répond sans savoir qui écrit.
@@ -271,14 +274,18 @@ describe('page personnelle', () => {
     const deplierB = await screen.findByRole('button', { name: 'Déplier le papier' })
     await waitFor(() => expect(deplierB).toBeEnabled())
     await user.click(deplierB)
-    expect(await screen.findByText('Quelle taille de gants ?')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Quelle taille de gants ?', { selector: '.message-texte' }),
+    ).toBeInTheDocument()
     expect(screen.getByText('1 nouveau message')).toBeInTheDocument()
     expect(screen.getByText('Ton Santa')).toBeInTheDocument()
     expect(screen.queryByText('Alice', { selector: '.message *' })).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('Ton message')).toBeEnabled())
     await user.type(screen.getByLabelText('Ton message'), 'Du M, merci')
     await user.click(screen.getByRole('button', { name: 'Envoyer' }))
-    expect(await screen.findByText('Du M, merci')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Du M, merci', { selector: '.message-texte' }),
+    ).toBeInTheDocument()
     // Ses propres messages ne comptent pas comme nouveaux.
     expect(screen.getByRole('button', { name: 'De mon Santa' })).toBeInTheDocument()
   }, 20_000)
@@ -293,7 +300,9 @@ describe('page personnelle', () => {
     await user.click(deplier)
     await user.click(await screen.findByRole('button', { name: /De mon Santa/ }))
     expect(await screen.findByText(/Ton Santa n’a pas encore écrit/)).toBeInTheDocument()
-    expect(screen.getByLabelText('Ton message')).toBeDisabled()
+    // Rien à répondre : ni champ ni bouton, juste la raison.
+    expect(screen.queryByLabelText('Ton message')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Envoyer' })).not.toBeInTheDocument()
   })
 })
 
@@ -394,7 +403,9 @@ describe('corrections de relecture', () => {
     const form = screen.getByRole('form', { name: 'Je participe aussi' })
     await user.type(within(form).getByLabelText('Ton prénom'), 'Olivier')
     await user.click(within(form).getByRole('button', { name: 'Je m’inscris' }))
-    expect(await screen.findByText(/n’est pas ton lien d’organisateur/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/celui qui te montrera ta cible, n’est pas ton lien d’organisateur/),
+    ).toBeInTheDocument()
   })
 
   it('dit à celui qui écrit depuis un autre navigateur que le fil ne peut pas s’afficher ici', async () => {
@@ -423,11 +434,11 @@ describe('corrections de relecture', () => {
     render(<Organisateur />)
     expect(screen.getByText(/Deux façons de faire/)).toBeInTheDocument()
     expect(
-      screen.getByText(/le nombre d’inscrits, les horaires, et le graphe de qui offre à qui/),
+      screen.getByText(/Dans les deux cas, le serveur voit la date de l’événement/),
     ).toBeInTheDocument()
-    expect(
-      screen.getByText(/Si chacun s’inscrit, seules des données chiffrées le sont/),
-    ).toBeInTheDocument()
+    expect(document.querySelector('footer .pied-texte p:nth-of-type(2)')?.textContent).toMatch(
+      /Si chacun s’inscrit, il garde des données chiffrées/,
+    )
   })
 
   it('annonce « sans compte » dans l’en-tête', () => {

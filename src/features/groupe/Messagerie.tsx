@@ -204,20 +204,20 @@ export function Messagerie({ groupe, jeton, privee, cleCible, derniers }: Props)
               {erreur}
             </p>
           )}
-          {!illisible && (
+          {/* Rien auquel répondre (le Santa n'a pas écrit) ou fil illisible : pas de champ, la raison est dite plus haut. */}
+          {!illisible && !ecritureImpossible && (
             <form onSubmit={(e) => void envoyer(e)}>
               <Champ etiquette={t.messageEtiquette}>
                 {(props) => (
                   <textarea
                     {...props}
                     maxLength={600}
-                    disabled={ecritureImpossible}
                     value={texte}
                     onChange={(e) => setTexte(e.target.value)}
                   />
                 )}
               </Champ>
-              <Bouton variante="secondaire" type="submit" disabled={ecritureImpossible || enCours}>
+              <Bouton variante="secondaire" type="submit" disabled={enCours}>
                 {t.envoyer}
               </Bouton>
             </form>

@@ -15,3 +15,15 @@ export const hasardCrypto: Hasard = (borne) => {
     if (valeur < limite) return valeur % borne
   }
 }
+
+/** Une copie de la liste dans un ordre aléatoire (Fisher-Yates, sans biais de modulo). */
+export function melanger<T>(liste: readonly T[], hasard: Hasard = hasardCrypto): T[] {
+  const copie = [...liste]
+  for (let i = copie.length - 1; i > 0; i--) {
+    const j = hasard(i + 1)
+    const tmp = copie[i] as T
+    copie[i] = copie[j] as T
+    copie[j] = tmp
+  }
+  return copie
+}
