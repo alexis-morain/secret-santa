@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Exclusion } from '../../domain/tirage'
 import { ajouterExclusion, regrouperExclusions, retirerLigne } from '../../domain/exclusions'
+import { Bouton } from '../commun/ui'
 
 interface Props {
   participants: readonly string[]
@@ -59,9 +60,9 @@ export function Exclusions({ participants, exclusions, onChange }: Props) {
           <input type="checkbox" checked={couple} onChange={(e) => setCouple(e.target.checked)} />
           Dans les deux sens (couple)
         </label>
-        <button className="bouton-secondaire" onClick={ajouter} disabled={!valide}>
+        <Bouton variante="secondaire" onClick={ajouter} disabled={!valide}>
           Ajouter l’exclusion
-        </button>
+        </Bouton>
       </div>
 
       {exclusions.length > 0 && (

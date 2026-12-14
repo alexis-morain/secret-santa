@@ -21,13 +21,15 @@
 
   --rayon: 3px;
   /* Signature : un papier posé sur la table, pas une carte qui flotte. */
-  --ombre-papier: 0 1px 0 var(--trait), 0 12px 18px -16px rgb(22 48 42 / 0.55);
+  --ombre-papier:
+    0 1px 0 var(--trait), 0 12px 18px -16px color-mix(in srgb, var(--encre) 55%, transparent);
   --pli: linear-gradient(
     to bottom,
     transparent calc(50% - 1px),
-    rgb(22 48 42 / 0.07) 50%,
+    color-mix(in srgb, var(--encre) 7%, transparent) 50%,
     transparent calc(50% + 1px)
   );
+  --cible-tactile: 2.75rem;
   --sortie: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   color-scheme: light;
@@ -94,7 +96,7 @@ h1 {
   text-wrap: balance;
 }
 h2 {
-  font-size: 1.3rem;
+  font-size: 1.45rem;
   margin-bottom: 0.75rem;
 }
 p {
@@ -138,8 +140,17 @@ p {
   display: grid;
   gap: 0.35rem;
   margin-bottom: 1rem;
+}
+.champ > label {
   font-weight: 650;
   font-size: 0.95rem;
+}
+.champ-aide {
+  color: var(--discret);
+  font-size: 0.9rem;
+}
+.champ .message-erreur {
+  margin: 0;
 }
 .champ input,
 .champ textarea,
@@ -179,6 +190,10 @@ p {
 
 button,
 .bouton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--cible-tactile);
   font: inherit;
   font-weight: 700;
   border-radius: var(--rayon);
@@ -196,9 +211,6 @@ button:disabled {
 }
 
 .bouton-principal {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   min-height: 3.25rem;
   padding: 0.75rem 1.5rem;
   border: 0;
@@ -217,8 +229,8 @@ button:disabled {
 }
 
 .bouton-secondaire {
-  min-height: 2.9rem;
   padding: 0.55rem 1rem;
+  text-decoration: none;
   border: 1.5px solid var(--sapin);
   background: var(--feuille);
   color: var(--sapin);
@@ -233,8 +245,9 @@ button:disabled {
   color: var(--discret);
 }
 
-.bouton-discret {
-  min-height: 2.75rem;
+.bouton-discret,
+.bouton-danger {
+  justify-content: flex-start;
   padding: 0.5rem 0;
   border: 0;
   background: none;
@@ -244,6 +257,13 @@ button:disabled {
 }
 .bouton-discret:hover {
   color: var(--encre);
+}
+/* Action destructive : même discrétion, couleur du ruban pour la distinguer. */
+.bouton-danger {
+  color: var(--ruban-fonce);
+}
+.bouton-danger:hover {
+  color: var(--ruban);
 }
 
 :focus-visible {
@@ -295,10 +315,8 @@ button:disabled {
 }
 
 .retirer {
-  display: inline-grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: var(--cible-tactile);
+  height: var(--cible-tactile);
   border: 0;
   background: none;
   color: var(--discret);
@@ -365,11 +383,6 @@ button:disabled {
   color: var(--ruban-fonce);
   font-weight: 700;
 }
-.message-info {
-  margin: 0.75rem 0;
-  color: var(--sapin);
-  font-weight: 700;
-}
 
 .zone-tirage {
   margin-top: 2.25rem;
@@ -426,10 +439,7 @@ button:disabled {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
-.actions-partage .bouton-secondaire {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
+.actions-partage .bouton {
   font-size: 0.95rem;
 }
 .actions-partage .bouton-secondaire.premier {
@@ -490,6 +500,7 @@ button:disabled {
   min-height: 4.5rem;
   padding: 0.75rem;
   border: 0;
+  background-color: var(--feuille);
   color: var(--encre);
   font-size: 1.6rem;
 }
@@ -505,7 +516,7 @@ button:disabled {
   font-weight: 700;
   font-size: 1.2rem;
 }
-.soiree .bouton-principal {
+.soiree .bouton {
   justify-self: start;
 }
 
@@ -574,8 +585,11 @@ button:disabled {
   font-size: 1.8rem;
   color: var(--sapin);
 }
-.revelation .bouton-principal {
+.revelation .bouton {
   justify-self: start;
+}
+.pour-qui {
+  font-weight: 700;
 }
 .secret {
   color: var(--discret);

@@ -5,6 +5,7 @@ import { retirerExclusionsDe } from '../../domain/exclusions'
 import { ajouterParticipant } from '../../domain/noms'
 import { Exclusions } from './Exclusions'
 import { Resultats } from './Resultats'
+import { Bouton, Champ, Papier } from '../commun/ui'
 import { ModeSoiree } from '../soiree/ModeSoiree'
 import { hasardCrypto } from '../../domain/hasard'
 import { messageEchec } from './messages'
@@ -131,9 +132,9 @@ export function Organisateur() {
       )}
       {(!estVide(groupe) || nom !== '') && (
         <div className="pied-actions">
-          <button className="bouton-discret" onClick={effacer}>
+          <Bouton variante="danger" onClick={effacer}>
             Effacer ce groupe
-          </button>
+          </Bouton>
         </div>
       )}
     </>
@@ -164,78 +165,84 @@ export function Organisateur() {
       <div className="organisateur">
         <section className="bloc" aria-labelledby="titre-echange">
           <h2 id="titre-echange">L’échange</h2>
-          <label className="champ">
-            Date
-            <input
-              type="date"
-              lang="fr-FR"
-              value={evenement.date}
-              onChange={(e) => modifierEvenement('date', e.target.value)}
-            />
-          </label>
-          <label className="champ">
-            Lieu
-            <input
-              type="text"
-              placeholder="chez Maman"
-              value={evenement.lieu}
-              onChange={(e) => modifierEvenement('lieu', e.target.value)}
-            />
-          </label>
-          <label className="champ">
-            Budget
-            <input
-              type="text"
-              placeholder="20 €"
-              value={evenement.budget}
-              onChange={(e) => modifierEvenement('budget', e.target.value)}
-            />
-          </label>
-          <label className="champ">
-            Notes pour tout le monde
-            <textarea
-              placeholder="Pas de chocolat, on ouvre les cadeaux après le dessert."
-              value={evenement.notes}
-              onChange={(e) => modifierEvenement('notes', e.target.value)}
-            />
-          </label>
+          <Champ etiquette="Date">
+            {(props) => (
+              <input
+                {...props}
+                type="date"
+                value={evenement.date}
+                onChange={(e) => modifierEvenement('date', e.target.value)}
+              />
+            )}
+          </Champ>
+          <Champ etiquette="Lieu">
+            {(props) => (
+              <input
+                {...props}
+                type="text"
+                placeholder="chez Maman"
+                value={evenement.lieu}
+                onChange={(e) => modifierEvenement('lieu', e.target.value)}
+              />
+            )}
+          </Champ>
+          <Champ etiquette="Budget">
+            {(props) => (
+              <input
+                {...props}
+                type="text"
+                placeholder="20 €"
+                value={evenement.budget}
+                onChange={(e) => modifierEvenement('budget', e.target.value)}
+              />
+            )}
+          </Champ>
+          <Champ etiquette="Notes pour tout le monde">
+            {(props) => (
+              <textarea
+                {...props}
+                placeholder="Pas de chocolat, on ouvre les cadeaux après le dessert."
+                value={evenement.notes}
+                onChange={(e) => modifierEvenement('notes', e.target.value)}
+              />
+            )}
+          </Champ>
         </section>
 
         <div>
           <section className="bloc" aria-labelledby="titre-participants">
             <h2 id="titre-participants">Participants ({participants.length})</h2>
-            <label className="champ" htmlFor="nom-participant">
-              Nom du participant
-            </label>
-            <div className="saisie-nom">
-              <input
-                id="nom-participant"
-                type="text"
-                autoComplete="off"
-                value={nom}
-                maxLength={40}
-                onChange={(e) => {
-                  setNom(e.target.value)
-                  setDoublon(null)
-                }}
-                onKeyDown={(e) => e.key === 'Enter' && ajouterSaisie()}
-              />
-              <button className="bouton-secondaire" onClick={ajouterSaisie}>
-                Ajouter
-              </button>
-            </div>
-            {doublon && (
-              <p className="message-erreur" role="alert">
-                «&nbsp;{doublon}&nbsp;» est déjà dans la liste.
-              </p>
-            )}
+            <Champ
+              etiquette="Nom du participant"
+              erreur={doublon && <>«&nbsp;{doublon}&nbsp;» est déjà dans la liste.</>}
+            >
+              {(props) => (
+                <div className="saisie-nom">
+                  <input
+                    {...props}
+                    type="text"
+                    autoComplete="off"
+                    value={nom}
+                    maxLength={40}
+                    onChange={(e) => {
+                      setNom(e.target.value)
+                      setDoublon(null)
+                    }}
+                    onKeyDown={(e) => e.key === 'Enter' && ajouterSaisie()}
+                  />
+                  <Bouton variante="secondaire" onClick={ajouterSaisie}>
+                    Ajouter
+                  </Bouton>
+                </div>
+              )}
+            </Champ>
 
             {participants.length === 0 ? (
               <p className="chapeau-vide">Le chapeau est vide. Ajoute au moins deux prénoms.</p>
             ) : (
               <ul className="chapeau">
                 {participants.map((p) => (
-                  <li key={p} className="papier">
+                  <Papier as="li" key={p}>
                     <span className="prenom">{p}</span>
                     <button
                       className="retirer"
@@ -244,7 +251,7 @@ export function Organisateur() {
                     >
                       ×
                     </button>
-                  </li>
+                  </Papier>
                 ))}
               </ul>
             )}
@@ -269,13 +276,13 @@ export function Organisateur() {
                   {messageEchec(echec)}
                 </p>
               )}
-              <button
-                className="bouton-principal"
+              <Bouton
+                variante="principal"
                 onClick={() => void lancerTirage()}
                 disabled={echec !== null || enCours}
               >
                 Lancer le tirage
-              </button>
+              </Bouton>
             </div>
           )}
         </div>

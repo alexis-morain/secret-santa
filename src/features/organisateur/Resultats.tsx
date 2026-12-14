@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { PaireLien, TirageFait } from './groupe'
 import { lienMail, lienSms, lienWhatsApp, messagePartage } from './partage'
+import { Bouton, Papier } from '../commun/ui'
 
 interface Props {
   tirage: TirageFait
@@ -63,11 +64,11 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
             { nom: 'Mail', href: lienMail(message), nouvelOnglet: false },
           ]
           return (
-            <div
+            <Papier
               key={paire.de}
               role="group"
               aria-label={paire.de}
-              className={envoye ? 'papier carte-partage envoye' : 'papier carte-partage'}
+              className={envoye ? 'carte-partage envoye' : 'carte-partage'}
             >
               <div className="carte-partage-tete">
                 <span className="prenom carte-partage-nom">{paire.de}</span>
@@ -82,26 +83,27 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
               </div>
               <div className="actions-partage">
                 {partageNatif && (
-                  <button
-                    className="bouton-secondaire premier"
+                  <Bouton
+                    variante="secondaire"
+                    className="premier"
                     onClick={() => void partager(paire)}
                   >
                     Partager
-                  </button>
+                  </Bouton>
                 )}
                 {canaux.map((canal) => (
-                  <a
+                  <Bouton
                     key={canal.nom}
-                    className="bouton bouton-secondaire"
+                    variante="secondaire"
                     href={canal.href}
                     {...(canal.nouvelOnglet && { target: '_blank', rel: 'noopener noreferrer' })}
                   >
                     {canal.nom}
-                  </a>
+                  </Bouton>
                 ))}
-                <button className="bouton-secondaire" onClick={() => void copier(paire)}>
+                <Bouton variante="secondaire" onClick={() => void copier(paire)}>
                   Copier le lien
-                </button>
+                </Bouton>
               </div>
               <p className="retour-copie" role="status">
                 {copie?.de === paire.de && copie.ok ? 'Lien copié' : ''}
@@ -112,7 +114,7 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
                   <input readOnly value={paire.lien} onFocus={(e) => e.target.select()} />
                 </label>
               )}
-            </div>
+            </Papier>
           )
         })}
       </div>
@@ -120,15 +122,15 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
       <div className="bloc-soiree">
         <h2>Tout le monde est dans la même pièce ?</h2>
         <p className="aide">Pas besoin d’envoyer de liens : le téléphone passe de main en main.</p>
-        <button className="bouton-principal" onClick={onSoiree}>
+        <Bouton variante="principal" onClick={onSoiree}>
           Mode soirée
-        </button>
+        </Bouton>
       </div>
 
       <div className="pied-actions">
-        <button className="bouton-discret" onClick={onRefaire}>
+        <Bouton variante="discret" onClick={onRefaire}>
           Refaire le tirage
-        </button>
+        </Bouton>
       </div>
     </>
   )

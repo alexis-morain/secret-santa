@@ -4,6 +4,7 @@ import { decoderBase64 } from '../../crypto/lienBase64'
 import { dechiffrerMission } from '../../crypto/lienChiffre'
 import { InfosEvenement } from '../commun/InfosEvenement'
 import { adresseAccueil, type Lien } from '../commun/adresses'
+import { Bouton, Papier } from '../commun/ui'
 
 type Chargement = Mission | 'illisible' | 'navigateur'
 
@@ -67,12 +68,12 @@ export function Revelation({ lien }: { lien: Lien }) {
             Ce lien est pour {data.de}. Si ce n’est pas toi, ne l’ouvre pas.
           </p>
         )}
-        <div className="papier papier-plie" aria-hidden="true">
+        <Papier className="papier-plie" aria-hidden="true">
           <span className="prenom">{data.de ? `Pour ${data.de}` : 'Secret Santa'}</span>
-        </div>
-        <button className="bouton-principal" onClick={() => setOuvert(true)}>
+        </Papier>
+        <Bouton variante="principal" onClick={() => setOuvert(true)}>
           Déplier le papier
-        </button>
+        </Bouton>
       </div>
     )
   }
@@ -80,14 +81,14 @@ export function Revelation({ lien }: { lien: Lien }) {
   return (
     <div className="revelation">
       <h1>Tu offres un cadeau à</h1>
-      <div className="papier papier-revele">
+      <Papier className="papier-revele">
         <div className="nom-cible">{data.pour}</div>
-      </div>
+      </Papier>
       <InfosEvenement evenement={data} />
       <p className="secret">Garde-le pour toi jusqu’au jour J.</p>
-      <a className="bouton-discret" href={adresseAccueil()}>
+      <Bouton variante="discret" href={adresseAccueil()}>
         Organiser mon propre tirage
-      </a>
+      </Bouton>
     </div>
   )
 }
