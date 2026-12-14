@@ -20,6 +20,9 @@ export function Organisateur() {
   /** Chaque paire avec le lien chiffré de son donneur, prêt à partager. */
   const [resultats, setResultats] = useState<(Paire & { lien: string })[] | null>(null)
 
+  const [enCours, setEnCours] = useState(false)
+  const [erreurChiffrement, setErreurChiffrement] = useState(false)
+
   // Vérifié à chaque changement : on sait que le tirage est impossible avant de cliquer.
   const echec = participants.length >= 2 ? verifierFaisable(participants, exclusions) : null
 
@@ -37,16 +40,25 @@ export function Organisateur() {
   }
 
   const lancerTirage = async () => {
+    if (enCours) return
     const resultat = tirer(participants, exclusions, hasardCrypto)
     if (!resultat.ok) return
-    // Liens chiffrés tout de suite : le partage au clic reste synchrone (exigé par Safari).
-    const avecLiens = await Promise.all(
-      resultat.paires.map(async (paire) => ({
-        ...paire,
-        lien: adresseLien(await chiffrerMission({ ...paire, date, lieu, budget, notes })),
-      })),
-    )
-    setResultats(avecLiens)
+    setEnCours(true)
+    setErreurChiffrement(false)
+    try {
+      // Liens chiffrés tout de suite : le partage au clic reste synchrone (exigé par Safari).
+      const avecLiens = await Promise.all(
+        resultat.paires.map(async (paire) => ({
+          ...paire,
+          lien: adresseLien(await chiffrerMission({ ...paire, date, lieu, budget, notes })),
+        })),
+      )
+      setResultats(avecLiens)
+    } catch {
+      setErreurChiffrement(true)
+    } finally {
+      setEnCours(false)
+    }
   }
 
   const partager = async (paire: Paire & { lien: string }) => {
@@ -168,6 +180,12 @@ export function Organisateur() {
 
           {/* BLOC 3 : Bouton Lancer */}
           <div className="section-block" style={{ border: 'none' }}>
+            {erreurChiffrement && (
+              <p className="message-erreur" role="alert">
+                Ce navigateur ne sait pas chiffrer les liens. Ouvre la page dans un navigateur
+                récent (Safari, Chrome, Firefox).
+              </p>
+            )}
             {echec && (
               <p className="message-erreur" role="alert">
                 {messageEchec(echec)}
@@ -177,7 +195,7 @@ export function Organisateur() {
               <button
                 className="btn-lancer"
                 onClick={() => void lancerTirage()}
-                disabled={echec !== null}
+                disabled={echec !== null || enCours}
               >
                 <span className="emoji">🎲</span> Lancer le tirage !
               </button>

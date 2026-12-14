@@ -6,20 +6,26 @@ import { formaterDateFr } from '../../i18n/dates'
 import { PiedDePage } from '../commun/PiedDePage'
 import { adresseAccueil, type Lien } from '../commun/adresses'
 
-async function chargerMission(lien: Lien): Promise<Mission | null> {
-  return lien.type === 'chiffre' ? dechiffrerMission(lien.fragment) : decoderBase64(lien.code)
+type Chargement = Mission | 'illisible' | 'navigateur'
+
+async function chargerMission(lien: Lien): Promise<Chargement> {
+  if (lien.type === 'ancien') return decoderBase64(lien.code) ?? 'illisible'
+  if (!crypto?.subtle) return 'navigateur'
+  return (await dechiffrerMission(lien.fragment)) ?? 'illisible'
 }
 
 export function Revelation({ lien }: { lien: Lien }) {
-  // undefined : déchiffrement en cours ; null : lien illisible.
-  const [data, setData] = useState<Mission | null | undefined>(undefined)
+  // undefined : déchiffrement en cours.
+  const [chargement, setChargement] = useState<Chargement | undefined>(undefined)
   const [ouvert, setOuvert] = useState(false)
 
   useEffect(() => {
     let actif = true
-    void chargerMission(lien).then((mission) => {
-      if (actif) setData(mission)
-    })
+    chargerMission(lien)
+      .catch((): Chargement => 'illisible')
+      .then((resultat) => {
+        if (actif) setChargement(resultat)
+      })
     return () => {
       actif = false
     }
@@ -29,8 +35,17 @@ export function Revelation({ lien }: { lien: Lien }) {
     window.location.href = adresseAccueil()
   }
 
-  if (data === undefined) return <div className="card">Ouverture du lien…</div>
-  if (data === null) return <div className="card">❌ Lien invalide ou cassé.</div>
+  if (chargement === undefined) return <div className="card">Ouverture du lien…</div>
+  if (chargement === 'illisible') return <div className="card">❌ Lien invalide ou cassé.</div>
+  if (chargement === 'navigateur') {
+    return (
+      <div className="card">
+        Ce navigateur ne sait pas ouvrir ce lien. Ouvre-le dans un navigateur récent (Safari,
+        Chrome, Firefox).
+      </div>
+    )
+  }
+  const data = chargement
 
   // CADEAU FERMÉ
   if (!ouvert) {

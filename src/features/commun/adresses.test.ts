@@ -23,5 +23,11 @@ describe('adresses', () => {
     expect(lireLien(new URL('https://x.fr/secretsanta/'))).toBeNull()
     expect(lireLien(new URL('https://x.fr/secretsanta/?data='))).toBeNull()
     expect(lireLien(new URL('https://x.fr/secretsanta/#'))).toBeNull()
+    // Une simple ancre n'est pas un lien chiffré : l'ancien ?data= garde la main.
+    expect(lireLien(new URL('https://x.fr/secretsanta/?data=eyJ9#haut'))).toEqual({
+      type: 'ancien',
+      code: 'eyJ9',
+    })
+    expect(lireLien(new URL('https://x.fr/secretsanta/#haut'))).toBeNull()
   })
 })

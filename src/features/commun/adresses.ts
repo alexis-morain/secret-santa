@@ -13,7 +13,8 @@ export type Lien = { type: 'chiffre'; fragment: string } | { type: 'ancien'; cod
 /** Ce que porte l'adresse ouverte : lien chiffré (#1.…), ancien lien Base64 (?data=), ou rien. */
 export function lireLien(url: URL): Lien | null {
   const fragment = url.hash.slice(1)
-  if (fragment) return { type: 'chiffre', fragment }
+  // « 1.xxx.yyy » : un numéro de version d'abord. Une simple ancre ne compte pas.
+  if (/^\d+\./.test(fragment)) return { type: 'chiffre', fragment }
   const code = url.searchParams.get('data')
   if (code) return { type: 'ancien', code }
   return null

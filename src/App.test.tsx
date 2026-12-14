@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
@@ -42,5 +42,16 @@ describe('App', () => {
     window.history.replaceState(null, '', '/secretsanta/#1.abc.def')
     render(<App />)
     expect(await screen.findByText(/Lien invalide ou cassé/)).toBeInTheDocument()
+  })
+
+  it('prévient quand le navigateur ne sait pas déchiffrer', async () => {
+    const fragment = await chiffrerMission({ pour: 'Zoé' })
+    window.history.replaceState(null, '', `/secretsanta/#${fragment}`)
+    const subtle = vi
+      .spyOn(crypto, 'subtle', 'get')
+      .mockReturnValue(undefined as unknown as SubtleCrypto)
+    render(<App />)
+    expect(await screen.findByText(/navigateur récent/)).toBeInTheDocument()
+    subtle.mockRestore()
   })
 })
