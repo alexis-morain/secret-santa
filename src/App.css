@@ -408,14 +408,22 @@ li {
   font-size: 0.95rem;
 }
 .btn-exclure {
-  background: #0fb9b1;
+  background: #0a7d77; /* turquoise foncé : texte blanc à 5:1 */
   color: white;
 }
 .btn-exclure:disabled {
-  background: #b2bec3;
+  background: #dfe6e9;
+  color: #2d3436;
   cursor: not-allowed;
   transform: none;
 }
 .liste-exclusions li {
   font-weight: 400;
+}
+.btn-lancer:disabled {
+  background: #dfe6e9;
+  color: #2d3436;
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
 }

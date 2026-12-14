@@ -18,7 +18,7 @@ async function exclure(
   couple: boolean,
 ) {
   await user.selectOptions(screen.getByLabelText('Qui'), de)
-  await user.selectOptions(screen.getByLabelText('Ne tire pas'), pour)
+  await user.selectOptions(screen.getByLabelText('Personne à ne pas tirer'), pour)
   const caseCouple = screen.getByLabelText('Dans les deux sens (couple)')
   if ((caseCouple as HTMLInputElement).checked !== couple) await user.click(caseCouple)
   await user.click(screen.getByRole('button', { name: 'Ajouter l’exclusion' }))
@@ -37,14 +37,30 @@ describe('exclusions dans l’écran organisateur', () => {
     expect(screen.queryByText('Alice et Bob ne se tirent pas')).not.toBeInTheDocument()
   })
 
-  it('dit qui bloque quand les exclusions rendent le tirage impossible', async () => {
-    const user = await groupe(['Alice', 'Bob'])
+  it('dit qui bloque dès que les exclusions rendent le tirage impossible, avant tout clic', async () => {
+    const user = await groupe(['Alice', 'Bob', 'Chloé'])
     await exclure(user, 'Alice', 'Bob', false)
-    await user.click(screen.getByRole('button', { name: /Lancer le tirage/ }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await exclure(user, 'Alice', 'Chloé', false)
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Alice ne peut offrir à personne : retire une de ses exclusions.',
     )
-    expect(screen.queryByText(/Tirage prêt/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Lancer le tirage/ })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Retirer : Alice ne tire pas Chloé' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Lancer le tirage/ })).toBeEnabled()
+  })
+
+  it('ne garde pas en douce un nom retiré du groupe dans les listes', async () => {
+    const user = await groupe(['Alice', 'Bob', 'Chloé'])
+    await user.selectOptions(screen.getByLabelText('Qui'), 'Chloé')
+    const ligneChloe = screen
+      .getAllByRole('listitem')
+      .find((li) => li.textContent?.startsWith('Chloé'))
+    if (!ligneChloe) throw new Error('Chloé absente')
+    await user.click(within(ligneChloe).getByRole('button'))
+    expect(screen.getByLabelText('Qui')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Ajouter l’exclusion' })).toBeDisabled()
   })
 
   it('oublie les exclusions de quelqu’un qu’on retire du groupe', async () => {

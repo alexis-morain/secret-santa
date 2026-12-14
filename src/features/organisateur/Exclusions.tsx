@@ -15,10 +15,13 @@ export function Exclusions({ participants, exclusions, onChange }: Props) {
 
   if (participants.length < 2) return null
 
-  const valide = participants.includes(de) && participants.includes(pour) && de !== pour
+  // Un nom retiré du groupe (ou choisi des deux côtés) ne reste pas sélectionné en douce.
+  const deChoisi = participants.includes(de) ? de : ''
+  const pourChoisi = participants.includes(pour) && pour !== deChoisi ? pour : ''
+  const valide = deChoisi !== '' && pourChoisi !== ''
   const ajouter = () => {
     if (!valide) return
-    onChange(ajouterExclusion(exclusions, de, pour, couple))
+    onChange(ajouterExclusion(exclusions, deChoisi, pourChoisi, couple))
     setDe('')
     setPour('')
   }
@@ -34,7 +37,7 @@ export function Exclusions({ participants, exclusions, onChange }: Props) {
         <select
           className="input-field"
           aria-label="Qui"
-          value={de}
+          value={deChoisi}
           onChange={(e) => setDe(e.target.value)}
         >
           <option value="">Qui…</option>
@@ -47,13 +50,13 @@ export function Exclusions({ participants, exclusions, onChange }: Props) {
         <span className="exclusion-verbe">ne tire pas</span>
         <select
           className="input-field"
-          aria-label="Ne tire pas"
-          value={pour}
+          aria-label="Personne à ne pas tirer"
+          value={pourChoisi}
           onChange={(e) => setPour(e.target.value)}
         >
-          <option value="">Qui…</option>
+          <option value="">Personne…</option>
           {participants
-            .filter((p) => p !== de)
+            .filter((p) => p !== deChoisi)
             .map((p) => (
               <option key={p} value={p}>
                 {p}

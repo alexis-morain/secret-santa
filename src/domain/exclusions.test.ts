@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { ajouterExclusion, regrouperExclusions, retirerExclusionsDe } from './exclusions'
+import {
+  ajouterExclusion,
+  regrouperExclusions,
+  retirerExclusionsDe,
+  retirerLigne,
+} from './exclusions'
 
 describe('exclusions', () => {
   it('ajoute une exclusion dans un sens, ou dans les deux pour un couple, sans doublon', () => {
@@ -27,6 +32,15 @@ describe('exclusions', () => {
     expect(regrouperExclusions(ex)).toEqual([
       { de: 'A', pour: 'B', couple: true },
       { de: 'C', pour: 'D', couple: false },
+    ])
+  })
+
+  it('retire une ligne : les deux sens pour un couple, un seul sens sinon', () => {
+    const ex = ajouterExclusion(ajouterExclusion([], 'A', 'B', true), 'C', 'D', false)
+    expect(retirerLigne(ex, { de: 'A', pour: 'B', couple: true })).toEqual([{ de: 'C', pour: 'D' }])
+    expect(retirerLigne(ex, { de: 'C', pour: 'D', couple: false })).toEqual([
+      { de: 'A', pour: 'B' },
+      { de: 'B', pour: 'A' },
     ])
   })
 })
