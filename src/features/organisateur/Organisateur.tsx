@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Evenement } from '../../domain/evenement'
 import { tirer, verifierFaisable } from '../../domain/tirage'
 import { retirerExclusionsDe } from '../../domain/exclusions'
+import { ajouterParticipant } from '../../domain/noms'
 import { Exclusions } from './Exclusions'
 import { Resultats } from './Resultats'
 import { ModeSoiree } from '../soiree/ModeSoiree'
@@ -24,6 +25,7 @@ export function Organisateur() {
   const [groupe, setGroupe] = useState<Groupe>(() => chargerGroupe(localStorage))
   const { evenement, participants, exclusions, tirage } = groupe
   const [nom, setNom] = useState('')
+  const [doublon, setDoublon] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
   const [erreurChiffrement, setErreurChiffrement] = useState(false)
 
@@ -50,10 +52,14 @@ export function Organisateur() {
   // Vérifié à chaque changement : on sait que le tirage est impossible avant de cliquer.
   const echec = participants.length >= 2 ? verifierFaisable(participants, exclusions) : null
 
-  const ajouterParticipant = () => {
-    if (nom !== '' && !participants.includes(nom)) {
-      modifier({ participants: [...participants, nom] })
+  const ajouter = () => {
+    const ajout = ajouterParticipant(participants, nom)
+    if (ajout.ok) {
+      modifier({ participants: ajout.participants })
       setNom('')
+      setDoublon(null)
+    } else if (ajout.raison === 'doublon') {
+      setDoublon(ajout.existant)
     }
   }
 
@@ -101,6 +107,7 @@ export function Organisateur() {
     effacerGroupe(localStorage)
     setGroupe(GROUPE_VIDE)
     setNom('')
+    setDoublon(null)
     setErreurChiffrement(false)
   }
 
@@ -125,15 +132,16 @@ export function Organisateur() {
 
       {!tirage ? (
         <>
-          {/* BLOC 1 : Détails de l'événement */}
+          {/* BLOC 1 : Détails de l’événement */}
           <div className="section-block">
             <h3>
-              <span className="emoji">📅</span> Détails de l'événement
+              <span className="emoji">📅</span> Détails de l’événement
             </h3>
 
             {/* CHAMP DATE STABLE (Input natif) */}
             <div style={{ width: '100%', marginBottom: '20px', textAlign: 'left' }}>
               <label
+                htmlFor="date-evenement"
                 style={{
                   color: '#636e72',
                   fontSize: '0.9rem',
@@ -143,9 +151,10 @@ export function Organisateur() {
                   display: 'block',
                 }}
               >
-                Date de l'événement :
+                Date de l’événement&nbsp;:
               </label>
               <input
+                id="date-evenement"
                 type="date"
                 lang="fr-FR"
                 value={evenement.date}
@@ -157,14 +166,14 @@ export function Organisateur() {
 
             <input
               type="text"
-              placeholder="Lieu (ex: Chez Maman)"
+              placeholder="Lieu (ex. : chez Maman)"
               value={evenement.lieu}
               onChange={(e) => modifierEvenement('lieu', e.target.value)}
               className="input-field"
             />
             <input
               type="text"
-              placeholder="Budget (ex: 10€)"
+              placeholder="Budget (ex. : 10 €)"
               value={evenement.budget}
               onChange={(e) => modifierEvenement('budget', e.target.value)}
               className="input-field"
@@ -189,11 +198,20 @@ export function Organisateur() {
                 type="text"
                 placeholder="Nom du participant"
                 value={nom}
-                onChange={(e) => setNom(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && ajouterParticipant()}
+                maxLength={40}
+                onChange={(e) => {
+                  setNom(e.target.value)
+                  setDoublon(null)
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && ajouter()}
               />
-              <button onClick={ajouterParticipant}>Ajouter</button>
+              <button onClick={ajouter}>Ajouter</button>
             </div>
+            {doublon && (
+              <p className="message-erreur" role="alert">
+                «&nbsp;{doublon}&nbsp;» est déjà dans la liste.
+              </p>
+            )}
 
             <ul>
               {participants.map((p) => (

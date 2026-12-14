@@ -1,54 +1,53 @@
-# 🎅 Secret Santa Generator
+# Secret Santa
 
-Bienvenue sur le **Secret Santa Generator**, une application web moderne, festive et responsive pour organiser facilement vos échanges de cadeaux entre amis, famille ou collègues.
+Tirage au sort Secret Santa en ligne, sans inscription et sans serveur. L'organisateur saisit le groupe, l'appli tire au sort et donne à chacun un lien qui ne montre que sa cible.
 
-Ce projet a été conçu pour offrir une expérience utilisateur fluide, sans inscription, sans base de données, et avec une ambiance visuelle immersive "Nuit Polaire".
+En ligne : https://alexis.morain.fr/secretsanta/
 
-🔗 **[Tester le projet](https://secret-santa-tau-sage.vercel.app/)**
+## Ce que fait l'appli
 
-## ✨ Fonctionnalités
+- Tirage où personne ne se tire soi-même et où chaque attribution possible a la même chance de sortir.
+- Exclusions : « Alice ne tire pas Bob », ou un couple dans les deux sens. Si les exclusions rendent le tirage impossible, l'appli le dit avant le tirage et nomme qui bloque.
+- Un lien chiffré par participant, à envoyer par le partage du téléphone, WhatsApp, SMS, mail ou copie. Une case « Envoyé » suit qui a reçu son lien.
+- Mode soirée : tout le monde autour d'un téléphone, chacun touche son prénom, voit sa cible, la cache et passe au suivant.
+- Le groupe et le tirage restent dans le navigateur de l'organisateur : un rechargement ne perd rien. Un bouton efface tout.
 
-- **🎨 Design Immersif :** Thème sombre "Nuit Polaire" avec effet de neige tombant au premier plan (CSS pur).
-- **🛠️ Interface Admin Complète :**
-  - Ajout et suppression dynamique des participants.
-  - Configuration des détails de l'événement (Date, Lieu, Budget, Notes).
-  - Algorithme de tirage au sort intelligent (empêche de se tirer soi-même).
-- **🔗 Partage Simplifié :** Génération de liens uniques pour chaque participant. Aucune base de données n'est utilisée ; les données sont encodées et sécurisées directement dans l'URL.
-- **🎁 Page de Révélation :** Une page dédiée pour les invités avec animation d'ouverture de cadeau et affichage des détails de l'événement.
-- **📱 100% Responsive :** Fonctionne parfaitement sur mobile et ordinateur.
+## Comment le secret est gardé
 
-## 🚀 Technologies Utilisées
+Il n'y a pas de serveur d'application : la page est un site statique, tout se passe dans le navigateur.
 
-Ce projet est une Single Page Application (SPA) construite avec :
+Chaque lien a la forme `https://alexis.morain.fr/secretsanta/#1.<clé>.<données chiffrées>`. Les données (donneur, cible, date, lieu, budget, notes) sont chiffrées en AES-GCM par WebCrypto, avec une clé neuve pour chaque lien. Tout est après le `#` : le navigateur n'envoie jamais cette partie au serveur, et les aperçus de lien des messageries ne la voient pas. Un lien modifié est rejeté.
 
-- **[React.js](https://react.dev/)** - Bibliothèque JavaScript pour l'interface utilisateur.
-- **[Vite](https://vitejs.dev/)** - Outil de build ultra-rapide.
-- **CSS3** - Animations personnalisées (Keyframes), Glassmorphism, Flexbox.
-- **Vercel** - Déploiement et hébergement.
+Limite assumée : l'organisateur a tous les liens entre les mains, il peut donc ouvrir ceux des autres. L'appli ne lui montre jamais les paires en clair, mais elle ne peut pas l'empêcher de tricher. Un tirage où personne, organisateur compris, ne peut voir les paires demande un serveur.
 
-## 📂 Structure du Projet
+Les liens de la première version (`?data=...`, décembre 2025) n'étaient qu'encodés en Base64, lisibles par n'importe qui. Ils restent lisibles par cette version.
 
-- `src/domain/` : règles métier pures (tirage, événement), sans dépendance à l'interface.
-- `src/crypto/` : fabrication et lecture des liens partagés.
-- `src/features/` : écrans (organisateur, révélation) et composants communs.
+## Le tirage
+
+Une permutation est tirée par Fisher-Yates avec `crypto.getRandomValues`, puis rejetée si quelqu'un se tire lui-même ou si une exclusion est violée. On recommence jusqu'à une permutation valide : chaque attribution valide a donc exactement la même probabilité. Si les exclusions sont si serrées que le rejet n'aboutit pas, un appariement biparti donne une attribution valide (sans garantie d'uniformité dans ce cas rare).
+
+Le moteur (`src/domain/tirage.ts`) est une fonction pure. Il est testé par propriétés avec fast-check sur des milliers de groupes, et sa distribution est vérifiée par un test du khi-deux.
+
+## Développer
+
+```sh
+npm ci
+npm run dev          # http://localhost:5173/secretsanta/
+npm test             # tests unitaires et de composants (Vitest)
+npm run typecheck
+npm run lint
+npm run build        # dist/secretsanta/
+```
+
+Déploiement : Cloudflare Workers (assets statiques), `npm run deploy`. La configuration est dans `wrangler.jsonc`.
+
+## Structure
+
+- `src/domain/` : règles pures (tirage, exclusions, noms, hasard), sans dépendance à l'interface.
+- `src/crypto/` : liens chiffrés et lecture des anciens liens Base64.
+- `src/features/` : écrans (organisateur, révélation, mode soirée) et composants communs.
 - `src/i18n/` : formats propres à la langue (dates).
-- `src/App.tsx` : choisit l'écran selon l'URL.
 
-## 🛡️ Comment ça marche techniquement ?
+## Licence
 
-L'application est **stateless** (sans état serveur).
-
-1.  L'organisateur saisit les informations.
-2.  Lors du tirage, l'application génère un objet JSON contenant : le nom du donneur, le nom du receveur, et les infos de l'événement.
-3.  Cet objet est converti en chaîne de caractères, puis encodé en **Base64** pour créer une URL unique.
-4.  Lorsque l'invité ouvre le lien, l'application décode l'URL pour afficher les informations.
-
-## 👤 Auteur
-
-Projet réalisé avec ❤️ par **Alexis Morain**.
-
-- [Mon LinkedIn](https://www.linkedin.com/in/alexis-morain/)
-
----
-
-_Joyeuses Fêtes ! 🎄_
+MIT. Projet d'[Alexis Morain](https://www.linkedin.com/in/alexis-morain/).
