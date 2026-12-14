@@ -24,3 +24,21 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run build
+
+  bout-en-bout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-playwright
+          path: test-results/
+          retention-days: 7
