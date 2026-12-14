@@ -90,7 +90,25 @@ describe('Turnstile sur les actions qui peuvent servir à abuser', () => {
   it('donne la clé publique du widget, sans rien d’autre', async () => {
     const r = await appeler('GET', '/config', { turnstile: null })
     expect(r.statut).toBe(200)
-    expect(r.json).toEqual({ turnstile: env.TURNSTILE_SITEKEY })
+    expect(r.json).toEqual({
+      turnstile: env.TURNSTILE_SITEKEY,
+      telegram: 'SantaTestBot',
+      discord: '1234567890',
+    })
+  })
+
+  it('les bots non créés (variables vides) : null, rien à afficher', async () => {
+    const t = env.TELEGRAM_BOT_NOM
+    const d = env.DISCORD_APPLICATION_ID
+    try {
+      ;(env as { TELEGRAM_BOT_NOM: string }).TELEGRAM_BOT_NOM = ''
+      ;(env as { DISCORD_APPLICATION_ID: string }).DISCORD_APPLICATION_ID = ''
+      const r = await appeler('GET', '/config', { turnstile: null })
+      expect(r.json).toMatchObject({ telegram: null, discord: null })
+    } finally {
+      ;(env as { TELEGRAM_BOT_NOM: string }).TELEGRAM_BOT_NOM = t
+      ;(env as { DISCORD_APPLICATION_ID: string }).DISCORD_APPLICATION_ID = d
+    }
   })
 
   it('création de groupe : refusée sans jeton, avec un mauvais jeton ; acceptée avec un bon', async () => {

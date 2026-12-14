@@ -217,8 +217,17 @@ app.post('/discord', async (c) => {
   }
 })
 
-/** La clé publique du widget Turnstile (une var du Worker : change en dev sans reconstruire le site). */
-app.get('/config', (c) => c.json({ turnstile: c.env.TURNSTILE_SITEKEY }))
+/** Clé publique du widget Turnstile et identifiants publics des bots (vars du Worker : changent sans reconstruire le site). */
+app.get('/config', (c) => {
+  // Les bots n'ont d'adresse à montrer qu'une fois créés : variables vides, rien à afficher (null).
+  const telegram: string = c.env.TELEGRAM_BOT_NOM
+  const discord: string = c.env.DISCORD_APPLICATION_ID
+  return c.json({
+    turnstile: c.env.TURNSTILE_SITEKEY,
+    telegram: telegram || null,
+    discord: discord || null,
+  })
+})
 
 // ---------- Création et inscription ----------
 

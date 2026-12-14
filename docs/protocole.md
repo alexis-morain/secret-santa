@@ -282,6 +282,35 @@ textes (chaque clé n'ouvre que le sien). Sa propre base ne dévoile ni prénom 
 - Le sel des empreintes d'adresses (`SEL_ADRESSES`) est un secret obligatoire, sans valeur de repli.
 - Le journal d'erreur interne ne contient aucun détail de l'erreur.
 
+## Bots Telegram et Discord
+
+Un bot est un serveur : ici, **rien n'est chiffré** et le serveur voit prénoms et paires en clair. C'est
+la seule partie de l'appli où c'est vrai, et la page « Avec Telegram ou Discord » comme la page
+confidentialité le disent.
+
+- **Une partie = un Durable Object `Partie`** (nom : plateforme, salon, identifiant de 8 caractères).
+  Il garde l'organisateur, le budget, la date, les inscrits (identifiant de la plateforme, prénom, langue),
+  les paires et qui a reçu son message. Alarme : 30 jours après la date, ou 60 jours après la création
+  sans date ; une partie annulée perd ses inscrits tout de suite. Aucun journal avec des prénoms.
+- **Tirage** : `src/domain/tirage.ts` sans exclusions, 3 inscrits au moins, 50 au plus. L'état renvoyé au
+  salon ne contient jamais une paire ; les paires ne servent qu'à écrire en privé et à renvoyer.
+- **Telegram** : `POST /secretsanta/api/telegram`. L'en-tête `X-Telegram-Bot-Api-Secret-Token` (posé par
+  `setWebhook`, secret `TELEGRAM_WEBHOOK_SECRET`) est comparé en temps constant : 401 sinon. Les boutons
+  portent `ss:<partie>:<action>` (`j` participe, `q` se retire, `t` tire, `a` annule, `r` renvoie). Avant de
+  tirer, `sendChatAction` vers chaque inscrit dit qui n'a pas ouvert le bot en privé : le bot le dit au
+  salon avec `https://t.me/<bot>?start=<partie>` et ne tire pas.
+- **Discord** : `POST /secretsanta/api/discord`. Signature Ed25519 de `horodatage + corps brut` vérifiée
+  avec `DISCORD_PUBLIC_KEY` avant toute lecture (401 sinon) ; PING répondu. La réponse à l'interaction est
+  le message public (type 4, puis type 7 pour le mettre à jour) ; `allowed_mentions` coupe toute mention et
+  le markdown des prénoms est neutralisé. À l'inscription, un message privé de confirmation prouve qu'on
+  peut écrire à la personne, sinon elle n'est pas inscrite.
+- **Messages privés** : « Tu offres un cadeau à X » avec budget, date et lien du site, dans la langue du
+  client de chacun (`language_code` Telegram, `locale` Discord). Un message qui ne part pas laisse la
+  partie tirée, le dit dans le message public et propose « Renvoyer les messages » (organisateur seul).
+- **Sans secrets** : 503 `bot-non-configure`. `GET /api/config` donne `telegram` (nom du bot) et `discord`
+  (identifiant d'application) quand les variables existent, sinon `null`.
+- **Clients injectables** (`worker/bots/clients.ts`) : aucun test ne fait de vraie requête.
+
 ## Garde-fous de l'API
 
 - Corps JSON limité à 16 Ko (180 Ko pour la seule liste d'exclusions), champs
