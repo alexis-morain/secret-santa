@@ -31,6 +31,7 @@ export type CodeEchec =
   | 'termine'
   | 'tirage-impossible'
   | 'exclusion-inconnue'
+  | 'trop-d-exclusions'
   | 'messagerie-desactivee'
   | 'cle-manquante'
   | 'cle-differente'
@@ -71,6 +72,11 @@ type LigneParticipant = {
   cible: string | null
 }
 
+/**
+ * Les empreintes de jetons se comparent avec `!==`, donc pas à temps constant. Sans
+ * risque : ce sont des SHA-256 de jetons de 256 bits, et un attaquant qui mesurerait
+ * la durée n'apprend que des octets de l'empreinte, dont on ne remonte pas au jeton.
+ */
 export class Groupe extends DurableObject<Env> {
   private sql = this.ctx.storage.sql
 
@@ -94,6 +100,21 @@ export class Groupe extends DurableObject<Env> {
         .exec<LigneParticipant>('SELECT * FROM participants WHERE jeton = ?', empreinte)
         .toArray()[0] ?? null
     )
+  }
+
+  /** Le jour de l'événement est passé : plus de changement possible. */
+  private termine(g: LigneGroupe): boolean {
+    return (
+      g.date_evenement !== null && Date.now() >= Date.parse(`${g.date_evenement}T00:00:00Z`) + JOUR
+    )
+  }
+
+  /** Dernier numéro du fil rangé sous cette cible, 0 s'il est vide. */
+  private dernierNumero(cible: string | null): number {
+    if (cible === null) return 0
+    return this.sql
+      .exec<{ n: number }>('SELECT COALESCE(MAX(n), 0) AS n FROM messages WHERE cible = ?', cible)
+      .one().n
   }
 
   private nombreParticipants(): number {
@@ -142,11 +163,12 @@ export class Groupe extends DurableObject<Env> {
         )`)
       this.sql.exec(`
         CREATE TABLE messages (
-          n INTEGER PRIMARY KEY AUTOINCREMENT,
           cible TEXT NOT NULL,
+          n INTEGER NOT NULL,
           sens TEXT NOT NULL CHECK (sens IN ('santa', 'cible')),
           contenu TEXT NOT NULL,
-          cree_le INTEGER NOT NULL
+          cree_le INTEGER NOT NULL,
+          PRIMARY KEY (cible, n)
         )`)
       this.sql.exec(
         'INSERT INTO groupe (cle, evenement, date_evenement, reglages, jeton_organisateur, cree_le) VALUES (1, ?, ?, ?, ?, ?)',
@@ -189,11 +211,17 @@ export class Groupe extends DurableObject<Env> {
     return { ok: true }
   }
 
-  /** Lecture réservée aux porteurs d'un jeton du groupe (organisateur ou participant). */
+  /**
+   * Lecture réservée aux porteurs d'un jeton du groupe (organisateur ou participant).
+   * `moi` dit qui lit ; pour un participant, `derniers` donne le dernier numéro de
+   * chacun de ses deux fils, de quoi savoir si un message attend sans les interroger.
+   */
   etat(empreinte: string): Resultat<{ etat: object }> {
     const g = this.groupe()
     if (!g) return echec('introuvable')
-    if (g.jeton_organisateur !== empreinte && !this.participant(empreinte)) return echec('jeton')
+    const organisateur = g.jeton_organisateur === empreinte
+    const moi = organisateur ? null : this.participant(empreinte)
+    if (!organisateur && !moi) return echec('jeton')
     const participants = this.sql
       .exec<LigneParticipant>('SELECT * FROM participants ORDER BY cree_le, rowid')
       .toArray()
@@ -207,6 +235,13 @@ export class Groupe extends DurableObject<Env> {
         tire: g.tire === 1,
         inscrits: participants.length,
         participants,
+        moi: {
+          id: moi?.id ?? null,
+          organisateur,
+          derniers: moi
+            ? { donne: this.dernierNumero(moi.cible), recu: this.dernierNumero(moi.id) }
+            : null,
+        },
       },
     }
   }
@@ -216,12 +251,7 @@ export class Groupe extends DurableObject<Env> {
     if (!g) return echec('introuvable')
     const moi = this.participant(empreinte)
     if (!moi) return echec('jeton')
-    if (
-      g.date_evenement !== null &&
-      Date.now() >= Date.parse(`${g.date_evenement}T00:00:00Z`) + JOUR
-    ) {
-      return echec('termine')
-    }
+    if (this.termine(g)) return echec('termine')
     this.sql.exec('UPDATE participants SET idee = ? WHERE id = ?', idee, moi.id)
     return { ok: true }
   }
@@ -234,12 +264,14 @@ export class Groupe extends DurableObject<Env> {
     const g = this.groupe()
     if (!g) return echec('introuvable')
     if (g.jeton_organisateur !== empreinte) return echec('jeton')
+    if (this.termine(g)) return echec('termine')
     const connus = new Set(
       this.sql
         .exec<{ id: string }>('SELECT id FROM participants')
         .toArray()
         .map((l) => l.id),
     )
+    if (exclusions.length > connus.size * (connus.size - 1)) return echec('trop-d-exclusions')
     if (exclusions.some((e) => !connus.has(e.de) || !connus.has(e.pour))) {
       return echec('exclusion-inconnue')
     }
@@ -262,6 +294,7 @@ export class Groupe extends DurableObject<Env> {
     const g = this.groupe()
     if (!g) return echec('introuvable')
     if (g.jeton_organisateur !== empreinte) return echec('jeton')
+    if (this.termine(g)) return echec('termine')
     if (refaire ? !g.tire : g.tire) return echec(refaire ? 'pas-tire' : 'deja-tire')
 
     const ids = this.sql
@@ -281,6 +314,46 @@ export class Groupe extends DurableObject<Env> {
         this.sql.exec('UPDATE participants SET cible = ? WHERE id = ?', pour, de)
       }
       this.sql.exec('UPDATE groupe SET tire = 1')
+    })
+    return { ok: true }
+  }
+
+  /** Les exclusions posées, pour l'organisateur seul. */
+  lireExclusions(empreinte: string): Resultat<{ exclusions: { de: string; pour: string }[] }> {
+    const g = this.groupe()
+    if (!g) return echec('introuvable')
+    if (g.jeton_organisateur !== empreinte) return echec('jeton')
+    return {
+      ok: true,
+      exclusions: this.sql
+        .exec<{ de: string; pour: string }>('SELECT de, pour FROM exclusions ORDER BY de, pour')
+        .toArray(),
+    }
+  }
+
+  /**
+   * Retire un inscrit, avant le tirage seulement : après, les paires existent et
+   * le retirer les casserait. Ses exclusions partent avec lui. Pour l'organisateur
+   * (id donné) ou pour le participant lui-même (`id` absent, jeton du participant).
+   */
+  retirer(empreinte: string, id: string | null): Resultat {
+    const g = this.groupe()
+    if (!g) return echec('introuvable')
+    let retire: string
+    if (id === null) {
+      const moi = this.participant(empreinte)
+      if (!moi) return echec('jeton')
+      retire = moi.id
+    } else {
+      if (g.jeton_organisateur !== empreinte) return echec('jeton')
+      retire = id
+    }
+    if (g.tire) return echec('deja-tire')
+    const existe = this.sql.exec('SELECT 1 FROM participants WHERE id = ?', retire).toArray().length
+    if (existe === 0) return echec('introuvable')
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('DELETE FROM exclusions WHERE de = ? OR pour = ?', retire, retire)
+      this.sql.exec('DELETE FROM participants WHERE id = ?', retire)
     })
     return { ok: true }
   }
@@ -341,7 +414,10 @@ export class Groupe extends DurableObject<Env> {
       }
       n = this.sql
         .exec<{ n: number }>(
-          'INSERT INTO messages (cible, sens, contenu, cree_le) VALUES (?, ?, ?, ?) RETURNING n',
+          `INSERT INTO messages (cible, n, sens, contenu, cree_le)
+           VALUES (?, (SELECT COALESCE(MAX(n), 0) + 1 FROM messages WHERE cible = ?), ?, ?, ?)
+           RETURNING n`,
+          cible,
           cible,
           p.fil === 'donne' ? 'santa' : 'cible',
           p.contenu,

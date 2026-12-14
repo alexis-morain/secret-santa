@@ -80,7 +80,9 @@ serveur).
   clé publique, id de la cible, date d'inscription.
 - `exclusions` : paires d'ids.
 - `fils` : id de la cible, clé publique éphémère du Santa.
-- `messages` : id de la cible du fil, sens, contenu chiffré, date.
+- `messages` : id de la cible du fil, numéro dans le fil (1, 2, 3…, propre à chaque
+  fil), sens, contenu chiffré, date. Le numéro est propre au fil : une cible ne voit
+  pas l'activité des autres fils.
 
 ## Limites, dites honnêtement
 
@@ -93,15 +95,21 @@ serveur).
 - **Le serveur sait qui écrit dans un fil**, donc il sait qui est le Santa de
   qui. Il ne le dit à personne, mais il le sait. Les métadonnées (heures, tailles,
   nombre de messages) sont visibles de lui.
-- **L'organisateur peut forcer des paires** en posant des exclusions qui ne
-  laissent qu'une cible à quelqu'un, puis en refaisant le tirage. Il ne lit pas
-  les paires existantes, mais il peut choisir celles qu'il connaîtra. Les
-  exclusions sont visibles du serveur ; l'état public du groupe n'en montre pas
-  le détail.
-- **Le serveur pourrait échanger des champs chiffrés** entre deux participants
-  (même `Kg`, même usage). Les données associées ne portent pas l'id du
-  participant, car il est attribué après le chiffrement. Le serveur ne peut
-  toutefois ni lire ni fabriquer un champ.
+- **L'organisateur peut forcer des paires** : en posant des exclusions qui ne
+  laissent qu'une cible à quelqu'un (`POST exclusions`), puis en refaisant le
+  tirage (`tirage/refaire`), il choisit les paires qu'il connaîtra. Il ne lit pas
+  les paires existantes. Seul l'organisateur lit les exclusions
+  (`GET exclusions`) ; l'état du groupe n'en montre pas le détail aux autres.
+- **Les données associées ne lient pas un champ à son participant.** Le serveur
+  pourrait échanger deux champs chiffrés (deux prénoms, deux idées) entre des
+  participants : même `Kg`, même usage, et l'id du participant est attribué après
+  le chiffrement. Il ne peut ni les lire ni en fabriquer, mais il pourrait faire
+  croire que Zoé s'appelle Bastien.
+- **Métadonnées visibles de l'opérateur.** Horodatages des messages et des
+  inscriptions, taille des champs chiffrés, nombre de messages par fil, et les
+  journaux d'observabilité de Cloudflare (chemins demandés, ids de groupe et de
+  participant, horaires, codes de réponse). Jamais les contenus, ni les jetons
+  (ils voyagent dans un en-tête que le Worker ne journalise pas).
 - **Perdre son jeton** ou sa clé privée de messagerie, c'est perdre l'accès : le
   serveur ne sait pas les refaire. Un fil dont le Santa a perdu sa clé éphémère
   ne se lit plus.
@@ -110,10 +118,27 @@ serveur).
 - **Un bot ou un mail de rappel** (étapes suivantes) verrait des prénoms en
   clair : ce sera dit au moment de les activer.
 
+## Lien perdu
+
+Le serveur ne sait pas refaire un jeton : il n'en garde que l'empreinte. Avant le
+tirage, quelqu'un qui a perdu son lien est retiré par l'organisateur
+(`DELETE /groupes/:g/participants/:id`, avec ses exclusions), puis se réinscrit
+avec le lien d'invitation et reçoit un nouveau jeton. Il peut aussi se
+désinscrire lui-même (`DELETE /groupes/:g/moi`) tant qu'il a son lien. Après le
+tirage, le retrait est refusé (409 `deja-tire`) : il casserait les paires. Il
+faut alors que l'organisateur refasse le tirage (`tirage/refaire`) après avoir
+convenu de la situation avec le groupe.
+
 ## Garde-fous de l'API
 
-- Corps JSON limité à 16 Ko, champs vérifiés un par un, clés inconnues refusées.
-- 50 participants au plus, 200 exclusions, 200 messages par fil.
+- Corps JSON limité à 16 Ko (180 Ko pour la seule liste d'exclusions), champs
+  vérifiés un par un, clés inconnues refusées.
+- 50 participants au plus, au plus n × (n - 1) exclusions, 200 messages par fil.
+- Exclusions, tirage et nouveau tirage refusés (410) une fois l'événement passé,
+  comme la modification des idées.
+- Limitation de débit (binding Workers, fenêtre de 60 s, réponse 429 avec
+  `Retry-After`) : 10 créations de groupe par adresse, 20 inscriptions et 30
+  messages par groupe et par adresse.
 - Pas de CORS ; jeton dans l'en-tête `Authorization: Bearer`, jamais de cookie.
 - Réponses sans cache (`Cache-Control: no-store`).
 - Sonder un id de groupe inconnu n'écrit rien dans le stockage.

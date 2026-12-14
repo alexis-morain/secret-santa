@@ -16,6 +16,8 @@ import {
 const JOUR = 86_400_000
 const BASE = 'https://exemple.test/secretsanta/api'
 
+let compteurIp = 0
+
 afterEach(() => vi.useRealTimers())
 
 function dans(jours: number): string {
@@ -23,6 +25,8 @@ function dans(jours: number): string {
 }
 
 interface Appel {
+  /** Adresse vue par Cloudflare. Par défaut une neuve à chaque appel : les tests ne se limitent pas entre eux. */
+  ip?: string
   jeton?: string
   corps?: unknown
   brut?: string
@@ -30,7 +34,11 @@ interface Appel {
 }
 
 async function appeler(methode: string, chemin: string, options: Appel = {}) {
-  const en: Record<string, string> = {}
+  compteurIp += 1
+  const en: Record<string, string> = {
+    'CF-Connecting-IP':
+      options.ip ?? `10.${(compteurIp >> 16) & 255}.${(compteurIp >> 8) & 255}.${compteurIp & 255}`,
+  }
   if (options.jeton) en.Authorization = `Bearer ${options.jeton}`
   const brut =
     options.brut ?? (options.corps === undefined ? undefined : JSON.stringify(options.corps))
@@ -812,5 +820,310 @@ describe('effacement', () => {
         .toArray(),
     )
     expect(tables).toEqual([])
+  })
+})
+
+// ---------- Corrections de relecture ----------
+
+async function filDe(c: Contexte, santa: Membre) {
+  const idCible = await cibleDe(c, santa)
+  const cible = c.membres.find((m) => m.id === idCible)!
+  const ephemere = await genererPaireMessagerie()
+  const cle = await deriverCleMessagerie(ephemere.privee, cible.paire.publique)
+  return { cible, ephemere, cle }
+}
+
+async function ecrire(
+  c: Contexte,
+  santa: Membre,
+  f: Awaited<ReturnType<typeof filDe>>,
+  premier: boolean,
+) {
+  return appeler('POST', `/groupes/${c.groupe}/messages`, {
+    jeton: santa.jeton,
+    corps: {
+      fil: 'donne',
+      ...(premier ? { cleSanta: f.ephemere.publique } : {}),
+      contenu: await chiffrerMessage(f.cle, 'santa', 'x'),
+    },
+  })
+}
+
+describe('numéros de message par fil', () => {
+  it('numérote chaque fil 1, 2, 3 sans trou, quelle que soit l’activité des autres', async () => {
+    const c = await groupeTire()
+    const [a, b] = c.membres as [Membre, Membre]
+    const fa = await filDe(c, a)
+    const fb = await filDe(c, b)
+    const numeros: Record<string, number[]> = { a: [], b: [] }
+    for (let i = 0; i < 3; i++) {
+      numeros.a!.push((await ecrire(c, a, fa, i === 0)).json.n)
+      numeros.b!.push((await ecrire(c, b, fb, i === 0)).json.n)
+      numeros.b!.push((await ecrire(c, b, fb, false)).json.n)
+    }
+    expect(numeros.a).toEqual([1, 2, 3])
+    expect(numeros.b).toEqual([1, 2, 3, 4, 5, 6])
+    const lu = await appeler('GET', `/groupes/${c.groupe}/messages?fil=recu`, {
+      jeton: fa.cible.jeton,
+    })
+    expect(lu.json.messages.map((m: { n: number }) => m.n)).toEqual([1, 2, 3])
+  })
+})
+
+describe('qui suis-je', () => {
+  it('dit à l’organisateur qu’il l’est, sans id', async () => {
+    const c = await groupeDe(['A', 'B'])
+    const r = await appeler('GET', `/groupes/${c.groupe}`, { jeton: c.organisateur })
+    expect(r.json.moi).toEqual({ id: null, organisateur: true, derniers: null })
+  })
+
+  it('donne à un participant son id et le dernier numéro de ses deux fils', async () => {
+    const c = await groupeTire()
+    const [a] = c.membres as [Membre]
+    const avant = await appeler('GET', `/groupes/${c.groupe}`, { jeton: a.jeton })
+    expect(avant.json.moi).toEqual({
+      id: a.id,
+      organisateur: false,
+      derniers: { donne: 0, recu: 0 },
+    })
+
+    const f = await filDe(c, a)
+    await ecrire(c, a, f, true)
+    await ecrire(c, a, f, false)
+    const santa = await appeler('GET', `/groupes/${c.groupe}`, { jeton: a.jeton })
+    expect(santa.json.moi.derniers).toEqual({ donne: 2, recu: 0 })
+    const cible = await appeler('GET', `/groupes/${c.groupe}`, { jeton: f.cible.jeton })
+    expect(cible.json.moi.derniers.recu).toBe(2)
+    expect(cible.json.moi.id).toBe(f.cible.id)
+  })
+})
+
+describe('retrait d’un inscrit', () => {
+  it('permet à l’organisateur de retirer un inscrit, qui peut se réinscrire (lien perdu)', async () => {
+    const c = await groupeDe(['A', 'B', 'C'])
+    const [a, b] = c.membres as [Membre, Membre, Membre]
+    await appeler('POST', `/groupes/${c.groupe}/exclusions`, {
+      jeton: c.organisateur,
+      corps: {
+        exclusions: [
+          { de: a.id, pour: b.id },
+          { de: b.id, pour: a.id },
+        ],
+      },
+    })
+    const r = await appeler('DELETE', `/groupes/${c.groupe}/participants/${a.id}`, {
+      jeton: c.organisateur,
+    })
+    expect(r.statut).toBe(204)
+    expect((await appeler('GET', `/groupes/${c.groupe}`, { jeton: a.jeton })).statut).toBe(401)
+    const etat = await appeler('GET', `/groupes/${c.groupe}`, { jeton: c.organisateur })
+    expect(etat.json.inscrits).toBe(2)
+    const ex = await appeler('GET', `/groupes/${c.groupe}/exclusions`, { jeton: c.organisateur })
+    expect(ex.json).toEqual({ exclusions: [] })
+    expect((await rejoindre(c, 'A')).r.statut).toBe(201)
+  })
+
+  it('refuse le retrait par un participant ou d’un inconnu', async () => {
+    const c = await groupeDe(['A', 'B'])
+    const [a, b] = c.membres as [Membre, Membre]
+    expect(
+      (await appeler('DELETE', `/groupes/${c.groupe}/participants/${b.id}`, { jeton: a.jeton }))
+        .statut,
+    ).toBe(401)
+    expect(
+      (
+        await appeler('DELETE', `/groupes/${c.groupe}/participants/${'f'.repeat(24)}`, {
+          jeton: c.organisateur,
+        })
+      ).statut,
+    ).toBe(404)
+    expect(
+      (
+        await appeler('DELETE', `/groupes/${c.groupe}/participants/pas-un-id`, {
+          jeton: c.organisateur,
+        })
+      ).statut,
+    ).toBe(404)
+  })
+
+  it('permet à un participant de se désinscrire avant le tirage', async () => {
+    const c = await groupeDe(['A', 'B', 'C'])
+    const [a] = c.membres as [Membre]
+    expect((await appeler('DELETE', `/groupes/${c.groupe}/moi`, { jeton: a.jeton })).statut).toBe(
+      204,
+    )
+    expect((await appeler('GET', `/groupes/${c.groupe}`, { jeton: a.jeton })).statut).toBe(401)
+    expect(
+      (await appeler('DELETE', `/groupes/${c.groupe}/moi`, { jeton: c.organisateur })).statut,
+    ).toBe(401)
+  })
+
+  it('refuse explicitement tout retrait après le tirage', async () => {
+    const c = await groupeTire()
+    const [a, b] = c.membres as [Membre, Membre]
+    const parOrga = await appeler('DELETE', `/groupes/${c.groupe}/participants/${b.id}`, {
+      jeton: c.organisateur,
+    })
+    expect(parOrga.statut).toBe(409)
+    expect(parOrga.json.erreur).toBe('deja-tire')
+    const parLui = await appeler('DELETE', `/groupes/${c.groupe}/moi`, { jeton: a.jeton })
+    expect(parLui.statut).toBe(409)
+    expect(parLui.json.erreur).toBe('deja-tire')
+  })
+})
+
+describe('lecture des exclusions', () => {
+  it('est réservée à l’organisateur', async () => {
+    const c = await groupeDe(['A', 'B', 'C'])
+    const [a, b] = c.membres as [Membre, Membre, Membre]
+    await appeler('POST', `/groupes/${c.groupe}/exclusions`, {
+      jeton: c.organisateur,
+      corps: { exclusions: [{ de: a.id, pour: b.id }] },
+    })
+    const r = await appeler('GET', `/groupes/${c.groupe}/exclusions`, { jeton: c.organisateur })
+    expect(r.json).toEqual({ exclusions: [{ de: a.id, pour: b.id }] })
+    expect(
+      (await appeler('GET', `/groupes/${c.groupe}/exclusions`, { jeton: a.jeton })).statut,
+    ).toBe(401)
+    expect((await appeler('GET', `/groupes/${c.groupe}/exclusions`)).statut).toBe(401)
+  })
+})
+
+describe('événement terminé', () => {
+  it('bloque exclusions, tirage et nouveau tirage', async () => {
+    const c = await creer({}, dans(0))
+    const membres: Membre[] = []
+    for (const nom of PRENOMS) membres.push((await rejoindre(c, nom)).membre)
+    const tire = await appeler('POST', `/groupes/${c.groupe}/tirage`, { jeton: c.organisateur })
+    expect(tire.statut).toBe(200)
+
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * JOUR })
+    const [a, b] = membres as [Membre, Membre]
+    const exclusions = await appeler('POST', `/groupes/${c.groupe}/exclusions`, {
+      jeton: c.organisateur,
+      corps: { exclusions: [{ de: a.id, pour: b.id }] },
+    })
+    const refaire = await appeler('POST', `/groupes/${c.groupe}/tirage/refaire`, {
+      jeton: c.organisateur,
+    })
+    for (const r of [exclusions, refaire]) {
+      expect(r.statut).toBe(410)
+      expect(r.json.erreur).toBe('termine')
+    }
+  })
+
+  it('bloque le premier tirage d’un événement passé', async () => {
+    const c = await creer({}, dans(0))
+    for (const nom of PRENOMS) await rejoindre(c, nom)
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * JOUR })
+    const r = await appeler('POST', `/groupes/${c.groupe}/tirage`, { jeton: c.organisateur })
+    expect(r.statut).toBe(410)
+  })
+})
+
+describe('plafond d’exclusions', () => {
+  it('accepte jusqu’à n × (n - 1) exclusions, au-delà des 16 Ko des autres routes', async () => {
+    const c = await groupeDe(
+      Array.from({ length: 50 }, (_, i) => `P${i}`),
+      { maxParticipants: 50 },
+    )
+    const ids = c.membres.map((m) => m.id)
+    // Tout est exclu sauf l’anneau i → i + 1 : un tirage reste possible.
+    const exclusions = ids.flatMap((de, i) =>
+      ids.filter((_p, j) => j !== i && j !== (i + 1) % ids.length).map((pour) => ({ de, pour })),
+    )
+    expect(exclusions.length).toBe(50 * 49 - 50)
+    expect(JSON.stringify({ exclusions }).length).toBeGreaterThan(16 * 1024)
+    const r = await appeler('POST', `/groupes/${c.groupe}/exclusions`, {
+      jeton: c.organisateur,
+      corps: { exclusions },
+    })
+    expect(r.statut).toBe(200)
+    const t = await appeler('POST', `/groupes/${c.groupe}/tirage`, { jeton: c.organisateur })
+    expect(t.statut).toBe(200)
+    expect(await cibleDe(c, c.membres[0]!)).toBe(ids[1])
+  })
+
+  it('refuse plus d’exclusions que n × (n - 1) et garde 16 Ko ailleurs', async () => {
+    const c = await groupeDe(['A', 'B', 'C'])
+    const [a, b] = c.membres as [Membre, Membre, Membre]
+    const trop = await appeler('POST', `/groupes/${c.groupe}/exclusions`, {
+      jeton: c.organisateur,
+      corps: { exclusions: Array.from({ length: 7 }, () => ({ de: a.id, pour: b.id })) },
+    })
+    expect(trop.statut).toBe(400)
+    const gros = await appeler('POST', `/groupes/${c.groupe}/participants`, {
+      brut: JSON.stringify({ x: 'A'.repeat(17_000) }),
+    })
+    expect(gros.statut).toBe(413)
+    const enorme = await appeler('POST', `/groupes/${c.groupe}/exclusions`, {
+      jeton: c.organisateur,
+      brut: JSON.stringify({ exclusions: [], x: 'A'.repeat(200_000) }),
+    })
+    expect(enorme.statut).toBe(413)
+  })
+})
+
+describe('limitation de débit', () => {
+  const creation = async (ip: string) => {
+    const kg = await genererCleGroupe()
+    return appeler('POST', '/groupes', {
+      ip,
+      corps: {
+        evenement: await chiffrerChamp(kg, 'evenement', '{}'),
+        reglages: { messagerie: true, maxParticipants: 5 },
+      },
+    })
+  }
+
+  it('limite la création de groupes par adresse, sans gêner les autres', async () => {
+    const statuts: number[] = []
+    for (let i = 0; i < 12; i++) statuts.push((await creation('203.0.113.7')).statut)
+    expect(statuts.slice(0, 10)).toEqual(Array(10).fill(201))
+    expect(statuts.slice(10)).toEqual([429, 429])
+    const r = await creation('203.0.113.7')
+    expect(r.json).toEqual({ erreur: 'trop-de-requetes' })
+    expect(r.entetes.get('retry-after')).toBe('60')
+    expect((await creation('203.0.113.8')).statut).toBe(201)
+  })
+
+  it('limite les inscriptions par groupe et par adresse', async () => {
+    const c = await creer({ maxParticipants: 50 })
+    const paire = await genererPaireMessagerie()
+    const corps = {
+      prenom: await chiffrerChamp(c.kg, 'prenom', 'Zoé'),
+      clePublique: paire.publique,
+    }
+    const statuts: number[] = []
+    for (let i = 0; i < 22; i++) {
+      statuts.push(
+        (await appeler('POST', `/groupes/${c.groupe}/participants`, { ip: '203.0.113.9', corps }))
+          .statut,
+      )
+    }
+    expect(statuts.slice(0, 20)).toEqual(Array(20).fill(201))
+    expect(statuts.slice(20)).toEqual([429, 429])
+    expect(
+      (await appeler('POST', `/groupes/${c.groupe}/participants`, { ip: '203.0.113.10', corps }))
+        .statut,
+    ).toBe(201)
+  })
+
+  it('limite les messages par groupe et par adresse', async () => {
+    const c = await groupeTire()
+    const santa = c.membres[0]!
+    const f = await filDe(c, santa)
+    const statuts: number[] = []
+    for (let i = 0; i < 32; i++) {
+      const contenu = await chiffrerMessage(f.cle, 'santa', 'x')
+      const r = await appeler('POST', `/groupes/${c.groupe}/messages`, {
+        ip: '203.0.113.11',
+        jeton: santa.jeton,
+        corps: { fil: 'donne', ...(i === 0 ? { cleSanta: f.ephemere.publique } : {}), contenu },
+      })
+      statuts.push(r.statut)
+    }
+    expect(statuts.slice(0, 30)).toEqual(Array(30).fill(201))
+    expect(statuts.slice(30)).toEqual([429, 429])
   })
 })

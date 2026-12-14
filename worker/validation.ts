@@ -6,7 +6,8 @@ import { depuisBase64Url } from '../src/crypto/base64url'
 export const BORNES = {
   corpsOctets: 16 * 1024,
   participantsMax: 50,
-  exclusionsMax: 200,
+  /** n × (n - 1) pour 50 participants. */
+  exclusionsMax: 2450,
   messagesParFil: 200,
   chaineEvenement: 6000,
   chainePrenom: 400,

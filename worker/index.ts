@@ -8,6 +8,7 @@ import {
   BORNES,
   ErreurHttp,
   IDENTIFIANT_GROUPE,
+  IDENTIFIANT_PARTICIPANT,
   booleen,
   champChiffre,
   clePublique,
@@ -39,6 +40,7 @@ const STATUT: Record<CodeEchec, ContentfulStatusCode> = {
   termine: 410,
   'tirage-impossible': 422,
   'exclusion-inconnue': 422,
+  'trop-d-exclusions': 400,
   'messagerie-desactivee': 403,
   'cle-manquante': 400,
   'cle-differente': 409,
@@ -55,16 +57,18 @@ app.use('*', async (c, next) => {
   c.header('Referrer-Policy', 'no-referrer')
 })
 
-app.use(
-  '*',
+// 16 Ko partout, sauf la liste d'exclusions : jusqu'à 50 × 49 paires de ~68 octets.
+const corpsExclusions = 180 * 1024
+app.use('*', (c, suite) =>
   bodyLimit({
-    maxSize: BORNES.corpsOctets,
-    onError: (c) => c.json({ erreur: 'trop-gros' }, 413),
-  }),
+    maxSize: c.req.path.endsWith('/exclusions') ? corpsExclusions : BORNES.corpsOctets,
+    onError: (ctx) => ctx.json({ erreur: 'trop-gros' }, 413),
+  })(c, suite),
 )
 
 app.onError((e, c) => {
   if (e instanceof ErreurHttp) {
+    if (e.statut === 429) c.header('Retry-After', '60')
     return c.json({ erreur: e.code, ...e.detail }, e.statut)
   }
   console.error(JSON.stringify({ message: 'erreur-interne', erreur: String(e) }))
@@ -79,6 +83,14 @@ app.notFound((c) =>
 )
 
 type Contexte = Context<{ Bindings: Env }>
+
+/** Refuse (429) au-delà de la limite du binding pour cette clé ; la fenêtre est de 60 s. */
+async function limiter(limite: RateLimit, cle: string): Promise<void> {
+  const { success } = await limite.limit({ key: cle })
+  if (!success) throw new ErreurHttp(429, 'trop-de-requetes')
+}
+
+const adresseDe = (c: Contexte) => c.req.header('CF-Connecting-IP') ?? 'inconnue'
 
 /** Le groupe nommé dans l'adresse ; un id mal formé est un groupe inconnu. */
 function groupeDe(c: Contexte) {
@@ -109,6 +121,7 @@ const nouvelIdentifiant = (octets: number, hex: boolean) => {
 // ---------- Création et inscription ----------
 
 app.post('/groupes', async (c) => {
+  await limiter(c.env.LIMITE_CREATION, adresseDe(c))
   const corps = await lireObjet(c)
   cles(corps, ['evenement', 'reglages'], ['dateEvenement'])
   const reglagesBruts = objet(corps.reglages)
@@ -136,6 +149,7 @@ app.post('/groupes', async (c) => {
 
 app.post('/groupes/:groupe/participants', async (c) => {
   const groupe = groupeDe(c)
+  await limiter(c.env.LIMITE_INSCRIPTION, `${c.req.param('groupe')}:${adresseDe(c)}`)
   const corps = await lireObjet(c)
   cles(corps, ['prenom', 'clePublique'], ['idee'])
   const prenom = champChiffre(corps.prenom, BORNES.chainePrenom)
@@ -179,6 +193,12 @@ app.put('/groupes/:groupe/moi/idee', async (c) => {
 
 // ---------- Exclusions et tirage ----------
 
+app.get('/groupes/:groupe/exclusions', async (c) => {
+  const groupe = groupeDe(c)
+  const r = ouvrir(await groupe.lireExclusions(await empreinteDe(c)))
+  return c.json({ exclusions: r.exclusions })
+})
+
 app.post('/groupes/:groupe/exclusions', async (c) => {
   const groupe = groupeDe(c)
   const empreinte = await empreinteDe(c)
@@ -217,6 +237,22 @@ app.get('/groupes/:groupe/moi/cible', async (c) => {
   return c.json({ cible: r.cible })
 })
 
+// ---------- Retrait d'un inscrit ----------
+
+app.delete('/groupes/:groupe/participants/:id', async (c) => {
+  const groupe = groupeDe(c)
+  const id = c.req.param('id')
+  if (!IDENTIFIANT_PARTICIPANT.test(id)) throw new ErreurHttp(404, 'introuvable')
+  ouvrir(await groupe.retirer(await empreinteDe(c), id))
+  return c.body(null, 204)
+})
+
+app.delete('/groupes/:groupe/moi', async (c) => {
+  const groupe = groupeDe(c)
+  ouvrir(await groupe.retirer(await empreinteDe(c), null))
+  return c.body(null, 204)
+})
+
 // ---------- Messagerie ----------
 
 function fil(valeur: unknown): Fil {
@@ -226,6 +262,7 @@ function fil(valeur: unknown): Fil {
 
 app.post('/groupes/:groupe/messages', async (c) => {
   const groupe = groupeDe(c)
+  await limiter(c.env.LIMITE_MESSAGE, `${c.req.param('groupe')}:${adresseDe(c)}`)
   const empreinte = await empreinteDe(c)
   const corps = await lireObjet(c)
   cles(corps, ['fil', 'contenu'], ['cleSanta'])

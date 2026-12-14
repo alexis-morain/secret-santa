@@ -9,3 +9,4 @@ playwright-report
 test-results
 .lighthouseci
 .lighthouseci-rapports
+worker/worker-configuration.d.ts

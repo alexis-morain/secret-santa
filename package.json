@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "rm -rf dist && tsc && vite build && cp config/_headers dist/_headers",
-    "typecheck": "tsc && tsc -p worker",
+    "typecheck": "tsc && npm run types:worker && tsc -p worker",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
