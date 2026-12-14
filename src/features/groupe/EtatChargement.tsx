@@ -9,7 +9,7 @@ export function EtatChargement({ erreur }: { erreur: unknown }) {
   const textes = useTextes()
   return (
     <>
-      <div className="cadre vue">
+      <main className="cadre vue">
         <p role={erreur ? 'alert' : 'status'} className={erreur ? 'message-erreur' : ''}>
           {erreur ? texteErreur(textes, erreur) : textes.groupe.chargement}
         </p>
@@ -18,7 +18,7 @@ export function EtatChargement({ erreur }: { erreur: unknown }) {
             {textes.groupe.retourAccueil}
           </Bouton>
         </div>
-      </div>
+      </main>
       <PiedDePage mode="inscription" />
     </>
   )

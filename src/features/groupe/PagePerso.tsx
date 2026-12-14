@@ -130,7 +130,7 @@ export function PagePerso(creds: IdentifiantsParticipant) {
 
   return (
     <>
-      <div className="cadre vue">
+      <main className="cadre vue">
         {cleIllisible && (
           <p className="message-erreur" role="alert">
             {t.illisibleGroupe}
@@ -241,7 +241,7 @@ export function PagePerso(creds: IdentifiantsParticipant) {
             {t.retourAccueil}
           </Bouton>
         </div>
-      </div>
+      </main>
       <PiedDePage mode="inscription" />
     </>
   )

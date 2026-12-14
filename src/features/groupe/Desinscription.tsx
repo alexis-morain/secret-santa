@@ -37,7 +37,7 @@ export function Desinscription({ groupe, participant, jeton }: IdentifiantsRappe
 
   return (
     <>
-      <div className="cadre vue">
+      <main className="cadre vue">
         <div className="revelation">
           <h1>{t.rappelsTitre}</h1>
           {etat === 'attente' && (
@@ -67,7 +67,7 @@ export function Desinscription({ groupe, participant, jeton }: IdentifiantsRappe
             {t.retourAccueil}
           </Bouton>
         </div>
-      </div>
+      </main>
       <PiedDePage mode="inscription" />
     </>
   )

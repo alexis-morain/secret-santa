@@ -30,3 +30,14 @@ export function lireLien(url: URL): Lien | null {
   if (code) return { type: 'ancien', code }
   return null
 }
+
+export type PageLegale = 'mentions-legales' | 'confidentialite'
+
+/**
+ * La page légale que l'adresse demande : le fragment est exactement son nom.
+ * Un lien (#1., #2.) ou une autre ancre n'en est jamais une.
+ */
+export function lirePageLegale(url: URL): PageLegale | null {
+  const fragment = url.hash.slice(1)
+  return fragment === 'mentions-legales' || fragment === 'confidentialite' ? fragment : null
+}

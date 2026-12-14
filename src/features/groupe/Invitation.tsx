@@ -115,7 +115,7 @@ export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
 
   return (
     <>
-      <div className="cadre vue">
+      <main className="cadre vue">
         <div className="lien">
           <div className="revelation">
             <h1 className="entree">{t.invitTitre}</h1>
@@ -180,7 +180,7 @@ export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
           </div>
           <Planche className="entree" image={images.carteAnge} alt={textes.accueil.imageAnge} />
         </div>
-      </div>
+      </main>
       <PiedDePage mode="inscription" />
     </>
   )

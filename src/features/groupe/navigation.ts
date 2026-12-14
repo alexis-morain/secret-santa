@@ -7,4 +7,6 @@
 export function aller(fragment: string): void {
   const { pathname, search } = window.location
   window.location.replace(`${pathname}${search}#${fragment}`)
+  // Un autre écran s'ouvre en haut (les liens d'ancre de la page, eux, gardent leur défilement).
+  window.scrollTo(0, 0)
 }

@@ -1,5 +1,6 @@
 import { formaterDateEn, formaterDateFr } from './dates'
 import type { Langue } from './langue'
+import { legalEn, legalFr } from './legal'
 
 const N = ' '
 
@@ -31,6 +32,7 @@ export const fr = {
         'Deux façons de faire. Tu écris les prénoms toi-même : le tirage se fait dans ton navigateur, les prénoms ne partent jamais, et chaque lien court ouvre un texte chiffré que le serveur garde sans pouvoir le lire. Ou chacun s’inscrit lui-même : le serveur garde alors des données chiffrées, effacées 30 jours après l’événement.',
       nuance:
         'Dans les deux cas, le serveur voit la date de l’événement (pour programmer l’effacement), le nombre de participants et les horaires, jamais les prénoms ni les clés. Avec l’inscription, il voit aussi qui offre à qui sous forme d’identifiants anonymes, et garde en clair l’adresse mail de ceux qui demandent un rappel. Le mode soirée n’envoie rien de plus.',
+      nuanceSuite: 'Tous les détails sont sur la page [Confidentialité](#confidentialite).',
       avant: 'Pour toi, qui organises',
       chacun: 'Pour chacun des autres',
       lignes: {
@@ -61,7 +63,11 @@ export const fr = {
     vers: 'vers ',
     domainePublic: 'domaine public',
     imageDe: 'Le père Noël, photographie de 1895.',
+    menuLegal: 'Informations légales',
+    mentions: 'Mentions légales',
+    confidentialite: 'Confidentialité',
   },
+  legal: legalFr,
   evenement: {
     date: 'Date',
     lieu: 'Lieu',
@@ -378,6 +384,7 @@ export const en: Textes = {
         'Two ways to do it. You write the names yourself: the draw happens in your browser, names never leave it, and each short link opens an encrypted text the server keeps without being able to read it. Or everyone signs up themselves: the server then keeps encrypted data, deleted 30 days after the event.',
       nuance:
         'Either way, the server sees the event date (to schedule the deletion), the number of participants and the times, never the names or the keys. With sign-ups it also sees who gives to whom as anonymous identifiers, and keeps in clear the email address of those who ask for a reminder. Party mode sends nothing more.',
+      nuanceSuite: 'Every detail is on the [Privacy](#confidentialite) page.',
       avant: 'For you, the organiser',
       chacun: 'For everyone else',
       lignes: {
@@ -407,7 +414,11 @@ export const en: Textes = {
     vers: 'c. ',
     domainePublic: 'public domain',
     imageDe: 'Father Christmas, a photograph from 1895.',
+    menuLegal: 'Legal information',
+    mentions: 'Legal notice',
+    confidentialite: 'Privacy',
   },
+  legal: legalEn,
   evenement: {
     date: 'Date',
     lieu: 'Venue',
