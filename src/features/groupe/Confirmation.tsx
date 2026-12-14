@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useTextesGroupe } from './textesGroupe'
+import { courrielDe } from './textesCourriel'
+import { useTextes } from '../../i18n/contexte'
 import { cheminLangue } from '../../i18n/langue'
 import { Bouton } from '../commun/ui'
 import { PiedDePage } from '../commun/PiedDePage'
@@ -13,8 +14,9 @@ import type { IdentifiantsRappel } from './liens'
  * ne doit rien confirmer) : un clic, et les rappels sont activés.
  */
 export function Confirmation({ groupe, participant, jeton }: IdentifiantsRappel) {
-  const textes = useTextesGroupe()
+  const textes = useTextes()
   const t = textes.groupe
+  const c = courrielDe(textes.langue)
   const api = useApi()
   const [etat, setEtat] = useState<'attente' | 'fait' | 'invalide'>('attente')
   const [erreur, setErreur] = useState<string | null>(null)
@@ -39,23 +41,23 @@ export function Confirmation({ groupe, participant, jeton }: IdentifiantsRappel)
     <>
       <main className="cadre vue">
         <div className="revelation">
-          <h1>{t.rappelsConfirmationTitre}</h1>
+          <h1>{c.rappelsConfirmationTitre}</h1>
           {etat === 'attente' && (
             <>
-              <p className="chapo">{t.rappelsConfirmationTexte}</p>
+              <p className="chapo">{c.rappelsConfirmationTexte}</p>
               <Bouton variante="principal" onClick={() => void confirmer()} disabled={enCours}>
-                {t.rappelsConfirmer}
+                {c.rappelsConfirmer}
               </Bouton>
             </>
           )}
           {etat === 'fait' && (
             <p className="chapo" role="status">
-              {t.rappelsConfirme}
+              {c.rappelsConfirme}
             </p>
           )}
           {etat === 'invalide' && (
             <p className="message-erreur" role="alert">
-              {t.rappelsConfirmationInvalide}
+              {c.rappelsConfirmationInvalide}
             </p>
           )}
           {erreur && (

@@ -304,8 +304,6 @@ describe('vérification anti-robot sur les formulaires', () => {
     const bouton = await screen.findByRole('button', { name: 'Je m’inscris' })
     await waitFor(() => expect(bouton).toBeEnabled())
     await user.click(bouton)
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      /vérification anti-robot a été refusée/,
-    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(/vérification anti-robot a échoué/)
   })
 })

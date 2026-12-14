@@ -15,6 +15,8 @@ vi.mock('./features/commun/turnstile', async (importOriginal) => ({
   },
 }))
 
+vi.mock('./features/commun/apresInteraction', () => ({ apresInteraction: async () => {} }))
+
 // Chiffrement et rendus asynchrones : une machine chargée ne doit pas faire échouer un test.
 configure({ asyncUtilTimeout: 5000 })
 

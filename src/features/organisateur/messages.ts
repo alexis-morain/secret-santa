@@ -1,8 +1,8 @@
 import type { Echec } from '../../domain/tirage'
-import { fr, type TextesBase } from '../../i18n/textes'
+import { fr, type Textes } from '../../i18n/textes'
 
 /** Pourquoi le tirage est impossible, en nommant qui bloque. */
-export function messageEchec(echec: Echec, { echecs }: TextesBase = fr): string {
+export function messageEchec(echec: Echec, { echecs }: Textes = fr): string {
   switch (echec.type) {
     case 'trop-peu':
       return echecs.tropPeu

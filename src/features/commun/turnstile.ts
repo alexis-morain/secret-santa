@@ -94,22 +94,25 @@ export function creerVerificateur({
     let actif = true
     let api: ApiTurnstile | null = null
     let id: string | null = null
-    void Promise.all([charger(), cle()]).then(
-      ([a, sitekey]) => {
-        if (!actif) return
-        api = a
-        id = a.render(el, {
-          sitekey,
-          callback: (t: string) => actif && rappels.jeton(t),
-          'expired-callback': () => actif && rappels.expire(),
-          'error-callback': () => actif && rappels.echec(),
-          'timeout-callback': () => actif && rappels.expire(),
-        })
-      },
-      () => {
-        if (actif) rappels.echec()
-      },
-    )
+    // La clé d'abord : sans elle (pas d'API, site servi seul), le script Cloudflare ne sert à rien.
+    void cle()
+      .then(async (sitekey) => [await charger(), sitekey] as const)
+      .then(
+        ([a, sitekey]) => {
+          if (!actif) return
+          api = a
+          id = a.render(el, {
+            sitekey,
+            callback: (t: string) => actif && rappels.jeton(t),
+            'expired-callback': () => actif && rappels.expire(),
+            'error-callback': () => actif && rappels.echec(),
+            'timeout-callback': () => actif && rappels.expire(),
+          })
+        },
+        () => {
+          if (actif) rappels.echec()
+        },
+      )
     return () => {
       actif = false
       if (api && id !== null) api.remove(id)

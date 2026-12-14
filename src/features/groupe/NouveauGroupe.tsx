@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { exporterCleGroupe, genererCleGroupe } from '../../crypto/groupe'
-import { useTextesGroupe } from './textesGroupe'
+import { useTextes } from '../../i18n/contexte'
 import { cheminLangue } from '../../i18n/langue'
 import { Bouton, Champ } from '../commun/ui'
 import { PiedDePage } from '../commun/PiedDePage'
@@ -8,7 +8,7 @@ import { Verification } from '../commun/Verification'
 import { useApi } from './contexteApi'
 import { texteErreur } from './erreurs'
 import { Explication } from './Explication'
-import { fragmentOrganisateur, fragmentPerso } from './liens'
+import { fragmentOrganisateur, fragmentPerso } from './fragments'
 import { aller } from './navigation'
 import { echeanceLocale, lireSauvegarde, memoriser } from './stockage'
 import { chiffrerEvenement } from './vue'
@@ -17,7 +17,7 @@ const MAX_PAR_DEFAUT = 20
 
 /** Création d'un groupe : l'événement est chiffré ici, avec une clé que le serveur ne voit pas. */
 export function NouveauGroupe() {
-  const textes = useTextesGroupe()
+  const textes = useTextes()
   const t = textes.groupe
   const api = useApi()
   const [date, setDate] = useState('')

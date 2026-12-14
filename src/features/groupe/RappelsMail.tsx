@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { rappelsPossibles } from '../../domain/rappels'
-import { useTextesGroupe } from './textesGroupe'
+import { useTextes } from '../../i18n/contexte'
 import { Bouton } from '../commun/ui'
 import { useApi } from './contexteApi'
 import { Verification } from '../commun/Verification'
@@ -29,7 +29,7 @@ export function RappelsMail({
   prenom: string | null
   onChange: () => void
 }) {
-  const textes = useTextesGroupe()
+  const textes = useTextes()
   const t = textes.groupe
   const api = useApi()
   const [maintenant] = useState(() => Date.now())

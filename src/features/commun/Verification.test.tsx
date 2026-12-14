@@ -35,12 +35,12 @@ describe('<Verification>', () => {
     expect(retires).toEqual([1])
   })
 
-  it('dit « vérification en cours » tant qu’il n’y a pas de jeton, puis « vérifié »', () => {
+  it('dit « vérification en cours » tant qu’il n’y a pas de jeton, puis se tait', () => {
     const { v, montes } = fauxVerificateur()
     avec(v, <Verification onJeton={() => {}} />)
     expect(screen.getByText('Vérification anti-robot en cours…')).toBeInTheDocument()
     act(() => montes[0]?.jeton('abc'))
-    expect(screen.getByText('Vérification anti-robot faite.')).toBeInTheDocument()
+    expect(screen.queryByText('Vérification anti-robot en cours…')).not.toBeInTheDocument()
   })
 
   it('un jeton qui expire est retiré, et un nouveau widget repart', () => {

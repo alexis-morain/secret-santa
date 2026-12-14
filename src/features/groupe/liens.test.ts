@@ -4,8 +4,8 @@ import {
   fragmentOrganisateur,
   fragmentPerso,
   fragmentRappel,
-  lireLienGroupe,
-} from './liens'
+} from './fragments'
+import { lireLienGroupe } from './liens'
 
 const G = 'AbCdEfGhIjKlMnOpQrStUv'
 const KG = 'k'.repeat(43)

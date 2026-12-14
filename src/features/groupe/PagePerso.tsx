@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
 import { chiffrerChamp, importerCleGroupe } from '../../crypto/groupe'
 import { LONGUEUR_ENVIE, nettoyerDebut, nettoyerEnvie } from '../../domain/envies'
-import { useTextesGroupe } from './textesGroupe'
+import { useTextes } from '../../i18n/contexte'
 import { cheminLangue } from '../../i18n/langue'
 import { Bouton, Champ, Papier, Planche } from '../commun/ui'
 import { Envie } from '../commun/Envie'
@@ -12,7 +12,8 @@ import { adresseLien } from '../commun/adresses'
 import { images } from '../commun/images'
 import { useApi } from './contexteApi'
 import { texteErreur } from './erreurs'
-import { fragmentOrganisateur, fragmentPerso, type IdentifiantsParticipant } from './liens'
+import { fragmentOrganisateur, fragmentPerso } from './fragments'
+import { type IdentifiantsParticipant } from './liens'
 import { LienGarde } from './LienGarde'
 import { aller } from './navigation'
 import { EtatChargement } from './EtatChargement'
@@ -27,7 +28,7 @@ import { useVueGroupe } from './useVueGroupe'
  */
 export function PagePerso(creds: IdentifiantsParticipant) {
   const { groupe, participant, jeton, kg: kgTexte, privee } = creds
-  const textes = useTextesGroupe()
+  const textes = useTextes()
   const t = textes.groupe
   const r = textes.revelation
   const api = useApi()

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Champ } from '../commun/ui'
-import { useTextesGroupe } from './textesGroupe'
+import { useTextes } from '../../i18n/contexte'
 import { rappelsPossibles } from '../../domain/rappels'
 
 /** L'adresse mail des rappels : facultative, dite sans détour (en clair pour l'envoi, effacée avec le groupe). */
@@ -14,7 +14,7 @@ export function ChampMail({
   /** Date de l'événement : sans rappel possible (pas de date, trop proche), le champ n'est pas offert. */
   dateEvenement?: string | null
 }) {
-  const t = useTextesGroupe().groupe
+  const t = useTextes().groupe
   const [maintenant] = useState(() => Date.now())
   if (dateEvenement !== undefined && rappelsPossibles(dateEvenement, maintenant).aucun) {
     return (

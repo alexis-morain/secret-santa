@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useTextesGroupe } from './textesGroupe'
+import { courrielDe } from './textesCourriel'
+import { useTextes } from '../../i18n/contexte'
 import { cheminLangue } from '../../i18n/langue'
 import { Bouton } from '../commun/ui'
 import { PiedDePage } from '../commun/PiedDePage'
@@ -13,8 +14,9 @@ import type { IdentifiantsRappel } from './liens'
  * (un aperçu de lien ne doit désinscrire personne) : un clic, et c'est fait.
  */
 export function Desinscription({ groupe, participant, jeton }: IdentifiantsRappel) {
-  const textes = useTextesGroupe()
+  const textes = useTextes()
   const t = textes.groupe
+  const c = courrielDe(textes.langue)
   const api = useApi()
   const [etat, setEtat] = useState<'attente' | 'fait' | 'invalide'>('attente')
   const [erreur, setErreur] = useState<string | null>(null)
@@ -42,7 +44,7 @@ export function Desinscription({ groupe, participant, jeton }: IdentifiantsRappe
           <h1>{t.rappelsTitre}</h1>
           {etat === 'attente' && (
             <>
-              <p className="chapo">{t.rappelsDesinscription}</p>
+              <p className="chapo">{c.rappelsDesinscription}</p>
               <Bouton variante="principal" onClick={() => void desinscrire()} disabled={enCours}>
                 {t.rappelsArreter}
               </Bouton>
@@ -50,12 +52,12 @@ export function Desinscription({ groupe, participant, jeton }: IdentifiantsRappe
           )}
           {etat === 'fait' && (
             <p className="chapo" role="status">
-              {t.rappelsDesinscrit}
+              {c.rappelsDesinscrit}
             </p>
           )}
           {etat === 'invalide' && (
             <p className="message-erreur" role="alert">
-              {t.rappelsLienInvalide}
+              {c.rappelsLienInvalide}
             </p>
           )}
           {erreur && (

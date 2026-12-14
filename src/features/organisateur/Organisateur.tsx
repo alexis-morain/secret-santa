@@ -20,7 +20,7 @@ import { chiffrerMission, chiffrerMissionCourte } from '../../crypto/lienChiffre
 import { useTirages } from '../commun/contexteTirages'
 import { dateAcceptee, echeanceServeur, fragmentCourt } from '../commun/liensCourts'
 import { ErreurTirages } from '../commun/tirages'
-import { useVerificateur } from '../commun/contexteVerificateur'
+import { useVerificateurImpose } from '../commun/contexteVerificateur'
 import { adresseLien } from '../commun/adresses'
 import {
   chargerGroupe,
@@ -39,7 +39,7 @@ export function Organisateur() {
   const textes = useTextes()
   const t = textes.organisateur
   const tirages = useTirages()
-  const verificateur = useVerificateur()
+  const verificateur = useVerificateurImpose()
   const [groupe, setGroupe] = useState<Groupe>(() => chargerGroupe(localStorage))
   const { evenement, participants, exclusions, tirage, passes, eviterPasses, envies } = groupe
   const [nom, setNom] = useState('')
@@ -146,7 +146,9 @@ export function Organisateur() {
         const ordre = melanger(courtes.map((_, i) => i))
         const date = dateAcceptee(evenement.date, Date.now())
         // Anti-robot : Turnstile ne se charge qu'ici. S'il échoue, le tirage ne s'arrête jamais : liens longs.
-        const jetonVerif = await verificateur.jetonDiscret()
+        const jetonVerif = await (verificateur
+          ? verificateur.jetonDiscret()
+          : import('../commun/alaDemande').then((m) => m.alaDemande.jetonDiscret()))
         if (jetonVerif === null) throw new ErreurTirages('injoignable')
         const publie = await tirages.publier(
           ordre.map((i) => courtes[i]?.donnees ?? ''),
@@ -328,7 +330,7 @@ export function Organisateur() {
               </Bouton>
             </div>
             <p className="aide entree" style={{ '--rang': 4 } as CSSProperties}>
-              {textes.organisateur.choixAide}
+              {textes.groupe.choixAide}
             </p>
           </div>
           <div className="planches entree" style={{ '--rang': 2 } as CSSProperties}>

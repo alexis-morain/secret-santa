@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { LONGUEUR_ENVIE, nettoyerDebut } from '../../domain/envies'
 import { nettoyerNom } from '../../domain/noms'
-import { useTextesGroupe } from './textesGroupe'
+import { useTextes } from '../../i18n/contexte'
 import { Bouton, Champ, Planche } from '../commun/ui'
 import { images } from '../commun/images'
 import { PiedDePage } from '../commun/PiedDePage'
@@ -12,7 +12,8 @@ import { useApi } from './contexteApi'
 import { texteErreur } from './erreurs'
 import { inscrireParticipant } from './inscrire'
 import { ChampMail } from './ChampMail'
-import { fragmentPerso, type Invitation as LienInvitation } from './liens'
+import { fragmentPerso } from './fragments'
+import { type Invitation as LienInvitation } from './liens'
 import { aller } from './navigation'
 import { lireSauvegarde, purger } from './stockage'
 
@@ -28,7 +29,7 @@ type Etat =
  * apprend que le tirage est fait, et un participant retiré peut se réinscrire.
  */
 export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
-  const textes = useTextesGroupe()
+  const textes = useTextes()
   const t = textes.groupe
   const api = useApi()
   const [etat, setEtat] = useState<Etat>({ type: 'verification' })

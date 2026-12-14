@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupeEn, groupeFr } from './groupe'
+import { courrielEn, courrielFr } from '../features/groupe/textesCourriel'
 import { en, fr } from './textes'
 
 /** Chaque texte, valeur ou résultat de fonction appelée avec des valeurs d'exemple. */
@@ -26,9 +26,9 @@ function aplatir(objet: object, prefixe = ''): Map<string, string> {
 }
 
 describe('textes', () => {
-  // Le mode inscription a ses textes à part (chargés avec ses écrans) : même contrôle.
-  const textesFr = aplatir({ ...fr, groupe: groupeFr })
-  const textesEn = aplatir({ ...en, groupe: groupeEn })
+  // Les pages des mails ont leurs textes à part (chargés avec elles) : même contrôle.
+  const textesFr = aplatir({ ...fr, courriel: courrielFr })
+  const textesEn = aplatir({ ...en, courriel: courrielEn })
 
   it('ont les mêmes clés dans les deux langues', () => {
     expect([...textesEn.keys()]).toEqual([...textesFr.keys()])

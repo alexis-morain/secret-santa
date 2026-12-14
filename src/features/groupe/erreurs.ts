@@ -25,9 +25,8 @@ export function texteErreur(t: Textes, erreur: unknown): string {
       case 'envoi-impossible':
         return e.envoiImpossible
       case 'verification-echouee':
-        return e.verificationEchouee
       case 'verification-indisponible':
-        return e.verificationIndisponible
+        return e.verification
       case 'trop-de-confirmations':
         return e.tropDeConfirmations
       case 'trop-de-requetes':

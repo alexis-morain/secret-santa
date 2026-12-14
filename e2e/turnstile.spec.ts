@@ -71,7 +71,7 @@ test('création de groupe : le widget se charge sous la CSP, le bouton attend le
   await expect(page.locator('.verification > div > *').first()).toBeAttached({ timeout: 30_000 })
   const creer = page.getByRole('button', { name: 'Créer le groupe' })
   await expect(creer).toBeEnabled({ timeout: 30_000 })
-  await expect(page.getByText('Vérification anti-robot faite.')).toBeVisible()
+  await expect(page.getByText('Vérification anti-robot en cours…')).toHaveCount(0)
   await auditer(page, 'création avec Turnstile')
   await sansDebordement(page)
   await capturer(page, 'turnstile-1-creation')

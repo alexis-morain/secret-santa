@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import type { Exclusion } from '../../domain/tirage'
 import { LONGUEUR_ENVIE, nettoyerDebut } from '../../domain/envies'
 import { nettoyerNom } from '../../domain/noms'
-import { useTextesGroupe } from './textesGroupe'
+import { useTextes } from '../../i18n/contexte'
 import { cheminLangue } from '../../i18n/langue'
 import { Bouton, Champ, Papier } from '../commun/ui'
 import { PiedDePage } from '../commun/PiedDePage'
@@ -16,12 +16,8 @@ import { EtatChargement } from './EtatChargement'
 import { texteErreur } from './erreurs'
 import { ChampMail } from './ChampMail'
 import { inscrireParticipant } from './inscrire'
-import {
-  fragmentInvitation,
-  fragmentOrganisateur,
-  fragmentPerso,
-  type IdentifiantsOrganisateur,
-} from './liens'
+import { fragmentInvitation, fragmentOrganisateur, fragmentPerso } from './fragments'
+import { type IdentifiantsOrganisateur } from './liens'
 import { LienGarde } from './LienGarde'
 import { aller } from './navigation'
 import { lireSauvegarde, memoriser, oublier } from './stockage'
@@ -33,7 +29,7 @@ import { etiquettes } from './vue'
  * jamais les paires : aucune route du serveur ne les lui donne.
  */
 export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsOrganisateur) {
-  const textes = useTextesGroupe()
+  const textes = useTextes()
   const t = textes.groupe
   const api = useApi()
   const {

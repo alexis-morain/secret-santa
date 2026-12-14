@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { useTextesGroupe } from '../groupe/textesGroupe'
+import { useTextes } from '../../i18n/contexte'
 import { Bouton } from './ui'
-import { useVerificateur } from './contexteVerificateur'
+import { alaDemande } from './alaDemande'
+import { useVerificateurImpose } from './contexteVerificateur'
 
 /**
  * Le widget anti-robot d'un formulaire. `onJeton(jeton)` dès qu'il est valide, `onJeton(null)` quand
@@ -15,8 +16,9 @@ export function Verification({
   onJeton: (jeton: string | null) => void
   essai?: number
 }) {
-  const t = useTextesGroupe().groupe
-  const verificateur = useVerificateur()
+  const textes = useTextes()
+  const t = textes.groupe
+  const verificateur = useVerificateurImpose() ?? alaDemande
   const conteneur = useRef<HTMLDivElement>(null)
   const [relance, setRelance] = useState(0)
   const [expirations, setExpirations] = useState(0)
@@ -54,14 +56,13 @@ export function Verification({
     <div className="verification">
       <div ref={conteneur} />
       {etat === 'attente' && <p className="aide">{t.verificationEnCours}</p>}
-      {etat === 'fait' && <p className="aide">{t.verificationFaite}</p>}
       {etat === 'echec' && (
         <>
           <p className="message-erreur" role="alert">
             {t.verificationEchec}
           </p>
           <Bouton variante="discret" type="button" onClick={() => setRelance((n) => n + 1)}>
-            {t.verificationReessayer}
+            {textes.revelation.reessayer}
           </Bouton>
         </>
       )}

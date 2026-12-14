@@ -62,6 +62,17 @@ describe('verificateur Turnstile (navigateur)', () => {
     await vi.waitFor(() => expect(r2.echec).toHaveBeenCalledOnce())
   })
 
+  it('sans clé du Worker, le script Cloudflare n’est même pas chargé', async () => {
+    const charger = vi.fn(async () => faux().api)
+    const r = { jeton: vi.fn(), expire: vi.fn(), echec: vi.fn() }
+    creerVerificateur({ charger, cle: () => Promise.reject(new Error('pas d’API')) }).monter(
+      document.createElement('div'),
+      r,
+    )
+    await vi.waitFor(() => expect(r.echec).toHaveBeenCalledOnce())
+    expect(charger).not.toHaveBeenCalled()
+  })
+
   it('retire le widget au démontage, et n’appelle plus rien ensuite', async () => {
     const { api, rendus, retires } = faux()
     const v = creerVerificateur({ charger: async () => api, cle })

@@ -41,15 +41,6 @@ const CLE = /^[A-Za-z0-9_-]{43}$/
 const PARTICIPANT = /^[0-9a-f]{24}$/
 const PRIVEE = /^[A-Za-z0-9_-]{150,250}$/
 
-export const fragmentInvitation = ({ groupe, kg }: Invitation) => `g.${groupe}.${kg}`
-export const fragmentPerso = (c: IdentifiantsParticipant) =>
-  `p.${c.groupe}.${c.participant}.${c.jeton}.${c.kg}.${c.privee}`
-export const fragmentRappel = (c: IdentifiantsRappel) => `r.${c.groupe}.${c.participant}.${c.jeton}`
-export const fragmentConfirmation = (c: IdentifiantsRappel) =>
-  `c.${c.groupe}.${c.participant}.${c.jeton}`
-export const fragmentOrganisateur = (c: IdentifiantsOrganisateur) =>
-  `o.${c.groupe}.${c.jeton}.${c.kg}`
-
 /** null pour tout fragment qui n'est pas exactement l'un des trois liens. */
 export function lireLienGroupe(hash: string): LienGroupe | null {
   const morceaux = hash.replace(/^#/, '').split('.')
