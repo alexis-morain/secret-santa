@@ -44,3 +44,22 @@ jobs:
           name: rapport-playwright
           path: test-results/
           retention-days: 7
+
+  lighthouse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Plus de 95 sur performance, accessibilité, bonnes pratiques et SEO, en français et en anglais.
+      - run: npm run lighthouse
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapports-lighthouse
+          path: .lighthouseci-rapports/
+          retention-days: 7
