@@ -1,11 +1,8 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { ACCUEIL, liens, tirer } from './outils'
 
-test('aucune violation de la politique de sécurité sur tout le parcours', async ({
-  page,
-  context,
-}) => {
-  // Chaque page note les violations de CSP qu'elle subit.
+/** Chaque page note les violations de CSP qu'elle subit. */
+async function noterViolations(context: BrowserContext) {
   await context.addInitScript(() => {
     const w = window as unknown as { violations: string[] }
     w.violations = []
@@ -13,6 +10,30 @@ test('aucune violation de la politique de sécurité sur tout le parcours', asyn
       w.violations.push(`${e.violatedDirective} ${e.blockedURI}`)
     })
   })
+}
+const violations = (p: Page) =>
+  p.evaluate(() => (window as unknown as { violations: string[] }).violations)
+
+test('le détecteur voit bien une violation (sinon le test suivant ne prouverait rien)', async ({
+  page,
+  context,
+}) => {
+  await noterViolations(context)
+  await page.goto(ACCUEIL)
+  await page.evaluate(() => {
+    const script = document.createElement('script')
+    script.textContent = 'window.__injecte = true'
+    document.body.append(script)
+  })
+  await expect.poll(() => violations(page)).not.toEqual([])
+  expect(await page.evaluate(() => 'injecte' in window || '__injecte' in window)).toBe(false)
+})
+
+test('aucune violation de la politique de sécurité sur tout le parcours', async ({
+  page,
+  context,
+}) => {
+  await noterViolations(context)
   const reponse = await page.goto(ACCUEIL)
   expect(reponse?.headers()['content-security-policy']).toContain("default-src 'none'")
   expect(reponse?.headers()['referrer-policy']).toBe('no-referrer')

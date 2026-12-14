@@ -5,6 +5,7 @@ import { cleanup } from '@testing-library/react'
 afterEach(() => {
   cleanup()
   // L'écran organisateur se souvient du groupe : chaque test repart de zéro.
+  // Absent quand un fichier de test tourne en environnement node (outils/).
   globalThis.localStorage?.clear()
 })
 
