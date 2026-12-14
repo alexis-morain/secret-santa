@@ -43,6 +43,13 @@ describe('textes', () => {
     const identiques = [...textesFr].filter(([cle, t]) => textesEn.get(cle) === t).map(([c]) => c)
     expect(identiques.sort()).toEqual(
       [
+        // Durées et totaux : mêmes chiffres dans les deux langues.
+        'accueil.fonctionnement.lignes.deplier.1',
+        'accueil.fonctionnement.lignes.ecrire.1',
+        'accueil.fonctionnement.lignes.envoyer.1',
+        'accueil.fonctionnement.lignes.ouvrir.1',
+        'accueil.fonctionnement.lignes.tirer.1',
+        'accueil.fonctionnement.total',
         'evenement.budget',
         'evenement.date',
         'evenement.lieuVide',

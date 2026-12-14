@@ -1,38 +1,63 @@
 /*
- * Secret Santa : des petits papiers pliés, des prénoms écrits à la main.
- * Une seule audace : le papier (prénom manuscrit, pli, ombre posée).
- * Tout le reste est calme : fond papier froid, encre sapin, un accent ruban.
+ * Secret Santa : une carte de Noël de 1907 et des étiquettes de cadeaux.
+ * Ground nuit bleue (le bleu des cartes de la Wiener Werkstätte), papier ivoire
+ * pour tout ce qu'on écrit ou qu'on tire, rouge ruban pour l'action et pour un
+ * seul champ plein. Angles vifs : un papier découpé, jamais une carte molle.
  */
-@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
-@import '@fontsource/kalam/latin-700.css';
+@import '@fontsource/libre-franklin/latin-600.css';
+@import '@fontsource/libre-franklin/latin-700.css';
+@import '@fontsource-variable/source-serif-4/wght.css';
+@import '@fontsource-variable/source-serif-4/wght-italic.css';
 
 :root {
-  --papier: #f2f4ef;
-  --feuille: #ffffff;
-  --encre: #16302a;
-  --sapin: #2f5b4d;
-  --discret: #50605a;
-  --trait: #cdd5cf;
-  --ruban: #c8243b;
-  --ruban-fonce: #a11c30;
+  --nuit: #14224d;
+  --nuit-profond: #0d1736;
+  --nuit-clair: #2a3b78;
+  --ivoire: #ebeae5;
+  --ivoire-2: #d9d6ca;
+  --encre: #14224d;
+  --voile: #b9c1da;
+  --ruban: #c4283a;
+  --ruban-champ: #a81f33;
+  --ruban-fonce: #9a1c2d;
+  --alerte: #ffa69a;
 
-  --texte: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
-  --main: 'Kalam', 'Segoe Print', cursive;
+  --titre: 'Libre Franklin', system-ui, sans-serif;
+  --texte: 'Source Serif 4 Variable', Georgia, serif;
 
-  --rayon: 3px;
-  /* Signature : un papier posé sur la table, pas une carte qui flotte. */
-  --ombre-papier:
-    0 1px 0 var(--trait), 0 12px 18px -16px color-mix(in srgb, var(--encre) 55%, transparent);
-  --pli: linear-gradient(
-    to bottom,
-    transparent calc(50% - 1px),
-    color-mix(in srgb, var(--encre) 7%, transparent) 50%,
-    transparent calc(50% + 1px)
-  );
+  --marge: clamp(1rem, 3.2vw, 2.5rem);
+  --largeur: 92rem;
   --cible-tactile: 2.75rem;
-  --sortie: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* Courbe signature : une sortie franche, sans rebond. */
+  --sortie: cubic-bezier(0.23, 1, 0.32, 1);
+  --zigzag: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 9px),
+    100% 100%,
+    94.44% calc(100% - 9px),
+    88.89% 100%,
+    83.33% calc(100% - 9px),
+    77.78% 100%,
+    72.22% calc(100% - 9px),
+    66.67% 100%,
+    61.11% calc(100% - 9px),
+    55.56% 100%,
+    50% calc(100% - 9px),
+    44.44% 100%,
+    38.89% calc(100% - 9px),
+    33.33% 100%,
+    27.78% calc(100% - 9px),
+    22.22% 100%,
+    16.67% calc(100% - 9px),
+    11.11% 100%,
+    5.56% calc(100% - 9px),
+    0 100%
+  );
+  /* L'étiquette de cadeau : un coin coupé. */
+  --etiquette: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px);
 
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 *,
@@ -47,11 +72,11 @@ html {
 
 body {
   margin: 0;
-  background: var(--papier);
-  color: var(--encre);
+  background: var(--nuit);
+  color: var(--ivoire);
   font-family: var(--texte);
-  font-size: 1.0625rem;
-  line-height: 1.5;
+  font-size: 1.125rem;
+  line-height: 1.55;
 }
 
 /* --- Ossature --- */
@@ -60,94 +85,190 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.25rem 1rem;
-  max-width: 68rem;
+  gap: 0.25rem 1.25rem;
+  max-width: var(--largeur);
   margin: 0 auto;
-  padding: 1.25rem 1.25rem 0;
+  padding: 1.25rem var(--marge) 0;
 }
 .marque {
-  font-family: var(--main);
-  font-size: 1.6rem;
-  line-height: 1;
-  color: var(--ruban);
+  font-family: var(--titre);
+  font-weight: 700;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  color: var(--ivoire);
   text-decoration: none;
 }
 .marque-sous-titre {
-  color: var(--discret);
-  font-size: 0.95rem;
+  color: var(--voile);
+  font-size: 1rem;
+}
+.autre-langue {
+  margin-left: auto;
+  color: var(--ivoire);
+  font-family: var(--titre);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  text-underline-offset: 4px;
 }
 
-.page {
-  max-width: 68rem;
+.cadre {
+  max-width: var(--largeur);
   margin: 0 auto;
-  padding: 1.5rem 1.25rem 3rem;
+  padding: 0 var(--marge);
+}
+.vue {
+  padding-top: 2rem;
+  padding-bottom: 4rem;
+}
+.accueil-hero.cadre {
+  padding-top: 2.5rem;
+  padding-bottom: 1rem;
 }
 
 h1,
-h2 {
-  font-weight: 750;
-  letter-spacing: -0.01em;
-  line-height: 1.15;
+h2,
+h3 {
+  font-family: var(--titre);
+  font-weight: 700;
   margin: 0;
 }
 h1 {
-  font-size: clamp(2rem, 5vw + 1rem, 3.25rem);
-  max-width: 18ch;
+  font-size: clamp(2.25rem, 5.2vw, 5rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
   text-wrap: balance;
 }
 h2 {
-  font-size: 1.45rem;
-  margin-bottom: 0.75rem;
+  font-size: clamp(1.75rem, 1.2rem + 1.7vw, 2.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin-bottom: 1rem;
 }
 p {
   margin: 0;
 }
 
 .chapo {
-  max-width: 60ch;
-  margin-top: 0.75rem;
-  color: var(--discret);
-  font-size: 1.125rem;
+  max-width: 46ch;
+  margin-top: 1.5rem;
+  color: var(--ivoire);
+  font-size: clamp(1.1875rem, 1.05rem + 0.5vw, 1.4375rem);
+  line-height: 1.45;
 }
 
 .aide {
-  color: var(--discret);
-  font-size: 0.95rem;
+  color: var(--voile);
+  font-size: 1rem;
   max-width: 60ch;
+}
+
+/* --- Accueil : la carte, puis l'atelier, puis le fonctionnement --- */
+
+.accueil-hero {
+  display: grid;
+  gap: 2.5rem;
+  align-items: center;
+}
+.accueil-hero h1 {
+  font-size: clamp(2.5rem, 7.6vw, 7.25rem);
+}
+.accueil-hero .chapo {
+  max-width: 40ch;
+  margin-bottom: 2rem;
+}
+@media (min-width: 56rem) {
+  .accueil-hero {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 4rem;
+    padding-top: 1rem;
+  }
+}
+
+/* Deux planches collées : la carte et, en biais, la carte de l'ange. */
+.planches {
+  position: relative;
+  margin: 0;
+}
+.planche {
+  margin: 0;
+  background: var(--ivoire);
+  padding: clamp(0.5rem, 1.2vw, 0.9rem);
+}
+.planche img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.planche-grande {
+  width: 78%;
+  margin-left: auto;
+  rotate: 1.2deg;
+}
+.planche-petite {
+  position: absolute;
+  left: 0;
+  bottom: 12%;
+  width: 50%;
+  rotate: -3deg;
+  animation: flotter 9s ease-in-out infinite alternate;
+}
+@keyframes flotter {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-7px);
+  }
+}
+@media (max-width: 40rem) {
+  .planche-grande {
+    width: 80%;
+  }
+  .planche-petite {
+    width: 52%;
+  }
+}
+
+.atelier {
+  margin-top: 4.5rem;
+  padding: 3.5rem 0 4rem;
+  background: var(--nuit-profond);
 }
 
 /* Saisie à gauche, papiers à droite sur grand écran. */
 .organisateur {
   display: grid;
-  gap: 2.5rem;
-  margin-top: 2rem;
+  gap: 3rem;
 }
 @media (min-width: 56rem) {
   .organisateur {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    gap: 3.5rem;
+    gap: 4.5rem;
     align-items: start;
   }
 }
 
 .bloc + .bloc {
-  margin-top: 2.25rem;
+  margin-top: 2.75rem;
 }
 
 /* --- Formulaires --- */
 
 .champ {
   display: grid;
-  gap: 0.35rem;
-  margin-bottom: 1rem;
+  gap: 0.4rem;
+  margin-bottom: 1.1rem;
 }
 .champ > label {
-  font-weight: 650;
-  font-size: 0.95rem;
+  font-family: var(--titre);
+  font-weight: 600;
+  font-size: 1rem;
 }
 .champ-aide {
-  color: var(--discret);
-  font-size: 0.9rem;
+  color: var(--voile);
+  font-size: 1rem;
 }
 .champ .message-erreur {
   margin: 0;
@@ -158,14 +279,19 @@ p {
 .saisie-nom input,
 .exclusion-form select {
   width: 100%;
-  min-height: 2.9rem;
-  padding: 0.6rem 0.75rem;
-  border: 1.5px solid var(--trait);
-  border-radius: var(--rayon);
-  background: var(--feuille);
+  min-height: 3rem;
+  padding: 0.6rem 0.8rem;
+  border: 2px solid var(--ivoire);
+  border-radius: 0;
+  background: var(--ivoire);
   color: var(--encre);
   font: inherit;
-  font-weight: 400;
+  font-size: 1.0625rem;
+  transition: border-color 160ms var(--sortie);
+}
+.champ input::placeholder,
+.champ textarea::placeholder {
+  color: #4b5683;
 }
 .champ textarea {
   min-height: 5.5rem;
@@ -175,7 +301,11 @@ p {
 .champ textarea:focus,
 .saisie-nom input:focus,
 .exclusion-form select:focus {
-  border-color: var(--sapin);
+  border-color: var(--ruban);
+}
+.champ input[type='file'] {
+  padding: 0.5rem;
+  font-size: 1rem;
 }
 
 .saisie-nom {
@@ -194,55 +324,48 @@ button,
   align-items: center;
   justify-content: center;
   min-height: var(--cible-tactile);
-  font: inherit;
+  font-family: var(--titre);
   font-weight: 700;
-  border-radius: var(--rayon);
+  font-size: 1rem;
+  border-radius: 0;
   cursor: pointer;
   transition:
-    background-color 150ms var(--sortie),
-    transform 150ms var(--sortie);
+    background-color 160ms var(--sortie),
+    color 160ms var(--sortie),
+    transform 160ms var(--sortie);
 }
 button:active,
 .bouton:active {
-  transform: translateY(1px);
+  transform: translateY(1px) scale(0.985);
 }
 button:disabled {
   cursor: not-allowed;
 }
 
 .bouton-principal {
-  min-height: 3.25rem;
-  padding: 0.75rem 1.5rem;
+  min-height: 3.5rem;
+  padding: 0.75rem 1.75rem;
   border: 0;
   background: var(--ruban);
-  color: var(--feuille);
-  font-size: 1.1rem;
+  color: var(--ivoire);
+  font-size: 1.125rem;
   text-decoration: none;
 }
-.bouton-principal:hover {
-  background: var(--ruban-fonce);
-}
 .bouton-principal:disabled {
-  background: var(--trait);
-  color: var(--encre);
+  background: var(--nuit-clair);
+  color: var(--voile);
   transform: none;
 }
 
 .bouton-secondaire {
-  padding: 0.55rem 1rem;
+  padding: 0.55rem 1.1rem;
   text-decoration: none;
-  border: 1.5px solid var(--sapin);
-  background: var(--feuille);
-  color: var(--sapin);
-}
-.bouton-secondaire:hover {
-  background: var(--sapin);
-  color: var(--feuille);
+  border: 0;
+  background: var(--nuit-clair);
+  color: var(--ivoire);
 }
 .bouton-secondaire:disabled {
-  border-color: var(--trait);
-  background: var(--papier);
-  color: var(--discret);
+  opacity: 0.55;
 }
 
 .bouton-discret,
@@ -251,48 +374,63 @@ button:disabled {
   padding: 0.5rem 0;
   border: 0;
   background: none;
-  color: var(--discret);
+  color: var(--voile);
+  font-weight: 600;
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-underline-offset: 4px;
 }
-.bouton-discret:hover {
-  color: var(--encre);
-}
-/* Action destructive : même discrétion, couleur du ruban pour la distinguer. */
 .bouton-danger {
-  color: var(--ruban-fonce);
+  color: var(--alerte);
 }
-.bouton-danger:hover {
-  color: var(--ruban);
+
+@media (hover: hover) and (pointer: fine) {
+  .bouton-principal:hover {
+    background: var(--ruban-fonce);
+  }
+  .bouton-secondaire:hover:not(:disabled) {
+    background: var(--ivoire);
+    color: var(--encre);
+  }
+  .bouton-discret:hover {
+    color: var(--ivoire);
+  }
+  .autre-langue:hover,
+  .pied a:hover {
+    color: var(--voile);
+  }
 }
 
 :focus-visible {
-  outline: 3px solid var(--sapin);
+  outline: 3px solid var(--ivoire);
   outline-offset: 3px;
 }
+.papier :focus-visible,
+.glissiere :focus-visible {
+  outline-color: var(--ruban);
+}
 
-/* --- Le papier : la pièce signature --- */
+/* --- Le papier : une étiquette de cadeau, coin coupé, œillet percé --- */
 
 .papier {
   position: relative;
-  background-color: var(--feuille);
-  background-image: var(--pli);
-  border-radius: var(--rayon);
-  box-shadow: var(--ombre-papier);
+  background-color: var(--ivoire);
+  color: var(--encre);
+  clip-path: var(--etiquette);
 }
 .prenom {
-  font-family: var(--main);
-  font-weight: 700;
+  font-family: var(--texte);
+  font-style: italic;
+  font-weight: 650;
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
 
-/* Les participants : des papiers jetés dans le chapeau, légèrement de travers. */
+/* Les participants : des étiquettes jetées sur la table. */
 .chapeau {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-  margin: 1rem 0 0;
+  margin: 1.25rem 0 0;
   padding: 0;
   list-style: none;
 }
@@ -300,18 +438,39 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.35rem 0.4rem 0.35rem 0.9rem;
-  font-size: 1.35rem;
+  padding: 0.3rem 0.3rem 0.3rem 2rem;
+  font-size: 1.5rem;
+  animation: tomber 420ms var(--sortie) both;
+}
+.chapeau li::before {
+  content: '';
+  position: absolute;
+  left: 0.8rem;
+  top: 50%;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-top: -0.275rem;
+  border-radius: 50%;
+  background: var(--nuit-profond);
 }
 .chapeau li:nth-child(3n + 1) {
   rotate: -1.2deg;
 }
 .chapeau li:nth-child(3n + 2) {
-  rotate: 0.8deg;
+  rotate: 0.9deg;
+}
+.chapeau li:nth-child(2) {
+  animation-delay: 60ms;
+}
+.chapeau li:nth-child(3) {
+  animation-delay: 120ms;
+}
+.chapeau li:nth-child(n + 4) {
+  animation-delay: 180ms;
 }
 .chapeau-vide {
-  margin-top: 1rem;
-  color: var(--discret);
+  margin-top: 1.25rem;
+  color: var(--voile);
 }
 
 .retirer {
@@ -319,13 +478,15 @@ button:disabled {
   height: var(--cible-tactile);
   border: 0;
   background: none;
-  color: var(--discret);
-  font-family: var(--texte);
-  font-size: 1.4rem;
+  color: #5a648d;
+  font-family: var(--titre);
+  font-size: 1.5rem;
   line-height: 1;
 }
-.retirer:hover {
-  color: var(--ruban);
+@media (hover: hover) and (pointer: fine) {
+  .retirer:hover {
+    color: var(--ruban);
+  }
 }
 
 /* --- Exclusions --- */
@@ -347,60 +508,68 @@ button:disabled {
   }
 }
 .exclusion-verbe {
-  color: var(--discret);
+  color: var(--voile);
 }
 .exclusion-couple {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
   min-height: 2.75rem;
 }
 .exclusion-couple input,
 .coche-envoye input {
-  width: 1.25rem;
-  height: 1.25rem;
-  accent-color: var(--sapin);
+  width: 1.35rem;
+  height: 1.35rem;
+  accent-color: var(--ruban);
 }
 .liste-exclusions {
-  margin: 1rem 0 0;
+  margin: 1.25rem 0 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--trait);
 }
 .liste-exclusions li {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.25rem 0;
-  border-bottom: 1px solid var(--trait);
+  padding: 0.25rem 0 0.25rem 1rem;
+  margin-bottom: 0.4rem;
+  background: var(--nuit-clair);
 }
 
 /* --- Messages --- */
 
 .message-erreur {
   margin: 0.75rem 0;
-  color: var(--ruban-fonce);
-  font-weight: 700;
+  color: var(--alerte);
+  font-family: var(--titre);
+  font-weight: 600;
+}
+.message-succes {
+  margin: 0 0 1rem;
+  color: var(--ivoire);
+  font-family: var(--titre);
+  font-weight: 600;
 }
 
 .zone-tirage {
-  margin-top: 2.25rem;
-  padding-top: 1.5rem;
-  border-top: 2px solid var(--encre);
+  margin-top: 2.75rem;
+  padding-top: 2rem;
+  background: none;
 }
 
 /* --- Résultats et partage --- */
 
 .compteur {
-  margin: 1rem 0;
+  margin: 1.25rem 0;
+  font-family: var(--titre);
   font-weight: 700;
-  color: var(--sapin);
+  font-size: 1.125rem;
 }
 .liste-partages {
   display: grid;
-  gap: 1rem;
-  margin-top: 1.5rem;
+  gap: 1.25rem;
+  margin-top: 2rem;
 }
 @media (min-width: 44rem) {
   .liste-partages {
@@ -408,13 +577,21 @@ button:disabled {
   }
 }
 .carte-partage {
-  padding: 1rem 1rem 0.5rem;
-  /* Une carte d'actions, pas un papier plié : pas de pli sous les boutons. */
-  background-image: none;
+  padding: 1.25rem 1.25rem 0.75rem 2.4rem;
+  transition: background-color 200ms var(--sortie);
+}
+.carte-partage::before {
+  content: '';
+  position: absolute;
+  left: 0.95rem;
+  top: 1.6rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--nuit);
 }
 .carte-partage.envoye {
-  background-color: var(--papier);
-  box-shadow: 0 0 0 1px var(--trait);
+  background-color: var(--ivoire-2);
 }
 .carte-partage-tete {
   display: flex;
@@ -425,14 +602,16 @@ button:disabled {
   margin-bottom: 0.75rem;
 }
 .carte-partage-nom {
-  font-size: 1.6rem;
+  font-size: 1.875rem;
 }
 .coche-envoye {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
   min-height: 2.75rem;
-  font-size: 0.95rem;
+  font-family: var(--titre);
+  font-weight: 600;
+  font-size: 0.9375rem;
 }
 .actions-partage {
   display: flex;
@@ -440,81 +619,132 @@ button:disabled {
   gap: 0.5rem;
 }
 .actions-partage .bouton {
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
 }
-.actions-partage .bouton-secondaire.premier {
-  background: var(--sapin);
-  color: var(--feuille);
+.papier .bouton-secondaire {
+  background: var(--encre);
+  color: var(--ivoire);
+}
+.papier .actions-partage .premier {
+  background: var(--ruban);
+}
+@media (hover: hover) and (pointer: fine) {
+  .papier .bouton-secondaire:hover:not(:disabled) {
+    background: var(--ruban);
+    color: var(--ivoire);
+  }
 }
 .retour-copie {
   display: block;
   min-height: 1.5em;
   margin-top: 0.25rem;
-  color: var(--sapin);
-  font-weight: 700;
-  font-size: 0.95rem;
+  color: var(--encre);
+  font-family: var(--titre);
+  font-weight: 600;
+  font-size: 0.9375rem;
 }
 .retour-copie input {
   display: block;
   width: 100%;
   margin-top: 0.35rem;
   padding: 0.5rem;
-  border: 1.5px solid var(--trait);
-  border-radius: var(--rayon);
+  border: 2px solid var(--encre);
+  border-radius: 0;
+  background: var(--ivoire);
+  color: var(--encre);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .bloc-soiree {
   display: grid;
   gap: 0.75rem;
   justify-items: start;
-  margin-top: 2.5rem;
-  padding-top: 1.5rem;
-  border-top: 2px solid var(--encre);
+  margin-top: 3.5rem;
+}
+.soiree-bloc {
+  display: grid;
+  gap: 2rem;
+  align-items: center;
+  margin-top: 3.5rem;
+}
+.soiree-bloc .bloc-soiree {
+  margin-top: 0;
+}
+@media (min-width: 44rem) {
+  .soiree-bloc {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 3rem;
+  }
+}
+.soiree-bloc .planche {
+  width: min(100%, 17rem);
+  rotate: -1.4deg;
 }
 .pied-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1.5rem;
-  margin-top: 2rem;
+  margin-top: 2.5rem;
 }
 
 /* --- Mode soirée --- */
 
 .soiree {
   display: grid;
-  gap: 1rem;
-  max-width: 40rem;
+  gap: 1.1rem;
+  max-width: 44rem;
 }
 .soiree-titre:focus {
   outline: none;
 }
 .soiree-noms {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: 0.9rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
   margin-top: 0.5rem;
 }
 .soiree-nom {
-  min-height: 4.5rem;
-  padding: 0.75rem;
+  min-height: 5rem;
+  padding: 0.75rem 0.75rem 0.75rem 1.9rem;
   border: 0;
-  background-color: var(--feuille);
-  color: var(--encre);
-  font-size: 1.6rem;
+  text-align: left;
+  font-size: 1.75rem;
+  transition:
+    transform 180ms var(--sortie),
+    background-color 180ms var(--sortie);
+}
+.soiree-nom::before {
+  content: '';
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-top: -0.275rem;
+  border-radius: 50%;
+  background: var(--nuit-profond);
 }
 .soiree-nom:nth-child(odd) {
   rotate: -0.8deg;
 }
+@media (hover: hover) and (pointer: fine) {
+  .soiree-nom:hover:not(.deja-vu) {
+    transform: translateY(-3px);
+  }
+}
 .soiree-nom.deja-vu {
-  background-color: var(--papier);
-  box-shadow: 0 0 0 1px var(--trait);
-  color: var(--discret);
+  background-color: var(--nuit-clair);
+  color: var(--ivoire);
+  opacity: 0.8;
+}
+.soiree-nom.deja-vu::before {
+  background: var(--nuit);
 }
 .soiree-fin {
+  font-family: var(--titre);
   font-weight: 700;
-  font-size: 1.2rem;
+  font-size: 1.375rem;
 }
 .soiree .bouton {
   justify-self: start;
@@ -522,23 +752,81 @@ button:disabled {
 
 /* --- Le nom révélé : le papier déplié --- */
 
+.glissiere {
+  perspective: 900px;
+}
 .papier-revele {
-  padding: 2.5rem 1.5rem;
-  text-align: center;
+  padding: 2.5rem 1.75rem 2.75rem 2.75rem;
+  clip-path: none;
   transform-origin: top center;
-  animation: deplier 520ms var(--sortie) both;
+  animation: deplier 780ms var(--sortie) both;
+}
+.papier-revele::before {
+  content: '';
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-top: -0.35rem;
+  border-radius: 50%;
+  background: var(--nuit);
+}
+.papier-revele::after {
+  /* Le pli : une demi-hauteur plus sombre, posée sur la feuille. */
+  content: '';
+  position: absolute;
+  inset: 50% 0 0;
+  background: color-mix(in srgb, var(--encre) 6%, transparent);
+  pointer-events: none;
 }
 .nom-cible {
-  font-family: var(--main);
-  font-weight: 700;
-  font-size: clamp(2.6rem, 10vw, 4.5rem);
-  line-height: 1.05;
-  color: var(--ruban);
+  font-family: var(--texte);
+  font-style: italic;
+  font-weight: 650;
+  font-size: clamp(3rem, 11vw, 6rem);
+  line-height: 1;
+  color: var(--ruban-fonce);
   overflow-wrap: anywhere;
+  animation: lever 560ms 360ms var(--sortie) both;
 }
 @keyframes deplier {
+  0% {
+    transform: rotateX(-86deg);
+    opacity: 0;
+  }
+  55% {
+    transform: rotateX(-12deg);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes lever {
   from {
-    transform: perspective(700px) rotateX(-75deg);
+    transform: translateY(14px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes tomber {
+  from {
+    transform: translateY(-16px) rotate(-5deg);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes monter {
+  from {
+    transform: translateY(24px);
     opacity: 0;
   }
   to {
@@ -550,14 +838,13 @@ button:disabled {
 .infos-event {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 0.4rem 1rem;
+  gap: 0.4rem 1.5rem;
   margin: 0;
-  padding: 1rem 0;
-  border-top: 1px solid var(--trait);
-  border-bottom: 1px solid var(--trait);
+  padding: 1.25rem 1.5rem;
+  background: var(--nuit-profond);
 }
 .infos-event dt {
-  color: var(--discret);
+  color: var(--voile);
 }
 .infos-event dd {
   margin: 0;
@@ -569,63 +856,218 @@ button:disabled {
 
 /* --- Page d'un lien --- */
 
+.lien {
+  display: grid;
+  gap: 2.5rem;
+  align-items: start;
+}
+@media (min-width: 56rem) {
+  .lien {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 4rem;
+  }
+  .lien .planche {
+    position: sticky;
+    top: 1.5rem;
+  }
+}
+.lien .planche {
+  width: min(100%, 30rem);
+  rotate: 1.4deg;
+}
 .revelation {
   display: grid;
-  gap: 1.25rem;
-  max-width: 36rem;
+  gap: 1.5rem;
+  max-width: 42rem;
+}
+.revelation .chapo {
+  margin-top: 0;
 }
 .papier-plie {
   display: grid;
   place-items: center;
-  min-height: 9rem;
-  padding: 1.5rem;
-  rotate: -1deg;
+  min-height: 11rem;
+  padding: 1.5rem 1.5rem 1.5rem 2.75rem;
+  rotate: -1.6deg;
+}
+.papier-plie::before {
+  content: '';
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-top: -0.35rem;
+  border-radius: 50%;
+  background: var(--nuit);
 }
 .papier-plie .prenom {
-  font-size: 1.8rem;
-  color: var(--sapin);
+  font-size: 2.25rem;
+  color: var(--ruban-fonce);
 }
 .revelation .bouton {
   justify-self: start;
 }
 .pour-qui {
-  font-weight: 700;
+  font-family: var(--titre);
+  font-weight: 600;
 }
 .secret {
-  color: var(--discret);
+  color: var(--voile);
 }
 
-.pied {
-  max-width: 68rem;
-  margin: 0 auto;
-  padding: 1.5rem 1.25rem 2.5rem;
-  border-top: 1px solid var(--trait);
-  color: var(--discret);
-  font-size: 0.95rem;
-}
-.pied a {
-  color: var(--encre);
-}
+/* --- Comment ça marche : un ticket, bord inférieur en dents de scie --- */
 
-/* Mouvement réduit demandé par le système : rien ne bouge, rien ne disparaît. */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
+.fonctionnement {
+  padding: 5rem 0 5.5rem;
+  background: var(--ruban-champ);
+}
+.fonctionnement-grille {
+  display: grid;
+  gap: 3rem;
+}
+@media (min-width: 56rem) {
+  .fonctionnement-grille {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: 5rem;
+    align-items: start;
   }
 }
-
-.autre-langue {
-  margin-left: auto;
+.fonctionnement .chapo {
+  margin-top: 0;
+  font-size: 1.1875rem;
+}
+.fonctionnement .planche {
+  margin-top: 2.25rem;
+  width: min(100%, 30rem);
+  rotate: -1deg;
+}
+.ticket {
+  background: var(--ivoire);
   color: var(--encre);
+  padding: 2rem 1.75rem 3.25rem;
+  clip-path: var(--zigzag);
+  max-width: 30rem;
+  margin-left: auto;
+}
+.ticket h3 {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+}
+.ticket h3:first-child {
+  margin-top: 0;
+}
+.ticket ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ticket li {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+  font-variant-numeric: tabular-nums;
+}
+.ticket li::after {
+  content: attr(data-duree);
+  order: 3;
+  white-space: nowrap;
   font-weight: 650;
 }
-.message-succes {
-  margin: 0 0 1rem;
-  color: var(--sapin);
+.ticket li span {
+  order: 1;
+}
+.ticket li::before {
+  content: '';
+  order: 2;
+  flex: 1;
+  min-width: 1rem;
+  margin-bottom: 0.45em;
+  border-bottom: 4px dotted #8c93b0;
+}
+.ticket .total span:last-child {
+  white-space: nowrap;
+}
+.ticket .total {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.75rem;
+  padding: 0.6rem 0.9rem;
+  background: var(--encre);
+  color: var(--ivoire);
+  font-family: var(--titre);
   font-weight: 700;
+}
+
+/* --- Pied : le dos de la carte --- */
+
+.pied {
+  display: grid;
+  background: var(--nuit-profond);
+  color: var(--ivoire);
+}
+.pied-photo {
+  margin: 0;
+  min-height: 18rem;
+}
+.pied-photo img {
+  display: block;
+  width: 100%;
+  height: 22rem;
+  object-fit: cover;
+  object-position: 50% 22%;
+}
+.pied-texte {
+  display: grid;
+  gap: 1.5rem;
+  align-content: start;
+  padding: 2.5rem var(--marge) 3rem;
+  font-size: 1rem;
+}
+@media (min-width: 56rem) {
+  .pied {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+  .pied-photo img {
+    height: 100%;
+    min-height: 26rem;
+  }
+  .pied-texte {
+    padding: 3.5rem var(--marge) 3.5rem 4rem;
+  }
+}
+.pied-marque {
+  font-family: var(--titre);
+  font-weight: 700;
+  font-size: clamp(2.25rem, 1.2rem + 3.4vw, 4.25rem);
+  letter-spacing: -0.035em;
+  line-height: 0.95;
+  text-transform: uppercase;
+}
+.pied a {
+  color: var(--ivoire);
+  text-underline-offset: 4px;
+}
+.credits-titre {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 1.125rem;
+}
+.credits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--voile);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.credits li + li {
+  margin-top: 0.4rem;
+}
+.credits a {
+  color: var(--voile);
 }
 
 /* --- Idées de cadeaux --- */
@@ -633,24 +1075,66 @@ button:disabled {
   min-height: var(--cible-tactile);
   display: flex;
   align-items: center;
-  font-size: 1.2rem;
-  font-weight: 750;
+  font-family: var(--titre);
+  font-size: 1.25rem;
+  font-weight: 700;
   cursor: pointer;
 }
 .envie {
   padding: 1rem 0 0;
 }
 .envie-titre {
-  color: var(--discret);
+  color: var(--voile);
 }
 .envie-texte {
   font-weight: 650;
   overflow-wrap: anywhere;
 }
 .envie a {
-  color: var(--sapin);
+  color: var(--ivoire);
+  font-family: var(--titre);
   font-weight: 700;
 }
 .envie-domaine {
-  color: var(--discret);
+  color: var(--voile);
+}
+
+/* --- Entrées : le texte d'abord, puis l'image, une fois, en montée --- */
+
+.entree {
+  animation: monter 640ms var(--sortie) both;
+  animation-delay: calc(var(--rang, 0) * 80ms);
+}
+/* Sous la ligne de flottaison : l'entrée suit le défilement quand le navigateur sait le faire. */
+.revele.attente {
+  opacity: 0;
+  transform: translateY(24px);
+}
+.revele.vu {
+  animation: monter 640ms var(--sortie) both;
+  animation-delay: calc(var(--rang, 0) * 80ms);
+}
+.ticket.vu li {
+  animation: monter 520ms var(--sortie) both;
+}
+.ticket.vu li {
+  animation-delay: calc(240ms + var(--ligne, 0) * 90ms);
+}
+.liste-partages > * {
+  animation: monter 560ms var(--sortie) both;
+  animation-delay: calc(var(--rang, 0) * 70ms);
+}
+
+/* Mouvement réduit demandé par le système : rien ne bouge, rien ne disparaît. */
+@media (prefers-reduced-motion: reduce) {
+  .revele.attente {
+    opacity: 1;
+    transform: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
