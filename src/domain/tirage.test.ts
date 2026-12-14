@@ -17,8 +17,17 @@ function hasardAGraine(graine: number): Hasard {
 }
 
 function estInterdit(de: string, pour: string, exclusions: readonly Exclusion[]): boolean {
-  return de === pour || exclusions.some((e) => e.de === de && e.pour === pour)
+  const meme = (a: string, b: string) => cleNom(a) === cleNom(b)
+  return meme(de, pour) || exclusions.some((e) => meme(e.de, de) && meme(e.pour, pour))
 }
+
+/** Le même nom tel qu'un humain pourrait le retaper. */
+const arbVariante = fc.constantFrom(
+  (n: string) => n,
+  (n: string) => n.toLocaleUpperCase('fr'),
+  (n: string) => `  ${n} `,
+  (n: string) => n.normalize('NFD'),
+)
 
 /** Toutes les attributions valides, par force brute (petits groupes seulement). */
 function attributionsValides(noms: string[], exclusions: Exclusion[]): string[][] {
@@ -49,7 +58,7 @@ function verifierInvariants(noms: string[], exclusions: Exclusion[], paires: Pai
 
 const arbGroupe = (max: number) =>
   fc
-    .uniqueArray(fc.string({ minLength: 1, maxLength: 6 }), {
+    .uniqueArray(fc.string({ unit: 'grapheme', minLength: 1, maxLength: 6 }), {
       minLength: 2,
       maxLength: max,
       selector: cleNom,
@@ -59,10 +68,13 @@ const arbGroupe = (max: number) =>
         noms: fc.constant(noms),
         exclusions: fc.uniqueArray(
           fc
-            .tuple(fc.constantFrom(...noms), fc.constantFrom(...noms))
+            .tuple(fc.constantFrom(...noms), fc.constantFrom(...noms), arbVariante, arbVariante)
             .filter(([de, pour]) => de !== pour)
-            .map(([de, pour]) => ({ de, pour })),
-          { maxLength: noms.length * 2, selector: (e) => `${e.de}\u0000${e.pour}` },
+            .map(([de, pour, v1, v2]) => ({ de: v1(de), pour: v2(pour) })),
+          {
+            maxLength: noms.length * 2,
+            selector: (e) => `${cleNom(e.de)}\u0000${cleNom(e.pour)}`,
+          },
         ),
         graine: fc.integer(),
       }),
@@ -149,7 +161,13 @@ describe('tirer', () => {
 
   it('ignore les exclusions qui visent quelqu’un hors du groupe', () => {
     const resultat = tirer(['A', 'B'], [{ de: 'A', pour: 'Zoé' }], hasardAGraine(1))
-    expect(resultat.ok).toBe(true)
+    expect(resultat).toEqual({
+      ok: true,
+      paires: [
+        { de: 'A', pour: 'B' },
+        { de: 'B', pour: 'A' },
+      ],
+    })
   })
 })
 
@@ -188,12 +206,38 @@ describe('verifierFaisable', () => {
     expect(echec).toEqual({ type: 'blocage', donneurs: ['A', 'B'], cibles: ['D'] })
   })
 
-  it('décrit toujours un blocage réel : moins de cibles que de donneurs', () => {
+  it('décrit toujours un blocage réel : exactement une cible de moins que de donneurs', () => {
+    // Groupes construits pour bloquer : k donneurs n'ont droit qu'à k - 1 cibles.
+    const arbBlocage = fc
+      .uniqueArray(fc.string({ unit: 'grapheme', minLength: 1, maxLength: 4 }), {
+        minLength: 3,
+        maxLength: 8,
+        selector: cleNom,
+      })
+      .chain((noms) =>
+        fc.record({
+          noms: fc.constant(noms),
+          k: fc.integer({ min: 2, max: noms.length - 1 }),
+          melange: fc.shuffledSubarray(noms, { minLength: noms.length, maxLength: noms.length }),
+        }),
+      )
+      .map(({ noms, k, melange }) => {
+        const donneurs = melange.slice(0, k)
+        const permises = melange.slice(k - 1, 2 * k - 2)
+        const exclusions = donneurs.flatMap((de) =>
+          noms
+            .filter((pour) => pour !== de && !permises.includes(pour))
+            .map((pour) => ({ de, pour })),
+        )
+        return { noms, exclusions }
+      })
+    let blocages = 0
     fc.assert(
-      fc.property(arbGroupe(8), ({ noms, exclusions }) => {
+      fc.property(fc.oneof(arbGroupe(8), arbBlocage), ({ noms, exclusions }) => {
         const echec = verifierFaisable(noms, exclusions)
         if (echec?.type !== 'blocage') return
-        expect(echec.cibles.length).toBeLessThan(echec.donneurs.length)
+        blocages++
+        expect(echec.cibles.length).toBe(echec.donneurs.length - 1)
         for (const de of echec.donneurs) {
           for (const pour of noms) {
             if (!estInterdit(de, pour, exclusions)) expect(echec.cibles).toContain(pour)
@@ -202,5 +246,6 @@ describe('verifierFaisable', () => {
       }),
       { numRuns: 2000 },
     )
+    expect(blocages).toBeGreaterThan(100)
   })
 })
