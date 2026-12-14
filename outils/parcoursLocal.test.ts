@@ -40,6 +40,7 @@ const varsDev = (t: typeof TURNSTILE_VALIDE) =>
   [
     ['TURNSTILE_SITEKEY', t.sitekey],
     ['TURNSTILE_SECRET', t.secret],
+    ['TURNSTILE_HOTE', 'example.com'],
     ['SEL_ADRESSES', 'sel-de-parcours'],
   ].flatMap(([nom, valeur]) => ['--var', `${nom}:${valeur}`])
 

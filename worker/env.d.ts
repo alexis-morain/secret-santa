@@ -3,6 +3,8 @@ interface SecretsDuWorker {
   RESEND_API_KEY?: string | undefined
   /** Secret du widget Turnstile (siteverify). En dev et en test : la clé de test de Cloudflare. */
   TURNSTILE_SECRET?: string | undefined
+  /** Hôte attendu dans la réponse de siteverify (alexis.morain.fr ; example.com en dev). */
+  TURNSTILE_HOTE?: string | undefined
   /** Sel des empreintes d'adresses mail (plafond de confirmations). Obligatoire. */
   SEL_ADRESSES?: string | undefined
 }

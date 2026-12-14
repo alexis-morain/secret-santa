@@ -34,6 +34,7 @@ describe('garde-fou des secrets du Worker', () => {
       'outils/secretsDev.test.ts',
       'vitest.worker.config.ts',
       'src/features/commun/turnstile.test.ts',
+      'worker/turnstile.test.ts',
       'docs/protocole.md',
       'README.md',
     ]

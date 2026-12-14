@@ -12,6 +12,7 @@ export default defineConfig({
       miniflare: {
         bindings: {
           TURNSTILE_SECRET: '1x0000000000000000000000000000000AA',
+          TURNSTILE_HOTE: 'example.com',
           SEL_ADRESSES: 'sel-de-test',
         },
       },

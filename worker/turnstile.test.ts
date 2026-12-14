@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { verifierTurnstile } from './turnstile'
 
-const env = { TURNSTILE_SECRET: 's3cret' } as unknown as Env
-const reponse = (success: boolean) => async () => Response.json({ success })
+const env = { TURNSTILE_SECRET: 's3cret', TURNSTILE_HOTE: 'alexis.morain.fr' } as unknown as Env
+const reponse =
+  (success: boolean, hostname = 'alexis.morain.fr') =>
+  async () =>
+    Response.json({ success, hostname })
 
 describe('verifierTurnstile', () => {
   it('accepte quand Cloudflare dit success', async () => {
@@ -13,7 +16,7 @@ describe('verifierTurnstile', () => {
     let vu: { url: string; corps: string } | null = null
     await verifierTurnstile(env, 'jeton', '1.2.3.4', async (url, init) => {
       vu = { url, corps: String(init.body) }
-      return Response.json({ success: true })
+      return Response.json({ success: true, hostname: 'alexis.morain.fr' })
     })
     expect(vu!.url).toBe('https://challenges.cloudflare.com/turnstile/v0/siteverify')
     expect(Object.fromEntries(new URLSearchParams(vu!.corps))).toEqual({
@@ -62,5 +65,42 @@ describe('verifierTurnstile', () => {
     await expect(verifierTurnstile({} as Env, 'j', 'ip', reponse(true))).rejects.not.toMatchObject({
       statut: expect.any(Number),
     })
+  })
+
+  it('refuse (403) un jeton obtenu sur un autre site que le nôtre', async () => {
+    await expect(
+      verifierTurnstile(env, 'j', 'ip', reponse(true, 'ailleurs.example')),
+    ).rejects.toMatchObject({ statut: 403, code: 'verification-echouee' })
+  })
+
+  it('sans hôte attendu configuré : erreur interne, jamais un passage libre', async () => {
+    const sansHote = { TURNSTILE_SECRET: 's3cret' } as unknown as Env
+    await expect(verifierTurnstile(sansHote, 'j', 'ip', reponse(true))).rejects.toThrow(
+      'turnstile-non-configure',
+    )
+  })
+
+  it('une clé de test de Cloudflare est refusée hors développement', async () => {
+    for (const secret of [
+      '1x0000000000000000000000000000000AA',
+      '2x0000000000000000000000000000000AA',
+      '3x0000000000000000000000000000000AA',
+    ]) {
+      const enProd = {
+        TURNSTILE_SECRET: secret,
+        TURNSTILE_HOTE: 'alexis.morain.fr',
+      } as unknown as Env
+      await expect(verifierTurnstile(enProd, 'j', 'ip', reponse(true))).rejects.toThrow(
+        'turnstile-cle-de-test',
+      )
+    }
+    // En développement, les clés de test répondent pour l'hôte « example.com ».
+    const enDev = {
+      TURNSTILE_SECRET: '1x0000000000000000000000000000000AA',
+      TURNSTILE_HOTE: 'example.com',
+    } as unknown as Env
+    await expect(
+      verifierTurnstile(enDev, 'j', 'ip', reponse(true, 'example.com')),
+    ).resolves.toBeUndefined()
   })
 })

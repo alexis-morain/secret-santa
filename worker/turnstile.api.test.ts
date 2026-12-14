@@ -54,7 +54,7 @@ beforeEach(() => {
       response: p.get('response') ?? '',
       remoteip: p.get('remoteip') ?? '',
     })
-    return Response.json({ success: p.get('response') === 'bon' })
+    return Response.json({ success: p.get('response') === 'bon', hostname: 'example.com' })
   })
 })
 afterEach(() => {
