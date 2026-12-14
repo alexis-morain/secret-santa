@@ -2,6 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { Organisateur } from './features/organisateur/Organisateur'
 import { Revelation } from './features/revelation/Revelation'
 import { lireLien, lirePageLegale } from './features/commun/adresses'
+import { GroupeOrganisateur } from './features/groupe/GroupeOrganisateur'
+import { Invitation } from './features/groupe/Invitation'
+import { lireLienGroupe } from './features/groupe/liens'
+import { NouveauGroupe } from './features/groupe/NouveauGroupe'
+import { PagePerso } from './features/groupe/PagePerso'
 import { PageLegale } from './features/legal/PageLegale'
 import { ContexteTextes } from './i18n/contexte'
 import { cheminLangue, choisirLangue, langueDeLUrl, retenirLangue } from './i18n/langue'
@@ -22,6 +27,7 @@ function useAdresse(): URL {
 export default function App() {
   const adresse = useAdresse()
   const lien = lireLien(adresse)
+  const lienGroupe = lireLienGroupe(adresse.hash)
   const pageLegale = lirePageLegale(adresse)
   const [langue] = useState(() => choisirLangue(window.location.pathname, navigator.languages))
   const textes = langue === 'en' ? en : fr
@@ -40,6 +46,21 @@ export default function App() {
   }, [langue, titrePage])
 
   const autre = textes.autreLangue
+  const ecran = () => {
+    if (pageLegale) return <PageLegale page={pageLegale} />
+    if (lien) return <Revelation lien={lien} />
+    // « key » : un autre groupe ou un autre rôle repart d'un écran neuf.
+    switch (lienGroupe?.type) {
+      case 'invitation':
+        return <Invitation key={lienGroupe.groupe} {...lienGroupe} />
+      case 'perso':
+        return <PagePerso key={lienGroupe.participant} {...lienGroupe} />
+      case 'organisateur':
+        return <GroupeOrganisateur key={lienGroupe.groupe} {...lienGroupe} />
+    }
+    if (adresse.hash === '#inscription') return <NouveauGroupe />
+    return <Organisateur />
+  }
   return (
     <ContexteTextes.Provider value={textes}>
       <header className="entete">
@@ -58,15 +79,7 @@ export default function App() {
           {autre.nom}
         </a>
       </header>
-      <div className="page">
-        {pageLegale ? (
-          <PageLegale page={pageLegale} />
-        ) : lien ? (
-          <Revelation lien={lien} />
-        ) : (
-          <Organisateur />
-        )}
-      </div>
+      <div className="page">{ecran()}</div>
     </ContexteTextes.Provider>
   )
 }

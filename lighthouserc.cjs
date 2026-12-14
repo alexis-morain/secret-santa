@@ -3,7 +3,13 @@ module.exports = {
   ci: {
     collect: {
       staticDistDir: './dist',
-      url: ['http://localhost/secretsanta/', 'http://localhost/secretsanta/en/'],
+      url: [
+        'http://localhost/secretsanta/',
+        'http://localhost/secretsanta/en/',
+        // Écrans du mode inscription qui ne demandent pas de serveur pour s'afficher.
+        'http://localhost/secretsanta/#inscription',
+        `http://localhost/secretsanta/#g.${'A'.repeat(22)}.${'B'.repeat(43)}`,
+      ],
       numberOfRuns: 5,
       settings: { chromeFlags: '--no-sandbox --headless=new --disable-dev-shm-usage' },
     },

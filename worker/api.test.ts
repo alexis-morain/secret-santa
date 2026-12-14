@@ -1153,3 +1153,38 @@ describe('ouverture des inscriptions (sans jeton)', () => {
     expect((await appeler('GET', `/groupes/${c.groupe}/ouverture`)).statut).toBe(404)
   })
 })
+
+describe('alarme d’effacement du groupe', () => {
+  it('fait échouer la création, sans rien garder, si l’alarme ne peut pas être posée', async () => {
+    const stub = env.GROUPES.getByName('DDDDDDDDDDDDDDDDDDDDDD')
+    const resultat = await runInDurableObject(stub, async (instance, etat) => {
+      vi.spyOn(etat.storage, 'setAlarm').mockRejectedValue(new Error('alarme refusée'))
+      return instance.creer({
+        empreinteOrganisateur: 'e'.repeat(64),
+        evenement: 'A'.repeat(40),
+        dateEvenement: null,
+        reglages: { messagerie: true, maxParticipants: 5 },
+      })
+    })
+    expect(resultat.ok).toBe(false)
+    const tables = await runInDurableObject(stub, (_i, etat) =>
+      etat.storage.sql
+        .exec<{ name: string }>(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\'",
+        )
+        .toArray(),
+    )
+    expect(tables).toEqual([])
+    expect(
+      (await appeler('GET', '/groupes/DDDDDDDDDDDDDDDDDDDDDD', { jeton: 'x'.repeat(43) })).statut,
+    ).toBe(404)
+  })
+
+  it('pose l’alarme avant de répondre : jamais de groupe sans date d’effacement', async () => {
+    const c = await creer()
+    const alarme = await runInDurableObject(env.GROUPES.getByName(c.groupe), (_i, e) =>
+      e.storage.getAlarm(),
+    )
+    expect(alarme).not.toBeNull()
+  })
+})

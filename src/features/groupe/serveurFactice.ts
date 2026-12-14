@@ -1,0 +1,185 @@
+import { genererJeton } from '../../crypto/groupe'
+import {
+  ErreurApi,
+  type Client,
+  type EtatBrut,
+  type Exclusions,
+  type Fil,
+  type MessageBrut,
+  type Reglages,
+} from './api'
+
+/**
+ * Un serveur en mémoire pour les tests de composants : mêmes formes de réponses
+ * que le vrai (worker/), sans réseau. Il garde un journal de tout ce qui lui est envoyé,
+ * pour vérifier qu'aucun clair n'a quitté le navigateur. Les vraies règles du serveur
+ * sont testées dans worker/ ; les parcours complets, par Playwright contre wrangler dev.
+ */
+export function creerServeurFactice() {
+  const journal: string[] = []
+  const g = {
+    id: 'G'.repeat(22),
+    evenement: '',
+    dateEvenement: null as string | null,
+    reglages: { messagerie: true, maxParticipants: 20 } as Reglages,
+    tire: false,
+    organisateur: genererJeton(),
+    participants: [] as {
+      id: string
+      jeton: string
+      prenom: string
+      idee: string | null
+      clePublique: string
+      cible: string | null
+    }[],
+    exclusions: [] as Exclusions,
+    fils: new Map<string, { cleSanta: string; messages: MessageBrut[] }>(),
+  }
+  let compteur = 0
+  const note = (...args: unknown[]) => journal.push(JSON.stringify(args))
+  const participant = (jeton: string) => g.participants.find((p) => p.jeton === jeton)
+  const exigerMembre = (jeton: string) => {
+    if (jeton !== g.organisateur && !participant(jeton)) throw new ErreurApi(401, 'jeton')
+  }
+  const exigerOrga = (jeton: string) => {
+    if (jeton !== g.organisateur) throw new ErreurApi(401, 'jeton')
+  }
+  const dernier = (cible: string | null) =>
+    cible ? (g.fils.get(cible)?.messages.at(-1)?.n ?? 0) : 0
+
+  const client: Client = {
+    creer: async (corps) => {
+      note('creer', corps)
+      g.evenement = corps.evenement
+      g.dateEvenement = corps.dateEvenement ?? null
+      g.reglages = corps.reglages
+      return { id: g.id, jetonOrganisateur: g.organisateur }
+    },
+    rejoindre: async (_groupe, corps) => {
+      note('rejoindre', corps)
+      if (g.tire) throw new ErreurApi(409, 'deja-tire')
+      if (g.participants.length >= g.reglages.maxParticipants) throw new ErreurApi(409, 'complet')
+      compteur += 1
+      const p = {
+        id: compteur.toString(16).padStart(24, '0'),
+        jeton: genererJeton(),
+        prenom: corps.prenom,
+        idee: corps.idee ?? null,
+        clePublique: corps.clePublique,
+        cible: null,
+      }
+      g.participants.push(p)
+      return { participant: p.id, jeton: p.jeton }
+    },
+    ouverture: async () => ({
+      tire: g.tire,
+      complet: g.participants.length >= g.reglages.maxParticipants,
+    }),
+    etat: async (_groupe, jeton) => {
+      exigerMembre(jeton)
+      const moi = participant(jeton)
+      const etat: EtatBrut = {
+        evenement: g.evenement,
+        dateEvenement: g.dateEvenement,
+        reglages: g.reglages,
+        tire: g.tire,
+        inscrits: g.participants.length,
+        participants: g.participants.map(({ id, prenom, idee, clePublique }) => ({
+          id,
+          prenom,
+          idee,
+          clePublique,
+        })),
+        moi: {
+          id: moi?.id ?? null,
+          organisateur: jeton === g.organisateur,
+          derniers: moi ? { donne: dernier(moi.cible), recu: dernier(moi.id) } : null,
+        },
+      }
+      return etat
+    },
+    modifierIdee: async (_groupe, jeton, idee) => {
+      note('idee', idee)
+      const p = participant(jeton)
+      if (!p) throw new ErreurApi(401, 'jeton')
+      p.idee = idee
+      return { ok: true }
+    },
+    lireExclusions: async (_groupe, jeton) => {
+      exigerOrga(jeton)
+      return { exclusions: g.exclusions }
+    },
+    definirExclusions: async (_groupe, jeton, exclusions) => {
+      exigerOrga(jeton)
+      g.exclusions = exclusions
+      return { ok: true }
+    },
+    tirer: async (_groupe, jeton) => {
+      exigerOrga(jeton)
+      if (g.tire) throw new ErreurApi(409, 'deja-tire')
+      if (g.participants.length < 2) throw new ErreurApi(422, 'tirage-impossible', 'trop-peu')
+      // Décalage d'un cran : une permutation valide, sans hasard (le vrai tirage est testé dans worker/).
+      g.participants.forEach(
+        (p, i) => (p.cible = g.participants[(i + 1) % g.participants.length]?.id ?? null),
+      )
+      g.tire = true
+      return { tire: true }
+    },
+    maCible: async (_groupe, jeton) => {
+      const p = participant(jeton)
+      if (!p) throw new ErreurApi(401, 'jeton')
+      if (!p.cible) throw new ErreurApi(409, 'pas-tire')
+      return { cible: p.cible }
+    },
+    retirer: async (_groupe, jeton, id) => {
+      exigerOrga(jeton)
+      if (g.tire) throw new ErreurApi(409, 'deja-tire')
+      g.participants = g.participants.filter((p) => p.id !== id)
+      g.exclusions = g.exclusions.filter((e) => e.de !== id && e.pour !== id)
+      return null
+    },
+    seDesinscrire: async (_groupe, jeton) => {
+      const p = participant(jeton)
+      if (!p) throw new ErreurApi(401, 'jeton')
+      g.participants = g.participants.filter((x) => x !== p)
+      return null
+    },
+    effacer: async (_groupe, jeton) => {
+      exigerOrga(jeton)
+      g.participants = []
+      return null
+    },
+    ecrire: async (_groupe, jeton, corps) => {
+      note('ecrire', corps)
+      const p = participant(jeton)
+      if (!p?.cible) throw new ErreurApi(409, 'pas-tire')
+      const cible = (corps.fil as Fil) === 'donne' ? p.cible : p.id
+      let fil = g.fils.get(cible)
+      if (!fil) {
+        if (corps.fil === 'recu' || !corps.cleSanta) throw new ErreurApi(409, 'fil-vide')
+        fil = { cleSanta: corps.cleSanta, messages: [] }
+        g.fils.set(cible, fil)
+      }
+      const n = (fil.messages.at(-1)?.n ?? 0) + 1
+      fil.messages.push({
+        n,
+        sens: corps.fil === 'donne' ? 'santa' : 'cible',
+        contenu: corps.contenu,
+        creeLe: 0,
+      })
+      return { n }
+    },
+    lireMessages: async (_groupe, jeton, fil, apres = 0) => {
+      const p = participant(jeton)
+      if (!p?.cible) throw new ErreurApi(409, 'pas-tire')
+      const fils = g.fils.get(fil === 'donne' ? p.cible : p.id)
+      return {
+        cleSanta: fils?.cleSanta ?? null,
+        messages: (fils?.messages ?? []).filter((m) => m.n > apres),
+      }
+    },
+  }
+  return { client, groupe: g, journal }
+}
+
+export type ServeurFactice = ReturnType<typeof creerServeurFactice>

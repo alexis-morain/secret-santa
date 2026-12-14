@@ -86,7 +86,7 @@ export const legalFr: Legal = {
           'Secret Santa n’utilise aucun cookie, aucune mesure d’audience de notre part et aucun script tiers.',
           'Ton groupe et ton tirage restent dans ton navigateur, dans le stockage local de l’appareil. Le choix de la langue y est aussi gardé. « Effacer ce groupe » supprime le groupe et le tirage.',
           'Ce stockage local est strictement nécessaire au service que tu demandes : il ne demande pas ton accord (article 82 de la loi Informatique et Libertés).',
-          'Seuls les liens courts passent par un serveur : voir plus bas.',
+          'Seuls les liens courts et le mode « chacun s’inscrit lui-même » passent par un serveur : voir plus bas.',
         ],
       },
       {
@@ -96,6 +96,15 @@ export const legalFr: Legal = {
           'Le serveur ne reçoit jamais les prénoms, les clés ni les paires. Il voit le nombre de liens, l’heure de création et la date d’effacement.',
           'Le tirage est effacé 30 jours après le jour de l’événement, ou 90 jours après sa création si tu n’as pas mis de date. Refaire le tirage ou « Effacer ce groupe » l’efface tout de suite, ou à la date prévue si le serveur ne répond pas.',
           'Si le serveur ne répond pas, l’appli te donne des liens longs à la place.',
+        ],
+      },
+      {
+        titre: 'Mode « chacun s’inscrit lui-même »',
+        blocs: [
+          'Dans ce mode, chacun s’inscrit depuis un lien d’invitation. Les prénoms, les idées de cadeau, les infos de l’événement et les messages sont chiffrés dans ton navigateur, avec une clé qui reste dans le lien d’invitation, après le #, que le navigateur n’envoie jamais. Le serveur garde ces textes chiffrés.',
+          'Le serveur voit en clair la date de l’événement (pour programmer l’effacement), le nombre d’inscrits, les horaires, des identifiants anonymes et qui offre à qui sous la forme de ces identifiants, jamais les prénoms. Des jetons d’accès, il ne garde que l’empreinte (SHA-256).',
+          'Le groupe est effacé 30 jours après le jour de l’événement, ou 90 jours après sa création si l’organisateur n’a pas mis de date. L’organisateur peut l’effacer tout de suite, et un inscrit peut se désinscrire tant que le tirage n’est pas fait.',
+          'Ton navigateur garde les liens et les clés de tes groupes dans le stockage local, jusqu’à la date d’effacement du groupe, ou jusqu’à ce que le serveur ne te reconnaisse plus. L’organisateur n’a aucun moyen de récupérer son lien d’organisateur s’il le perd.',
         ],
       },
       {
@@ -109,7 +118,7 @@ export const legalFr: Legal = {
         titre: 'Adresses IP et journaux',
         blocs: [
           'L’appli ne garde pas ton adresse IP. Elle sert de clé à un compteur temporaire chez Cloudflare pour limiter le débit.',
-          'Cloudflare tient aussi des journaux techniques du service (Workers Logs). Ils contiennent la date, la méthode, le code de réponse et le chemin demandé (l’identifiant du tirage et le rang du lien), des informations que Cloudflare associe à la requête (request.cf, par exemple le pays, la ville approximative et le réseau), plus les en-têtes de la requête, qui peuvent inclure ton adresse IP. Ils ne contiennent jamais la clé, qui reste après le # et n’est pas envoyée, ni le contenu des requêtes. Cloudflare les garde 7 jours au plus.',
+          'Cloudflare tient aussi des journaux techniques du service (Workers Logs). Ils contiennent la date, la méthode, le code de réponse et le chemin demandé (l’identifiant du tirage et le rang du lien, ou l’identifiant du groupe et de l’inscrit), des informations que Cloudflare associe à la requête (request.cf, par exemple le pays, la ville approximative et le réseau), plus les en-têtes de la requête, qui peuvent inclure ton adresse IP. Ils ne contiennent jamais la clé, qui reste après le # et n’est pas envoyée, ni le contenu des requêtes. Cloudflare les garde 7 jours au plus.',
         ],
       },
       {
@@ -121,7 +130,7 @@ export const legalFr: Legal = {
       {
         titre: 'Base légale',
         blocs: [
-          'Garder les liens courts répond au service que tu demandes (RGPD, article 6.1.b) : sans cela, pas de lien court. La limitation du débit repose sur l’intérêt légitime de protéger le service contre les abus (article 6.1.f).',
+          'Garder les liens courts et les groupes répond au service que tu demandes (RGPD, article 6.1.b) : sans cela, ni lien court ni inscription. La limitation du débit repose sur l’intérêt légitime de protéger le service contre les abus (article 6.1.f).',
         ],
       },
       {
@@ -192,7 +201,7 @@ export const legalEn: Legal = {
           'Secret Santa uses no cookies, no analytics of our own and no third-party scripts.',
           'Your group and your draw stay in your browser, in the device’s local storage. Your choice of language is kept there too. ‘Delete this group’ removes the group and the draw.',
           'This local storage is strictly necessary for the service you ask for, so it doesn’t need your consent (article 82 of the French Data Protection Act).',
-          'Only short links go through a server: see below.',
+          'Only short links and the ‘everyone signs up themselves’ mode go through a server: see below.',
         ],
       },
       {
@@ -202,6 +211,15 @@ export const legalEn: Legal = {
           'The server never receives the names, the keys or the pairs. It can see the number of links, the time they were created and the date they will be deleted.',
           'The draw is deleted 30 days after the day of the event, or 90 days after it was created if you set no date. Drawing again or ‘Delete this group’ deletes it straight away, or on the scheduled date if the server doesn’t answer.',
           'If the server doesn’t answer, the app gives you long links instead.',
+        ],
+      },
+      {
+        titre: 'The ‘everyone signs up themselves’ mode',
+        blocs: [
+          'In this mode, everyone signs up from an invitation link. Names, gift ideas, event details and messages are encrypted in your browser, with a key that stays in the invitation link, after the #, which the browser never sends. The server keeps these encrypted texts.',
+          'The server sees in clear the event date (to schedule deletion), the number of sign-ups, the times, anonymous identifiers and who gives to whom in the form of those identifiers, never the names. Of the access tokens it only keeps the fingerprint (SHA-256).',
+          'The group is deleted 30 days after the day of the event, or 90 days after it was created if the organiser set no date. The organiser can delete it straight away, and someone who signed up can leave until the draw is done.',
+          'Your browser keeps the links and keys of your groups in local storage, until the group’s deletion date or until the server no longer recognises you. The organiser has no way to recover their organiser link if they lose it.',
         ],
       },
       {
@@ -215,7 +233,7 @@ export const legalEn: Legal = {
         titre: 'IP addresses and logs',
         blocs: [
           'The app does not keep your IP address. It serves as the key of a temporary counter at Cloudflare, to limit the request rate.',
-          'Cloudflare also keeps technical logs of the service (Workers Logs). They contain the date, the method, the response code and the requested path (the draw’s identifier and the link’s position), information Cloudflare attaches to the request (request.cf, for example the country, approximate city and network), plus the request headers, which may include your IP address. They never contain the key, which stays after the # and is not sent, or the content of requests. Cloudflare keeps them for 7 days at most.',
+          'Cloudflare also keeps technical logs of the service (Workers Logs). They contain the date, the method, the response code and the requested path (the draw’s identifier and the link’s position, or the group’s and the participant’s identifiers), information Cloudflare attaches to the request (request.cf, for example the country, approximate city and network), plus the request headers, which may include your IP address. They never contain the key, which stays after the # and is not sent, or the content of requests. Cloudflare keeps them for 7 days at most.',
         ],
       },
       {
@@ -227,7 +245,7 @@ export const legalEn: Legal = {
       {
         titre: 'Legal basis',
         blocs: [
-          'Keeping short links is part of the service you ask for (GDPR, article 6.1.b): without it, there would be no short link. Rate limiting rests on the legitimate interest of protecting the service from abuse (article 6.1.f).',
+          'Keeping short links and groups is part of the service you ask for (GDPR, article 6.1.b): without it, there would be no short link and no sign-up. Rate limiting rests on the legitimate interest of protecting the service from abuse (article 6.1.f).',
         ],
       },
       {

@@ -1,6 +1,6 @@
 # Secret Santa
 
-Tirage au sort Secret Santa en ligne, gratuit et sans compte. L'organisateur saisit le groupe, l'appli tire au sort dans son navigateur et donne à chacun un lien court qui ne montre que sa cible. Aucun prénom ne part vers un serveur.
+Tirage au sort Secret Santa en ligne, gratuit et sans compte. L'organisateur saisit le groupe, l'appli tire au sort dans son navigateur et donne à chacun un lien court qui ne montre que sa cible. Ou bien chacun s'inscrit lui-même avec un lien d'invitation. Dans les deux cas, aucun prénom n'est lisible par le serveur.
 
 **En ligne : https://alexis.morain.fr/secretsanta/** (en anglais : `/secretsanta/en/`)
 

@@ -67,6 +67,11 @@ describe('confidentialité', () => {
     expect(page).toHaveTextContent('Le serveur garde ces textes chiffrés')
     expect(page).toHaveTextContent('30 jours après le jour de l’événement')
     expect(page).toHaveTextContent('ou à la date prévue si le serveur ne répond pas')
+    expect(page).toHaveTextContent('chacun s’inscrit lui-même')
+    expect(page).toHaveTextContent(
+      'la date de l’événement (pour programmer l’effacement), le nombre d’inscrits, les horaires',
+    )
+    expect(page).toHaveTextContent('il ne garde que l’empreinte')
     expect(page).toHaveTextContent('n’ajoute aucun envoi')
     expect(page).toHaveTextContent('n’envoient rien non plus')
     expect(page).toHaveTextContent('Le droit de t’opposer vaut pour la limitation du débit')
@@ -95,17 +100,19 @@ describe('confidentialité', () => {
     expect(page).toHaveTextContent('country, approximate city and network')
     expect(page).toHaveTextContent('does not keep your IP address')
     expect(page).toHaveTextContent('The server keeps these encrypted texts')
+    expect(page).toHaveTextContent('everyone signs up themselves')
+    expect(page).toHaveTextContent(
+      'the event date (to schedule deletion), the number of sign-ups, the times',
+    )
+    expect(page).toHaveTextContent('it only keeps the fingerprint')
     expect(page).toHaveTextContent('Nor do the long fallback links')
     expect(page).toHaveTextContent('The right to object applies to rate limiting')
     expect(document.title).toBe('Privacy · Secret Santa')
   })
 
-  it('ne parle pas encore du mode « chacun s’inscrit »', () => {
-    for (const t of [fr.legal, en.legal]) {
-      const texte = JSON.stringify(t).toLowerCase()
-      expect(texte).not.toContain('inscri')
-      expect(texte).not.toContain('sign-up')
-    }
+  it('parle du mode « chacun s’inscrit », puisqu’il existe', () => {
+    expect(JSON.stringify(fr.legal.confidentialite).toLowerCase()).toContain('inscri')
+    expect(JSON.stringify(en.legal.confidentialite).toLowerCase()).toContain('signs up')
   })
 })
 
@@ -174,6 +181,10 @@ describe('structure', () => {
       '/secretsanta/',
       '/secretsanta/#confidentialite',
       `/secretsanta/#${fragment}`,
+      '/secretsanta/#inscription',
+      `/secretsanta/#g.${'A'.repeat(22)}.${'B'.repeat(43)}`,
+      `/secretsanta/#o.${'A'.repeat(22)}.${'B'.repeat(43)}.${'C'.repeat(43)}`,
+      `/secretsanta/#p.${'A'.repeat(22)}.${'0'.repeat(24)}.${'B'.repeat(43)}.${'C'.repeat(43)}.${'D'.repeat(184)}`,
     ]) {
       const { unmount } = ouvrir(chemin)
       const pied = screen.getByRole('contentinfo')

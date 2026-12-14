@@ -1221,10 +1221,148 @@ button:disabled {
   }
 }
 
-.nuance {
-  max-width: 44ch;
-  font-size: 1rem;
+/* --- Mode « chacun s'inscrit lui-même » --- */
+
+.choix-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+.accueil-hero .choix-mode + .aide {
+  margin-top: 1.25rem;
+}
+
+.groupe-creation .bloc,
+.page-perso {
+  margin-top: 0;
+}
+.page-perso {
+  margin-top: 3.5rem;
+}
+.page-perso .bloc + .bloc {
+  margin-top: 0;
+}
+
+.explication-liste {
+  margin: 1rem 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.6rem;
+}
+.explication-liste li::marker {
+  font-family: var(--titre);
+  font-weight: 700;
+  color: var(--voile);
+}
+
+.lien-invitation {
+  display: block;
+  margin: 0.75rem 0 1rem;
+  padding: 0.8rem 1rem 0.8rem 1.5rem;
+  font-size: 0.875rem;
+}
+.lien-invitation code {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.toi {
+  font-family: var(--titre);
+  font-size: 0.875rem;
+  font-style: normal;
+  font-weight: 600;
+}
+.liste-reprise {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Messagerie : deux fils, le fil ouvert est lu et noté comme lu. */
+.messagerie {
+  margin-top: 3rem;
+  max-width: 42rem;
+}
+.onglets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+.onglets .bouton[aria-pressed='true'] {
+  background: var(--ivoire);
+  color: var(--encre);
+  border-color: var(--ivoire);
+}
+.badge {
+  margin-left: 0.6rem;
+  padding: 0.1rem 0.5rem;
+  background: var(--ruban);
   color: var(--ivoire);
+  font-size: 0.8125rem;
+}
+.fil-messages {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+.message {
+  display: grid;
+  gap: 0.15rem;
+  max-width: 85%;
+  padding: 0.6rem 0.9rem;
+  background: var(--nuit-clair);
+  color: var(--ivoire);
+}
+.message-moi {
+  justify-self: end;
+  background: var(--ivoire);
+  color: var(--encre);
+}
+.message-auteur {
+  font-family: var(--titre);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.message-texte {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* Date, lieu, budget sous le chapô d'un tableau de bord ou d'une page personnelle. */
+.vue > .infos-event {
+  margin: 1.5rem 0 2.5rem;
+}
+
+.garde {
+  max-width: 60ch;
+  color: var(--ivoire);
+}
+.nouveau {
+  display: inline-block;
+  margin: 0 0 0.75rem;
+  padding: 0.1rem 0.6rem;
+  background: var(--ruban);
+  color: var(--ivoire);
+  font-family: var(--titre);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+/* Un bouton sous un texte ne le touche pas. */
+.bloc p + .bouton,
+.bloc p + .actions-partage {
+  margin-top: 0.9rem;
+}
+.messagerie .aide {
+  margin-bottom: 1rem;
+}
+
+/* L'aide sous les étiquettes des inscrits ne les touche pas. */
+.chapeau + .aide {
+  margin-top: 1.5rem;
 }
 
 /* --- Pages légales : un texte à lire --- */
@@ -1262,6 +1400,11 @@ button:disabled {
 .legal a {
   color: var(--ivoire);
   text-underline-offset: 4px;
+}
+.nuance {
+  max-width: 44ch;
+  font-size: 1rem;
+  color: var(--ivoire);
 }
 .nuance a {
   color: var(--ivoire);

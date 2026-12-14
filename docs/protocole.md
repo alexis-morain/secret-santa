@@ -60,6 +60,19 @@ serveur).
    la fin du jour de l'événement, ou 90 jours après la création sans date.
    L'organisateur peut aussi tout effacer (`DELETE`).
 
+## Liens du mode inscription
+
+Trois fragments (après `#`, jamais envoyés au serveur), séparés par des points :
+
+- invitation `g.<groupe>.<Kg>` : ne donne que le droit de s'inscrire ;
+- personnel `p.<groupe>.<participant>.<jeton>.<Kg>.<clé privée de messagerie>` :
+  tout ce qu'il faut pour retrouver sa page depuis un autre navigateur ;
+- organisateur `o.<groupe>.<jeton>.<Kg>`.
+
+Le navigateur garde aussi ces valeurs dans son stockage local. La clé éphémère
+du fil « à ma cible » n'existe que dans le navigateur où le Santa a écrit : ouvrir
+le lien personnel ailleurs ne rouvre pas ce fil (l'interface le dit).
+
 ## Chiffrement
 
 - Champs : AES-GCM 256, vecteur de 12 octets neuf à chaque chiffrement, données

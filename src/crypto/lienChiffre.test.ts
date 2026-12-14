@@ -30,7 +30,7 @@ describe('liens chiffrés', () => {
       .slice(1)
       .map((p) => atob(p.replace(/-/g, '+').replace(/_/g, '/')))
       .join('')
-    expect(octets).not.toContain('Zo')
+    expect(octets).not.toContain('Chez Maman')
     expect(octets).not.toContain('pour')
   })
 
@@ -71,7 +71,7 @@ describe('mission à lien court (texte chiffré gardé par le serveur, clé dans
   it('ne laisse aucun nom lisible dans le texte envoyé au serveur', async () => {
     const { donnees } = await chiffrerMissionCourte(mission)
     const octets = atob(donnees.replace(/-/g, '+').replace(/_/g, '/'))
-    expect(octets).not.toContain('Zo')
+    expect(octets).not.toContain('Chez Maman')
     expect(octets).not.toContain('Bastien')
     expect(donnees).not.toContain('Bastien')
   })
