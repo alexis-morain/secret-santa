@@ -39,6 +39,9 @@
     // `wrangler secret put RESEND_API_KEY`, jamais ici.
     "MAIL_EXPEDITEUR": "Secret Santa <rappels@santa.morain.fr>",
     "URL_PUBLIQUE": "https://alexis.morain.fr/secretsanta",
+    // Turnstile : la clé publique du widget (domaine alexis.morain.fr). Le secret et le sel des
+    // adresses sont des secrets du Worker (`wrangler secret put`), jamais ici ; en dev, `--var`.
+    "TURNSTILE_SITEKEY": "0x4AAAAAAGvkF-IiIu-LCe0Z",
   },
   // Limitation de débit (fenêtre de 60 s). Création : par adresse ; inscription et message : par groupe et par adresse.
   "ratelimits": [

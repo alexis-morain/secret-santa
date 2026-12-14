@@ -36,6 +36,7 @@ interface Appel {
 async function appeler(methode: string, chemin: string, options: Appel = {}) {
   compteurIp += 1
   const en: Record<string, string> = {
+    'X-Turnstile': 'bon',
     'CF-Connecting-IP':
       options.ip ?? `10.${(compteurIp >> 16) & 255}.${(compteurIp >> 8) & 255}.${compteurIp & 255}`,
   }

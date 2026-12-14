@@ -9,11 +9,16 @@ import { DurableObject } from 'cloudflare:workers'
 const HEURE = 3_600_000
 export const FENETRE = 24 * HEURE
 export const PLAFOND = 3
-const SEL_PAR_DEFAUT = 'secret-santa/adresses/v1'
 
-/** Le sel est un secret Worker (`SEL_ADRESSES`) quand il existe, sinon une constante du code. */
-export const selDe = (env: Env): string =>
-  (env as { SEL_ADRESSES?: string }).SEL_ADRESSES ?? SEL_PAR_DEFAUT
+/**
+ * Le sel est un secret du Worker (`SEL_ADRESSES`), sans valeur de repli : sans lui, une empreinte
+ * se devinerait à partir de l'adresse seule. Absent, c'est une erreur (les routes mail répondent 500).
+ */
+export function selDe(env: Env): string {
+  const sel = env.SEL_ADRESSES
+  if (!sel) throw new Error('sel-adresses-absent')
+  return sel
+}
 
 /** La même adresse, quelle que soit la casse ou les espaces autour, donne la même empreinte. */
 export async function empreinteAdresse(mail: string, sel: string): Promise<string> {

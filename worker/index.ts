@@ -4,6 +4,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { empreinteJeton, genererJeton } from '../src/crypto/groupe'
 import { versBase64Url } from '../src/crypto/base64url'
 import { empreinteAdresse, selDe } from './adresses'
+import { verifierTurnstile } from './turnstile'
 import type { CodeEchec, Echec, Fil, Reglages } from './groupe'
 import {
   BORNES,
@@ -89,7 +90,8 @@ app.onError((e, c) => {
     if (e.statut === 429) c.header('Retry-After', '60')
     return c.json({ erreur: e.code, ...e.detail }, e.statut)
   }
-  console.error(JSON.stringify({ message: 'erreur-interne', erreur: String(e) }))
+  // Aucun détail : une erreur peut porter des données (adresse, texte) que les journaux ne doivent pas garder.
+  console.error(JSON.stringify({ message: 'erreur-interne' }))
   return c.json({ erreur: 'interne' }, 500)
 })
 
@@ -111,6 +113,10 @@ async function limiter(c: Contexte, limite: RateLimit, cle: string): Promise<voi
 }
 
 const adresseDe = (c: Contexte) => c.req.header('CF-Connecting-IP') ?? 'inconnue'
+
+/** Turnstile : le jeton du navigateur (en-tête `X-Turnstile`) doit être valide, sinon 403. */
+const verifier = (c: Contexte) =>
+  verifierTurnstile(c.env, c.req.header('X-Turnstile') ?? null, adresseDe(c))
 
 /**
  * Au plus 3 mails de confirmation par adresse et par 24 h, tous groupes confondus : l'objet
@@ -149,10 +155,14 @@ const nouvelIdentifiant = (octets: number, hex: boolean) => {
   return hex ? [...alea].map((o) => o.toString(16).padStart(2, '0')).join('') : versBase64Url(alea)
 }
 
+/** La clé publique du widget Turnstile (une var du Worker : change en dev sans reconstruire le site). */
+app.get('/config', (c) => c.json({ turnstile: c.env.TURNSTILE_SITEKEY }))
+
 // ---------- Création et inscription ----------
 
 app.post('/groupes', async (c) => {
   await limiter(c, c.env.LIMITE_CREATION, adresseDe(c))
+  await verifier(c)
   const corps = await lireObjet(c)
   cles(corps, ['evenement', 'reglages'], ['dateEvenement'])
   const reglagesBruts = objet(corps.reglages)
@@ -182,6 +192,7 @@ app.post('/groupes', async (c) => {
 app.post('/groupes/:groupe/participants', async (c) => {
   const groupe = groupeDe(c)
   await limiter(c, c.env.LIMITE_INSCRIPTION, `${c.req.param('groupe')}:${adresseDe(c)}`)
+  await verifier(c)
   const corps = await lireObjet(c)
   cles(corps, ['prenom', 'clePublique'], ['idee', 'mail', 'langue', 'prenomMail'])
   const prenom = champChiffre(corps.prenom, BORNES.chainePrenom)
@@ -262,6 +273,7 @@ app.put('/groupes/:groupe/moi/mail', async (c) => {
   const groupe = groupeDe(c)
   const empreinte = await empreinteDe(c)
   await limiter(c, c.env.LIMITE_MAIL, `${c.req.param('groupe')}:${adresseDe(c)}`)
+  await verifier(c)
   const corps = await lireObjet(c)
   cles(corps, ['mail'], ['langue', 'prenomMail'])
   const mail = adresseMail(corps.mail)
@@ -382,6 +394,7 @@ app.delete('/groupes/:groupe/moi', async (c) => {
 /** Publie les textes chiffrés d'un tirage : le serveur ne reçoit jamais les clés des liens. */
 app.post('/tirages', async (c) => {
   await limiter(c, c.env.LIMITE_TIRAGE, adresseDe(c))
+  await verifier(c)
   const corps = await lireObjet(c)
   cles(corps, ['missions'], ['dateEvenement'])
   if (

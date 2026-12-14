@@ -17,6 +17,7 @@ async function appeler(
 ) {
   compteurIp += 1
   const en: Record<string, string> = {
+    'X-Turnstile': 'bon',
     'CF-Connecting-IP': o.ip ?? `10.2.${(compteurIp >> 8) & 255}.${compteurIp & 255}`,
   }
   if (o.jeton) en.Authorization = `Bearer ${o.jeton}`
