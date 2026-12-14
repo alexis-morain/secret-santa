@@ -10,7 +10,8 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
-  use: { baseURL: adresse, trace: 'retain-on-failure' },
+  // Navigateurs en français par défaut : l'appli passe en anglais pour un navigateur anglais.
+  use: { baseURL: adresse, trace: 'retain-on-failure', locale: 'fr-FR' },
   projects: [
     { name: 'ordinateur', use: { ...devices['Desktop Chrome'] } },
     { name: 'android', use: { ...devices['Pixel 7'] } },

@@ -7,3 +7,7 @@ afterEach(() => {
   // L'écran organisateur se souvient du groupe : chaque test repart de zéro.
   localStorage.clear()
 })
+
+// jsdom se présente en anglais : les tests partent d'un navigateur français,
+// sauf ceux qui changent la langue exprès (vi.spyOn(navigator, 'languages', 'get')).
+Object.defineProperty(navigator, 'languages', { get: () => ['fr-FR'], configurable: true })

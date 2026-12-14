@@ -6,6 +6,7 @@ import { ajouterParticipant } from '../../domain/noms'
 import { Exclusions } from './Exclusions'
 import { Resultats } from './Resultats'
 import { Bouton, Champ, Papier } from '../commun/ui'
+import { useTextes } from '../../i18n/contexte'
 import { ModeSoiree } from '../soiree/ModeSoiree'
 import { hasardCrypto } from '../../domain/hasard'
 import { messageEchec } from './messages'
@@ -22,6 +23,8 @@ import {
 } from './groupe'
 
 export function Organisateur() {
+  const textes = useTextes()
+  const t = textes.organisateur
   const [groupe, setGroupe] = useState<Groupe>(() => chargerGroupe(localStorage))
   const { evenement, participants, exclusions, tirage } = groupe
   const [nom, setNom] = useState('')
@@ -81,7 +84,7 @@ export function Organisateur() {
       const paires = await Promise.all(
         resultat.paires.map(async (paire) => ({
           ...paire,
-          lien: adresseLien(await chiffrerMission({ ...paire, ...evenement })),
+          lien: adresseLien(await chiffrerMission({ ...paire, ...evenement }), textes.langue),
         })),
       )
       modifier({ tirage: { paires, envoyes: [], vus: [], soiree: false } })
@@ -93,16 +96,12 @@ export function Organisateur() {
   }
 
   const refaireTirage = () => {
-    const ok = window.confirm(
-      'Refaire le tirage ? Les liens déjà envoyés montreront encore l’ancienne cible : il faudra renvoyer les nouveaux à tout le monde, et le suivi des envois repart à zéro.',
-    )
+    const ok = window.confirm(t.confirmerRefaire)
     if (ok) modifier({ tirage: null })
   }
 
   const effacer = () => {
-    const ok = window.confirm(
-      'Effacer ce groupe de ce navigateur ? Participants, exclusions, tirage et liens seront supprimés.',
-    )
+    const ok = window.confirm(t.confirmerEffacer)
     if (!ok) return
     effacerGroupe(localStorage)
     setGroupe(GROUPE_VIDE)
@@ -126,14 +125,13 @@ export function Organisateur() {
     <>
       {stockageRefuse && (
         <p className="message-erreur" role="status">
-          Ce navigateur ne garde pas ce groupe (navigation privée ?) : garde la page ouverte jusqu’à
-          ce que tous les liens soient envoyés.
+          {t.stockageRefuse}
         </p>
       )}
       {(!estVide(groupe) || nom !== '') && (
         <div className="pied-actions">
           <Bouton variante="danger" onClick={effacer}>
-            Effacer ce groupe
+            {t.effacer}
           </Bouton>
         </div>
       )}
@@ -156,16 +154,13 @@ export function Organisateur() {
 
   return (
     <>
-      <h1>Prépare le tirage</h1>
-      <p className="chapo">
-        Écris les prénoms, ajoute les couples qui ne doivent pas se tirer, puis lance le tirage.
-        Chacun reçoit un lien qui ne montre que sa cible.
-      </p>
+      <h1>{t.titre}</h1>
+      <p className="chapo">{t.chapo}</p>
 
       <div className="organisateur">
         <section className="bloc" aria-labelledby="titre-echange">
-          <h2 id="titre-echange">L’échange</h2>
-          <Champ etiquette="Date">
+          <h2 id="titre-echange">{t.echange}</h2>
+          <Champ etiquette={textes.evenement.date}>
             {(props) => (
               <input
                 {...props}
@@ -175,33 +170,33 @@ export function Organisateur() {
               />
             )}
           </Champ>
-          <Champ etiquette="Lieu">
+          <Champ etiquette={textes.evenement.lieu}>
             {(props) => (
               <input
                 {...props}
                 type="text"
-                placeholder="chez Maman"
+                placeholder={t.lieuExemple}
                 value={evenement.lieu}
                 onChange={(e) => modifierEvenement('lieu', e.target.value)}
               />
             )}
           </Champ>
-          <Champ etiquette="Budget">
+          <Champ etiquette={textes.evenement.budget}>
             {(props) => (
               <input
                 {...props}
                 type="text"
-                placeholder="20 €"
+                placeholder={t.budgetExemple}
                 value={evenement.budget}
                 onChange={(e) => modifierEvenement('budget', e.target.value)}
               />
             )}
           </Champ>
-          <Champ etiquette="Notes pour tout le monde">
+          <Champ etiquette={t.notesEtiquette}>
             {(props) => (
               <textarea
                 {...props}
-                placeholder="Pas de chocolat, on ouvre les cadeaux après le dessert."
+                placeholder={t.notesExemple}
                 value={evenement.notes}
                 onChange={(e) => modifierEvenement('notes', e.target.value)}
               />
@@ -211,11 +206,8 @@ export function Organisateur() {
 
         <div>
           <section className="bloc" aria-labelledby="titre-participants">
-            <h2 id="titre-participants">Participants ({participants.length})</h2>
-            <Champ
-              etiquette="Nom du participant"
-              erreur={doublon && <>«&nbsp;{doublon}&nbsp;» est déjà dans la liste.</>}
-            >
+            <h2 id="titre-participants">{t.participants(participants.length)}</h2>
+            <Champ etiquette={t.nomParticipant} erreur={doublon && t.doublon(doublon)}>
               {(props) => (
                 <div className="saisie-nom">
                   <input
@@ -231,14 +223,14 @@ export function Organisateur() {
                     onKeyDown={(e) => e.key === 'Enter' && ajouterSaisie()}
                   />
                   <Bouton variante="secondaire" onClick={ajouterSaisie}>
-                    Ajouter
+                    {t.ajouter}
                   </Bouton>
                 </div>
               )}
             </Champ>
 
             {participants.length === 0 ? (
-              <p className="chapeau-vide">Le chapeau est vide. Ajoute au moins deux prénoms.</p>
+              <p className="chapeau-vide">{t.chapeauVide}</p>
             ) : (
               <ul className="chapeau">
                 {participants.map((p) => (
@@ -246,7 +238,7 @@ export function Organisateur() {
                     <span className="prenom">{p}</span>
                     <button
                       className="retirer"
-                      aria-label={`Retirer ${p}`}
+                      aria-label={t.retirer(p)}
                       onClick={() => supprimerParticipant(p)}
                     >
                       ×
@@ -267,13 +259,12 @@ export function Organisateur() {
             <div className="zone-tirage">
               {erreurChiffrement && (
                 <p className="message-erreur" role="alert">
-                  Ce navigateur ne sait pas chiffrer les liens. Ouvre la page dans un navigateur
-                  récent (Safari, Chrome, Firefox).
+                  {t.navigateurSansChiffrement}
                 </p>
               )}
               {echec && (
                 <p className="message-erreur" role="alert">
-                  {messageEchec(echec)}
+                  {messageEchec(echec, textes)}
                 </p>
               )}
               <Bouton
@@ -281,7 +272,7 @@ export function Organisateur() {
                 onClick={() => void lancerTirage()}
                 disabled={echec !== null || enCours}
               >
-                Lancer le tirage
+                {t.lancer}
               </Bouton>
             </div>
           )}

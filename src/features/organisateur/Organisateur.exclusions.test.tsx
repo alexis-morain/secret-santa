@@ -32,7 +32,7 @@ describe('exclusions dans l’écran organisateur', () => {
     expect(screen.getByText('Alice et Bob ne se tirent pas')).toBeInTheDocument()
     expect(screen.getByText('Chloé ne tire pas Alice')).toBeInTheDocument()
     await user.click(
-      screen.getByRole('button', { name: 'Retirer : Alice et Bob ne se tirent pas' }),
+      screen.getByRole('button', { name: 'Retirer\u00a0: Alice et Bob ne se tirent pas' }),
     )
     expect(screen.queryByText('Alice et Bob ne se tirent pas')).not.toBeInTheDocument()
   })
@@ -46,7 +46,7 @@ describe('exclusions dans l’écran organisateur', () => {
       'Alice ne peut offrir à personne : retire une de ses exclusions.',
     )
     expect(screen.getByRole('button', { name: /Lancer le tirage/ })).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: 'Retirer : Alice ne tire pas Chloé' }))
+    await user.click(screen.getByRole('button', { name: 'Retirer\u00a0: Alice ne tire pas Chloé' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Lancer le tirage/ })).toBeEnabled()
   })

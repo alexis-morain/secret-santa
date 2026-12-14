@@ -1,11 +1,16 @@
+import { cheminLangue, type Langue } from '../../i18n/langue'
+
 /** Accueil de l'appli : elle vit sous un sous-chemin (base Vite), jamais à la racine du site. */
 export function adresseAccueil(): string {
   return import.meta.env.BASE_URL
 }
 
-/** Lien d'un participant, sur le site où tourne l'appli. Le fragment ne part jamais au serveur. */
-export function adresseLien(fragment: string): string {
-  return `${window.location.origin}${adresseAccueil()}#${fragment}`
+/**
+ * Lien d'un participant, sur le site où tourne l'appli, dans la langue de
+ * l'organisateur. Le fragment ne part jamais au serveur.
+ */
+export function adresseLien(fragment: string, langue: Langue = 'fr'): string {
+  return `${window.location.origin}${cheminLangue(langue)}#${fragment}`
 }
 
 export type Lien = { type: 'chiffre'; fragment: string } | { type: 'ancien'; code: string }

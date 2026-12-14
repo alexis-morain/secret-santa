@@ -39,7 +39,7 @@ describe('mode soirée', () => {
     const user = userEvent.setup()
     render(<Banc />)
     await user.click(screen.getByRole('button', { name: 'Bob' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'Tu es bien Bob ?' })).toHaveFocus()
+    expect(screen.getByRole('heading', { level: 1, name: 'Tu es bien Bob\u00a0?' })).toHaveFocus()
     expect(cibleAffichee()).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Oui, c’est moi' }))
     expect(cibleAffichee()).toHaveTextContent('Alice')

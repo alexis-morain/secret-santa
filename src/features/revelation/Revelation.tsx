@@ -3,8 +3,10 @@ import type { Mission } from '../../domain/evenement'
 import { decoderBase64 } from '../../crypto/lienBase64'
 import { dechiffrerMission } from '../../crypto/lienChiffre'
 import { InfosEvenement } from '../commun/InfosEvenement'
-import { adresseAccueil, type Lien } from '../commun/adresses'
+import type { Lien } from '../commun/adresses'
+import { cheminLangue } from '../../i18n/langue'
 import { Bouton, Papier } from '../commun/ui'
+import { useTextes } from '../../i18n/contexte'
 
 type Chargement = Mission | 'illisible' | 'navigateur'
 
@@ -15,6 +17,7 @@ async function chargerMission(lien: Lien): Promise<Chargement> {
 }
 
 export function Revelation({ lien }: { lien: Lien }) {
+  const { revelation: t, langue } = useTextes()
   // undefined : déchiffrement en cours.
   const [chargement, setChargement] = useState<Chargement | undefined>(undefined)
   const [ouvert, setOuvert] = useState(false)
@@ -34,25 +37,23 @@ export function Revelation({ lien }: { lien: Lien }) {
   if (chargement === undefined) {
     return (
       <div className="revelation">
-        <p>Ouverture du lien…</p>
+        <p>{t.ouverture}</p>
       </div>
     )
   }
   if (chargement === 'illisible') {
     return (
       <div className="revelation">
-        <h1>Ce lien est illisible</h1>
-        <p className="chapo">
-          Il a sans doute été coupé en le copiant. Demande-le à nouveau à la personne qui organise.
-        </p>
+        <h1>{t.illisibleTitre}</h1>
+        <p className="chapo">{t.illisible}</p>
       </div>
     )
   }
   if (chargement === 'navigateur') {
     return (
       <div className="revelation">
-        <h1>Ce navigateur ne sait pas ouvrir ce lien</h1>
-        <p className="chapo">Ouvre-le dans un navigateur récent (Safari, Chrome, Firefox).</p>
+        <h1>{t.navigateurTitre}</h1>
+        <p className="chapo">{t.navigateur}</p>
       </div>
     )
   }
@@ -61,18 +62,14 @@ export function Revelation({ lien }: { lien: Lien }) {
   if (!ouvert) {
     return (
       <div className="revelation">
-        <h1>Ton papier est arrivé</h1>
-        <p className="chapo">Le tirage est fait. Ce papier dit à qui tu offres un cadeau.</p>
-        {data.de && (
-          <p className="pour-qui">
-            Ce lien est pour {data.de}. Si ce n’est pas toi, ne l’ouvre pas.
-          </p>
-        )}
+        <h1>{t.titre}</h1>
+        <p className="chapo">{t.chapo}</p>
+        {data.de && <p className="pour-qui">{t.pourQui(data.de)}</p>}
         <Papier className="papier-plie" aria-hidden="true">
-          <span className="prenom">{data.de ? `Pour ${data.de}` : 'Secret Santa'}</span>
+          <span className="prenom">{data.de ? t.surLePapier(data.de) : 'Secret Santa'}</span>
         </Papier>
         <Bouton variante="principal" onClick={() => setOuvert(true)}>
-          Déplier le papier
+          {t.deplier}
         </Bouton>
       </div>
     )
@@ -80,14 +77,14 @@ export function Revelation({ lien }: { lien: Lien }) {
 
   return (
     <div className="revelation">
-      <h1>Tu offres un cadeau à</h1>
+      <h1>{t.tuOffres}</h1>
       <Papier className="papier-revele">
         <div className="nom-cible">{data.pour}</div>
       </Papier>
       <InfosEvenement evenement={data} />
-      <p className="secret">Garde-le pour toi jusqu’au jour J.</p>
-      <Bouton variante="discret" href={adresseAccueil()}>
-        Organiser mon propre tirage
+      <p className="secret">{t.secret}</p>
+      <Bouton variante="discret" href={cheminLangue(langue)}>
+        {t.organiser}
       </Bouton>
     </div>
   )

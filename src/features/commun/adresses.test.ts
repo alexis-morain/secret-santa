@@ -8,6 +8,9 @@ describe('adresses', () => {
 
   it('construit le lien depuis le site courant, sans domaine écrit en dur', () => {
     expect(adresseLien('1.abc.def')).toBe(`${window.location.origin}/secretsanta/#1.abc.def`)
+    expect(adresseLien('1.abc.def', 'en')).toBe(
+      `${window.location.origin}/secretsanta/en/#1.abc.def`,
+    )
   })
 
   it('reconnaît un lien chiffré, un ancien lien Base64, ou rien', () => {

@@ -1,0 +1,253 @@
+import { formaterDateEn, formaterDateFr } from './dates'
+import type { Langue } from './langue'
+
+const N = ' '
+
+function enumerer(noms: readonly string[], et: string): string {
+  if (noms.length <= 1) return noms.join('')
+  return `${noms.slice(0, -1).join(', ')} ${et} ${noms.at(-1) ?? ''}`
+}
+
+/** Tous les textes de l'interface. Le français fait référence : l'anglais doit avoir les mêmes clés. */
+export const fr = {
+  langue: 'fr' as Langue,
+  autreLangue: { nom: 'English', code: 'en' as Langue },
+  sousTitre: 'Tirage au sort entre amis, sans inscription',
+  pied: {
+    avant: 'Un projet d’',
+    apres: '. Rien n’est envoyé à un serveur, le ',
+    code: 'code est ouvert',
+    fin: '.',
+  },
+  evenement: {
+    date: 'Date',
+    lieu: 'Lieu',
+    budget: 'Budget',
+    notes: 'Notes',
+    formaterDate: formaterDateFr,
+    lieuVide: 'Surprise',
+    budgetVide: 'Libre',
+  },
+  organisateur: {
+    titre: 'Prépare le tirage',
+    chapo:
+      'Écris les prénoms, ajoute les couples qui ne doivent pas se tirer, puis lance le tirage. Chacun reçoit un lien qui ne montre que sa cible.',
+    echange: 'L’échange',
+    lieuExemple: 'chez Maman',
+    budgetExemple: `20${N}€`,
+    notesEtiquette: 'Notes pour tout le monde',
+    notesExemple: 'Pas de chocolat, on ouvre les cadeaux après le dessert.',
+    participants: (n: number) => `Participants (${n})`,
+    nomParticipant: 'Nom du participant',
+    ajouter: 'Ajouter',
+    doublon: (nom: string) => `«${N}${nom}${N}» est déjà dans la liste.`,
+    chapeauVide: 'Le chapeau est vide. Ajoute au moins deux prénoms.',
+    retirer: (nom: string) => `Retirer ${nom}`,
+    navigateurSansChiffrement:
+      'Ce navigateur ne sait pas chiffrer les liens. Ouvre la page dans un navigateur récent (Safari, Chrome, Firefox).',
+    lancer: 'Lancer le tirage',
+    stockageRefuse: `Ce navigateur ne garde pas ce groupe (navigation privée${N}?)${N}: garde la page ouverte jusqu’à ce que tous les liens soient envoyés.`,
+    effacer: 'Effacer ce groupe',
+    confirmerEffacer: `Effacer ce groupe de ce navigateur${N}? Participants, exclusions, tirage et liens seront supprimés.`,
+    confirmerRefaire: `Refaire le tirage${N}? Les liens déjà envoyés montreront encore l’ancienne cible${N}: il faudra renvoyer les nouveaux à tout le monde, et le suivi des envois repart à zéro.`,
+  },
+  echecs: {
+    tropPeu: 'Il faut au moins 2 personnes.',
+    doublon: (nom: string) => `«${N}${nom}${N}» est déjà dans la liste.`,
+    sansCible: (nom: string) =>
+      `${nom} ne peut offrir à personne${N}: retire une de ses exclusions.`,
+    blocage: (donneurs: readonly string[], cibles: readonly string[]) =>
+      `${enumerer(donneurs, 'et')} ne peuvent offrir qu’à ${enumerer(cibles, 'et')}${N}: il manque une personne. Retire une exclusion.`,
+  },
+  exclusions: {
+    titre: 'Exclusions',
+    aide: 'Pour éviter qu’un couple ou deux colocs se tirent entre eux.',
+    qui: 'Qui',
+    quiChoix: 'Qui…',
+    verbe: 'ne tire pas',
+    cible: 'Personne à ne pas tirer',
+    cibleChoix: 'Personne…',
+    couple: 'Dans les deux sens (couple)',
+    ajouter: 'Ajouter l’exclusion',
+    ligneCouple: (a: string, b: string) => `${a} et ${b} ne se tirent pas`,
+    ligneSimple: (a: string, b: string) => `${a} ne tire pas ${b}`,
+    retirer: (ligne: string) => `Retirer${N}: ${ligne}`,
+  },
+  resultats: {
+    titre: 'Tirage prêt',
+    chapo: `Envoie à chacun son lien${N}: il ne montre que sa cible à lui. Coche «${N}Envoyé${N}» une fois le message parti. Sur ordinateur, «${N}Copier le lien${N}» marche partout.`,
+    compteur: (envoyes: number, total: number) => {
+      const s = envoyes > 1 ? 's' : ''
+      return `${envoyes} lien${s} envoyé${s} sur ${total}`
+    },
+    envoye: 'Envoyé',
+    partager: 'Partager',
+    mail: 'Mail',
+    copier: 'Copier le lien',
+    copie: 'Lien copié',
+    copieImpossible: `Copie impossible, sélectionne le lien${N}:`,
+    memePiece: `Tout le monde est dans la même pièce${N}?`,
+    memePieceAide: `Pas besoin d’envoyer de liens${N}: le téléphone passe de main en main.`,
+    soiree: 'Mode soirée',
+    refaire: 'Refaire le tirage',
+  },
+  partage: {
+    titre: 'Secret Santa',
+    sujetMail: 'Ton Secret Santa',
+    message: (destinataire: string, url: string) =>
+      `${destinataire}, ton papier du Secret Santa est arrivé. Il dit à qui tu offres un cadeau, ouvre-le seul${N}:\n${url}`,
+  },
+  soiree: {
+    titre: 'Mode soirée',
+    aide: 'Passe le téléphone. Chacun touche son prénom, regarde sa cible sans la montrer, puis la cache avant de passer au suivant.',
+    fin: `Tout le monde a vu sa cible. Bonne soirée${N}!`,
+    compteur: (vus: number, total: number) => `${vus} sur ${total} ont vu leur cible`,
+    dejaVuEtiquette: (nom: string) => `${nom}, déjà vu`,
+    question: (nom: string) => `Tu es bien ${nom}${N}?`,
+    dejaVu: (nom: string) => `${nom} a déjà vu sa cible. Tu peux la revoir si tu l’as oubliée.`,
+    oui: 'Oui, c’est moi',
+    non: 'Non, retour',
+    tuOffres: (nom: string) => `${nom}, tu offres à…`,
+    cacher: 'J’ai vu, je cache',
+    quitter: 'Quitter le mode soirée',
+  },
+  revelation: {
+    ouverture: 'Ouverture du lien…',
+    illisibleTitre: 'Ce lien est illisible',
+    illisible:
+      'Il a sans doute été coupé en le copiant. Demande-le à nouveau à la personne qui organise.',
+    navigateurTitre: 'Ce navigateur ne sait pas ouvrir ce lien',
+    navigateur: 'Ouvre-le dans un navigateur récent (Safari, Chrome, Firefox).',
+    titre: 'Ton papier est arrivé',
+    chapo: 'Le tirage est fait. Ce papier dit à qui tu offres un cadeau.',
+    pourQui: (nom: string) => `Ce lien est pour ${nom}. Si ce n’est pas toi, ne l’ouvre pas.`,
+    surLePapier: (nom: string) => `Pour ${nom}`,
+    deplier: 'Déplier le papier',
+    tuOffres: 'Tu offres un cadeau à',
+    secret: 'Garde-le pour toi jusqu’au jour J.',
+    organiser: 'Organiser mon propre tirage',
+  },
+}
+
+export type Textes = typeof fr
+
+export const en: Textes = {
+  langue: 'en',
+  autreLangue: { nom: 'Français', code: 'fr' },
+  sousTitre: 'Draw names with friends, no sign-up',
+  pied: {
+    avant: 'A project by ',
+    apres: '. Nothing is sent to a server, and the ',
+    code: 'code is open',
+    fin: '.',
+  },
+  evenement: {
+    date: 'Date',
+    lieu: 'Place',
+    budget: 'Budget',
+    notes: 'Notes',
+    formaterDate: formaterDateEn,
+    lieuVide: 'Surprise',
+    budgetVide: 'No limit',
+  },
+  organisateur: {
+    titre: 'Set up the draw',
+    chapo:
+      'Write the names, add the couples who should not draw each other, then draw. Everyone gets a link that only shows who they give to.',
+    echange: 'The exchange',
+    lieuExemple: 'at Mum’s',
+    budgetExemple: '€20',
+    notesEtiquette: 'Notes for everyone',
+    notesExemple: 'No chocolate, presents after dessert.',
+    participants: (n: number) => `Participants (${n})`,
+    nomParticipant: 'Participant name',
+    ajouter: 'Add',
+    doublon: (nom: string) => `“${nom}” is already on the list.`,
+    chapeauVide: 'The hat is empty. Add at least two names.',
+    retirer: (nom: string) => `Remove ${nom}`,
+    navigateurSansChiffrement:
+      'This browser cannot encrypt the links. Open the page in a recent browser (Safari, Chrome, Firefox).',
+    lancer: 'Draw names',
+    stockageRefuse:
+      'This browser does not keep this group (private browsing?): keep the page open until every link is sent.',
+    effacer: 'Delete this group',
+    confirmerEffacer:
+      'Delete this group from this browser? Participants, exclusions, draw and links will be removed.',
+    confirmerRefaire:
+      'Draw again? Links already sent will still show the old name: you will have to send the new ones to everyone, and the sent list starts over.',
+  },
+  echecs: {
+    tropPeu: 'You need at least 2 people.',
+    doublon: (nom: string) => `“${nom}” is already on the list.`,
+    sansCible: (nom: string) => `${nom} cannot give to anyone: remove one of their exclusions.`,
+    blocage: (donneurs: readonly string[], cibles: readonly string[]) =>
+      `${enumerer(donneurs, 'and')} can only give to ${enumerer(cibles, 'and')}: one person short. Remove an exclusion.`,
+  },
+  exclusions: {
+    titre: 'Exclusions',
+    aide: 'So that a couple or two flatmates do not draw each other.',
+    qui: 'Who',
+    quiChoix: 'Who…',
+    verbe: 'does not draw',
+    cible: 'Person not to draw',
+    cibleChoix: 'Person…',
+    couple: 'Both ways (couple)',
+    ajouter: 'Add exclusion',
+    ligneCouple: (a: string, b: string) => `${a} and ${b} do not draw each other`,
+    ligneSimple: (a: string, b: string) => `${a} does not draw ${b}`,
+    retirer: (ligne: string) => `Remove: ${ligne}`,
+  },
+  resultats: {
+    titre: 'Names drawn',
+    chapo:
+      'Send everyone their link: it only shows who they give to. Tick “Sent” once the message is out. On a computer, “Copy link” works everywhere.',
+    compteur: (envoyes: number, total: number) =>
+      `${envoyes} of ${total} link${total > 1 ? 's' : ''} sent`,
+    envoye: 'Sent',
+    partager: 'Share',
+    mail: 'Email',
+    copier: 'Copy link',
+    copie: 'Link copied',
+    copieImpossible: 'Cannot copy, select the link:',
+    memePiece: 'Everyone in the same room?',
+    memePieceAide: 'No need to send links: pass the phone around.',
+    soiree: 'Party mode',
+    refaire: 'Draw again',
+  },
+  partage: {
+    titre: 'Secret Santa',
+    sujetMail: 'Your Secret Santa',
+    message: (destinataire: string, url: string) =>
+      `${destinataire}, your Secret Santa slip is here. It says who you give a present to, open it on your own:\n${url}`,
+  },
+  soiree: {
+    titre: 'Party mode',
+    aide: 'Pass the phone around. Each person taps their name, looks without showing anyone, then hides it before passing it on.',
+    fin: 'Everyone has seen their name. Have a good party!',
+    compteur: (vus: number, total: number) => `${vus} of ${total} have seen their name`,
+    dejaVuEtiquette: (nom: string) => `${nom}, already seen`,
+    question: (nom: string) => `Are you ${nom}?`,
+    dejaVu: (nom: string) =>
+      `${nom} has already seen their name. You can look again if you forgot.`,
+    oui: 'Yes, it’s me',
+    non: 'No, go back',
+    tuOffres: (nom: string) => `${nom}, you give to…`,
+    cacher: 'Seen it, hide',
+    quitter: 'Leave party mode',
+  },
+  revelation: {
+    ouverture: 'Opening the link…',
+    illisibleTitre: 'This link cannot be read',
+    illisible: 'It was probably cut when copied. Ask the organiser to send it again.',
+    navigateurTitre: 'This browser cannot open this link',
+    navigateur: 'Open it in a recent browser (Safari, Chrome, Firefox).',
+    titre: 'Your slip is here',
+    chapo: 'The names are drawn. This slip says who you give a present to.',
+    pourQui: (nom: string) => `This link is for ${nom}. If you are not ${nom}, do not open it.`,
+    surLePapier: (nom: string) => `For ${nom}`,
+    deplier: 'Unfold the slip',
+    tuOffres: 'You give a present to',
+    secret: 'Keep it to yourself until the big day.',
+    organiser: 'Organise my own draw',
+  },
+}

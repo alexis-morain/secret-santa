@@ -1,19 +1,20 @@
 import type { Evenement } from '../../domain/evenement'
-import { formaterDateFr } from '../../i18n/dates'
+import { useTextes } from '../../i18n/contexte'
 
 /** Date, lieu, budget et notes, tels que chaque participant les voit avec sa cible. */
 export function InfosEvenement({ evenement }: { evenement: Partial<Evenement> }) {
+  const { evenement: t } = useTextes()
   return (
     <dl className="infos-event">
-      <dt>Date</dt>
-      <dd>{formaterDateFr(evenement.date)}</dd>
-      <dt>Lieu</dt>
-      <dd>{evenement.lieu || 'Surprise'}</dd>
-      <dt>Budget</dt>
-      <dd>{evenement.budget || 'Libre'}</dd>
+      <dt>{t.date}</dt>
+      <dd>{t.formaterDate(evenement.date)}</dd>
+      <dt>{t.lieu}</dt>
+      <dd>{evenement.lieu || t.lieuVide}</dd>
+      <dt>{t.budget}</dt>
+      <dd>{evenement.budget || t.budgetVide}</dd>
       {evenement.notes && (
         <>
-          <dt>Notes</dt>
+          <dt>{t.notes}</dt>
           <dd className="infos-notes-texte">{evenement.notes}</dd>
         </>
       )}

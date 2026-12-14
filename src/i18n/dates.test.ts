@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { formaterDateFr } from './dates'
+import { formaterDateEn, formaterDateFr } from './dates'
 
 describe('formaterDateFr', () => {
   const tzInitial = process.env.TZ
@@ -26,5 +26,10 @@ describe('formaterDateFr', () => {
     expect(formaterDateFr('')).toBe('Non précisée')
     expect(formaterDateFr(undefined)).toBe('Non précisée')
     expect(formaterDateFr('bientôt')).toBe('Non précisée')
+  })
+
+  it('écrit la date à l’anglaise', () => {
+    expect(formaterDateEn('2026-12-24')).toBe('December 24, 2026')
+    expect(formaterDateEn('')).toBe('Not set yet')
   })
 })

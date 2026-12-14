@@ -1,20 +1,16 @@
 import type { Echec } from '../../domain/tirage'
-
-function enumerer(noms: readonly string[]): string {
-  if (noms.length <= 1) return noms.join('')
-  return `${noms.slice(0, -1).join(', ')} et ${noms.at(-1) ?? ''}`
-}
+import { fr, type Textes } from '../../i18n/textes'
 
 /** Pourquoi le tirage est impossible, en nommant qui bloque. */
-export function messageEchec(echec: Echec): string {
+export function messageEchec(echec: Echec, { echecs }: Textes = fr): string {
   switch (echec.type) {
     case 'trop-peu':
-      return 'Il faut au moins 2 personnes.'
+      return echecs.tropPeu
     case 'doublon':
-      return `« ${echec.nom} » est déjà dans la liste.`
+      return echecs.doublon(echec.nom)
     case 'sans-cible':
-      return `${echec.nom} ne peut offrir à personne : retire une de ses exclusions.`
+      return echecs.sansCible(echec.nom)
     case 'blocage':
-      return `${enumerer(echec.donneurs)} ne peuvent offrir qu’à ${enumerer(echec.cibles)} : il manque une personne. Retire une exclusion.`
+      return echecs.blocage(echec.donneurs, echec.cibles)
   }
 }
