@@ -4,8 +4,8 @@ module.exports = {
     collect: {
       staticDistDir: './dist',
       url: ['http://localhost/secretsanta/', 'http://localhost/secretsanta/en/'],
-      numberOfRuns: 3,
-      settings: { chromeFlags: '--no-sandbox --headless=new' },
+      numberOfRuns: 5,
+      settings: { chromeFlags: '--no-sandbox --headless=new --disable-dev-shm-usage' },
     },
     assert: {
       assertions: {
