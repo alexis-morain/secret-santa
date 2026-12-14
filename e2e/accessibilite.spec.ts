@@ -43,6 +43,8 @@ test('résultats, mode soirée et lien ouvert', async ({ page, context }) => {
   const onglet = await context.newPage()
   await onglet.emulateMedia({ reducedMotion: 'reduce' })
   await onglet.goto(url)
+  // En ligne, le lien court se charge depuis le serveur : on audite l'écran une fois prêt.
+  await onglet.getByRole('button', { name: /Déplier le papier/ }).waitFor()
   await auditer(onglet, 'lien fermé')
   await onglet.getByRole('button', { name: /Déplier le papier/ }).click()
   await auditer(onglet, 'lien ouvert')

@@ -27,6 +27,14 @@ function avec(client: Partial<ClientTirages>, ui: ReactNode) {
 const lien = (cle: string) => ({ type: 'court' as const, id: 'AbCdEfGh', rang: 3, cle })
 
 describe('ouverture d’un lien court', () => {
+  it('pendant le chargement, l’écran a déjà son titre principal', () => {
+    const lire = vi.fn().mockReturnValue(new Promise(() => {}))
+    avec({ lire }, <Revelation lien={lien('A'.repeat(22))} />)
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Ouverture du lien…' }),
+    ).toBeInTheDocument()
+  })
+
   it('demande le texte au serveur, le déchiffre ici avec la clé du lien, et déplie la cible', async () => {
     const { cle, donnees } = await chiffrerMissionCourte(mission)
     const lire = vi.fn().mockResolvedValue(donnees)
