@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers'
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { chiffrerMissionCourte } from '../src/crypto/lienChiffre'
+import { versBase64Url } from '../src/crypto/base64url'
 import { empreinteJeton } from '../src/crypto/groupe'
 
 const JOUR = 86_400_000
@@ -41,19 +41,9 @@ async function appeler(methode: string, chemin: string, o: Appel = {}) {
   }
 }
 
-const mission = {
-  de: 'Alice',
-  pour: 'Bastien',
-  date: '2026-12-24',
-  lieu: 'Chez Maman',
-  budget: '20 €',
-  notes: '',
-}
-
+/** Des textes de la bonne forme (284 octets : 256 de clair rempli + vecteur + étiquette), distincts. */
 async function textes(n: number): Promise<string[]> {
-  const un = (await chiffrerMissionCourte(mission)).donnees
-  // Des textes distincts mais de bonne forme : le serveur ne regarde que la forme.
-  return Array.from({ length: n }, (_, i) => un.slice(0, -2) + String(i % 100).padStart(2, 'A'))
+  return Array.from({ length: n }, () => versBase64Url(crypto.getRandomValues(new Uint8Array(284))))
 }
 
 function dans(jours: number): string {
@@ -86,16 +76,16 @@ describe('création d’un tirage', () => {
     expect(r.entetes.get('x-content-type-options')).toBe('nosniff')
   })
 
-  it('borne le nombre de missions (1 à 100) et leur taille (4 Ko)', async () => {
+  it('borne le nombre de missions (1 à 100) et leur taille (4 Ko de clair rempli, soit 5499 caractères)', async () => {
     const cent = await appeler('POST', '/tirages', { corps: { missions: await textes(100) } })
     expect(cent.statut).toBe(201)
     expect(
       (await appeler('POST', '/tirages', { corps: { missions: await textes(101) } })).statut,
     ).toBe(400)
     expect((await appeler('POST', '/tirages', { corps: { missions: [] } })).statut).toBe(400)
-    const grosse = 'A'.repeat(5463)
+    const grosse = 'A'.repeat(5500)
     expect((await appeler('POST', '/tirages', { corps: { missions: [grosse] } })).statut).toBe(400)
-    const limite = 'A'.repeat(5462)
+    const limite = 'A'.repeat(5499)
     expect((await appeler('POST', '/tirages', { corps: { missions: [limite] } })).statut).toBe(201)
   })
 
@@ -261,5 +251,56 @@ describe('limitation de débit', () => {
     expect(statuts.slice(0, 60)).toEqual(Array(60).fill(200))
     expect(statuts.slice(60)).toEqual([429, 429])
     expect((await appeler('GET', `/tirages/${id}/0`, { ip: '203.0.113.61' })).statut).toBe(200)
+  })
+})
+
+describe('suppression : limitation de débit', () => {
+  it('limite les suppressions par adresse, même avec un mauvais jeton ou un id inconnu', async () => {
+    const { id } = await publier(2)
+    const statuts: number[] = []
+    for (let i = 0; i < 12; i++) {
+      statuts.push(
+        (await appeler('DELETE', `/tirages/${id}`, { ip: '203.0.113.70', jeton: 'x'.repeat(43) }))
+          .statut,
+      )
+    }
+    expect(statuts.slice(0, 10)).toEqual(Array(10).fill(401))
+    expect(statuts.slice(10)).toEqual([429, 429])
+    expect(
+      (await appeler('DELETE', `/tirages/${id}`, { ip: '203.0.113.71', jeton: 'x'.repeat(43) }))
+        .statut,
+    ).toBe(401)
+  })
+})
+
+describe('alarme d’effacement', () => {
+  it('fait échouer la création, sans rien garder, si l’alarme ne peut pas être posée', async () => {
+    const stub = env.TIRAGES.getByName('CCCCCCCC')
+    const resultat = await runInDurableObject(stub, async (instance, etat) => {
+      vi.spyOn(etat.storage, 'setAlarm').mockRejectedValue(new Error('alarme refusée'))
+      return instance.creer({
+        empreinte: 'e'.repeat(64),
+        missions: await textes(2),
+        dateEvenement: null,
+      })
+    })
+    expect(resultat.ok).toBe(false)
+    const tables = await runInDurableObject(stub, (_i, etat) =>
+      etat.storage.sql
+        .exec<{ name: string }>(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\'",
+        )
+        .toArray(),
+    )
+    expect(tables).toEqual([])
+    expect((await appeler('GET', '/tirages/CCCCCCCC/0')).statut).toBe(404)
+  })
+
+  it('pose bien l’alarme avant de répondre (jamais de tirage sans date d’effacement)', async () => {
+    const { id } = await publier(2)
+    const alarme = await runInDurableObject(env.TIRAGES.getByName(id), (_i, e) =>
+      e.storage.getAlarm(),
+    )
+    expect(alarme).not.toBeNull()
   })
 })

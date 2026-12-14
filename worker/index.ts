@@ -49,6 +49,7 @@ const STATUT: Record<CodeEchec, ContentfulStatusCode> = {
   'cle-differente': 409,
   'fil-vide': 409,
   'fil-plein': 409,
+  alarme: 500,
 }
 
 const app = new Hono<{ Bindings: Env }>().basePath('/secretsanta/api')
@@ -312,6 +313,8 @@ app.get('/tirages/:id/:rang', async (c) => {
 app.delete('/tirages/:id', async (c) => {
   const id = c.req.param('id')
   if (!IDENTIFIANT_TIRAGE.test(id)) throw new ErreurHttp(404, 'introuvable')
+  // Même avec un mauvais jeton : on ne laisse pas essayer des jetons sans limite.
+  await limiter(c, c.env.LIMITE_TIRAGE, `suppression:${adresseDe(c)}`)
   ouvrir(await c.env.TIRAGES.getByName(id).effacer(await empreinteDe(c)))
   return c.body(null, 204)
 })

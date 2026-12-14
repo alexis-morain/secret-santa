@@ -106,3 +106,73 @@ describe('mission à lien court (texte chiffré gardé par le serveur, clé dans
     expect(donnees.length).toBeLessThan(5462)
   })
 })
+
+describe('remplissage des liens courts (le serveur ne voit pas la longueur des prénoms)', () => {
+  const octets = (donnees: string) => atob(donnees.replace(/-/g, '+').replace(/_/g, '/')).length
+  const avec = (de: string, pour: string): Mission => ({
+    de,
+    pour,
+    date: '',
+    lieu: '',
+    budget: '',
+    notes: '',
+  })
+
+  it('donne des textes chiffrés de même taille à des prénoms de longueurs différentes', async () => {
+    const court = await chiffrerMissionCourte(avec('Al', 'Bo'))
+    const long = await chiffrerMissionCourte(
+      avec('Marie-Charlotte Delacroix-Beaumont', 'Jean-Baptiste de la Roche-Foucauld'),
+    )
+    expect(court.donnees.length).toBe(long.donnees.length)
+  })
+
+  it('arrondit le clair à 256, 512, 1024, 2048 ou 4096 octets (+ vecteur 12 et étiquette 16)', async () => {
+    const taille = async (notes: number) =>
+      octets((await chiffrerMissionCourte({ ...avec('A', 'B'), notes: 'x'.repeat(notes) })).donnees)
+    expect(await taille(0)).toBe(256 + 28)
+    expect(await taille(300)).toBe(512 + 28)
+    expect(await taille(600)).toBe(1024 + 28)
+    expect(await taille(1500)).toBe(2048 + 28)
+    expect(await taille(3000)).toBe(4096 + 28)
+  })
+
+  it('relit la mission remplie, telle quelle', async () => {
+    const m = avec('Zoé', 'Bastien')
+    const { cle, donnees } = await chiffrerMissionCourte(m)
+    expect(await dechiffrerMissionCourte(cle, donnees)).toEqual(m)
+  })
+
+  it('ne remplit pas au-delà de 4 Ko : une mission énorme garde sa taille réelle', async () => {
+    const enorme = { ...avec('A', 'B'), notes: 'x'.repeat(5000) }
+    const { donnees } = await chiffrerMissionCourte(enorme)
+    expect(octets(donnees)).toBeGreaterThan(4096 + 28)
+  })
+
+  it('un lien « #1. » rempli par une autre version reste lisible (déchiffrement tolérant)', async () => {
+    const mission = avec('Alice', 'Bastien')
+    const cle = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 128 }, true, ['encrypt'])
+    const vecteur = crypto.getRandomValues(new Uint8Array(12))
+    const clair = new TextEncoder().encode(JSON.stringify(mission).padEnd(512, ' '))
+    const chiffre = new Uint8Array(
+      await crypto.subtle.encrypt(
+        {
+          name: 'AES-GCM',
+          iv: vecteur,
+          additionalData: new TextEncoder().encode('secret-santa/lien/v1'),
+        },
+        cle,
+        clair,
+      ),
+    )
+    const donnees = new Uint8Array(vecteur.length + chiffre.length)
+    donnees.set(vecteur)
+    donnees.set(chiffre, vecteur.length)
+    const b64 = (o: Uint8Array) =>
+      btoa(String.fromCharCode(...o))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '')
+    const brute = new Uint8Array(await crypto.subtle.exportKey('raw', cle))
+    expect(await dechiffrerMission(`1.${b64(brute)}.${b64(donnees)}`)).toEqual(mission)
+  })
+})

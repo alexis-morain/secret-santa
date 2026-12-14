@@ -16,9 +16,9 @@ export const BORNES = {
   /** Un champ chiffré fait au moins vecteur (12) + étiquette (16) octets. */
   octetsChiffreMin: 28,
   joursAvantEvenementMax: 800,
-  /** Liens courts : jusqu'à 100 missions de 4 Ko (5462 caractères en base64url). */
+  /** Liens courts : jusqu'à 100 missions de 4 Ko de clair rempli, soit 4124 octets chiffrés (5499 caractères en base64url). */
   missionsMax: 100,
-  chaineMission: 5462,
+  chaineMission: 5499,
   corpsTiragesOctets: 600 * 1024,
 } as const
 
