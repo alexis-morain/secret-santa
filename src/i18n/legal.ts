@@ -47,7 +47,7 @@ export const legalFr: Legal = {
         blocs: [
           'Secret Santa est édité par Alexis Morain, entrepreneur individuel, SIRET 878 037 886 00040, établissement à Fondettes (Indre-et-Loire).',
           'Directeur de la publication : Alexis Morain.',
-          'Contact : voir les [mentions légales de alexis.morain.fr](https://alexis.morain.fr/mentions-legales/).',
+          'Contact : [alexis@morain.fr](mailto:alexis@morain.fr).',
         ],
       },
       {
@@ -133,7 +133,7 @@ export const legalFr: Legal = {
       {
         titre: 'Tes droits',
         blocs: [
-          'Tu peux demander l’accès à tes données, leur rectification, leur effacement ou la limitation de leur traitement. Le responsable est Alexis Morain : le contact est indiqué dans les [mentions légales](#mentions-legales).',
+          'Tu peux demander l’accès à tes données, leur rectification, leur effacement ou la limitation de leur traitement. Le responsable est Alexis Morain : écris à [alexis@morain.fr](mailto:alexis@morain.fr).',
           'Le droit de t’opposer vaut pour la limitation du débit (article 6.1.f). Pour le service lui-même (article 6.1.b), il n’y a pas de droit d’opposition, mais tout peut être effacé : l’organisateur le fait avec « Effacer ce groupe », et l’effacement est de toute façon automatique.',
           'Une limite : les textes chiffrés ne permettent d’identifier personne. L’éditeur n’a ni les clés ni les prénoms, et rien ne relie un texte à une personne. Il ne peut donc pas retrouver « tes » données dedans.',
           'Tu peux aussi déposer une réclamation auprès de la [CNIL](https://www.cnil.fr/fr/plaintes).',
@@ -153,7 +153,7 @@ export const legalEn: Legal = {
         blocs: [
           'Secret Santa is published by Alexis Morain, sole trader (entrepreneur individuel), SIRET 878 037 886 00040, based in Fondettes (Indre-et-Loire), France.',
           'Editorial director: Alexis Morain.',
-          'Contact: see the [legal notice of alexis.morain.fr](https://alexis.morain.fr/mentions-legales/) (in French).',
+          'Contact: [alexis@morain.fr](mailto:alexis@morain.fr).',
         ],
       },
       {
@@ -239,7 +239,7 @@ export const legalEn: Legal = {
       {
         titre: 'Your rights',
         blocs: [
-          'You can ask for access to your data, to have it corrected or deleted, or its processing restricted. The controller is Alexis Morain: the contact is given in the [legal notice](#mentions-legales).',
+          'You can ask for access to your data, to have it corrected or deleted, or its processing restricted. The controller is Alexis Morain: write to [alexis@morain.fr](mailto:alexis@morain.fr).',
           'The right to object applies to rate limiting (article 6.1.f). For the service itself (article 6.1.b) there is no right to object, but everything can be deleted: the organiser does it with ‘Delete this group’, and deletion is automatic anyway.',
           'One limit: encrypted texts don’t identify anyone. The publisher has neither the keys nor the names, and nothing links a text to a person, so there is no way to find ‘your’ data in them.',
           'You can also complain to the [CNIL](https://www.cnil.fr/fr/plaintes), the French data protection authority.',
