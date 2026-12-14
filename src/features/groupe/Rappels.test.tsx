@@ -1,0 +1,199 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
+import {
+  chiffrerChamp,
+  exporterCleGroupe,
+  genererCleGroupe,
+  genererPaireMessagerie,
+} from '../../crypto/groupe'
+import { ContexteTextes } from '../../i18n/contexte'
+import { en } from '../../i18n/textes'
+import { ErreurApi } from './api'
+import { ContexteApi } from './contexteApi'
+import { Desinscription } from './Desinscription'
+import { GroupeOrganisateur } from './GroupeOrganisateur'
+import { Invitation } from './Invitation'
+import { PagePerso } from './PagePerso'
+import { creerServeurFactice, type ServeurFactice } from './serveurFactice'
+import { chiffrerEvenement } from './vue'
+
+const G = 'G'.repeat(22)
+
+beforeEach(() => {
+  window.location.hash = ''
+})
+
+function avec(serveur: ServeurFactice, ui: ReactNode) {
+  return render(<ContexteApi.Provider value={serveur.client}>{ui}</ContexteApi.Provider>)
+}
+
+async function preparer(date?: string) {
+  const s = creerServeurFactice()
+  const kg = await genererCleGroupe()
+  const kgTexte = await exporterCleGroupe(kg)
+  const cree = await s.client.creer({
+    evenement: await chiffrerEvenement(kg, { date: date ?? '', lieu: '', budget: '', notes: '' }),
+    ...(date && { dateEvenement: date }),
+    reglages: { messagerie: true, maxParticipants: 20 },
+  })
+  const paire = await genererPaireMessagerie()
+  const r = await s.client.rejoindre(G, {
+    prenom: await chiffrerChamp(kg, 'prenom', 'Alice'),
+    clePublique: paire.publique,
+  })
+  const alice = { id: r.participant, jeton: r.jeton, privee: paire.privee }
+  return { s, kgTexte, organisateur: cree.jetonOrganisateur, alice }
+}
+
+const creds = (kgTexte: string, m: { id: string; jeton: string; privee: string }) => ({
+  groupe: G,
+  kg: kgTexte,
+  participant: m.id,
+  jeton: m.jeton,
+  privee: m.privee,
+})
+
+describe('adresse mail à l’inscription', () => {
+  it('est facultative : sans elle, rien n’est envoyé à ce sujet', async () => {
+    const s = creerServeurFactice()
+    const kg = await exporterCleGroupe(await genererCleGroupe())
+    const user = userEvent.setup()
+    avec(s, <Invitation groupe={G} kg={kg} />)
+    await user.type(await screen.findByLabelText('Ton prénom'), 'Zoé')
+    await user.click(screen.getByRole('button', { name: 'Je m’inscris' }))
+    await waitFor(() => expect(window.location.hash).toMatch(/^#p\./))
+    expect(s.journal.join()).not.toContain('"mail"')
+  })
+
+  it('part avec la langue de l’inscrit, en clair, pendant que le prénom reste chiffré', async () => {
+    const s = creerServeurFactice()
+    const kg = await exporterCleGroupe(await genererCleGroupe())
+    const user = userEvent.setup()
+    avec(s, <Invitation groupe={G} kg={kg} />)
+    await user.type(await screen.findByLabelText('Ton prénom'), 'Zoé')
+    await user.type(screen.getByLabelText(/Ton adresse mail/), 'zoe@exemple.test')
+    await user.click(screen.getByRole('button', { name: 'Je m’inscris' }))
+    await waitFor(() => expect(window.location.hash).toMatch(/^#p\./))
+    const envoye = s.journal.join()
+    expect(envoye).toContain('zoe@exemple.test')
+    expect(envoye).toContain('"langue":"fr"')
+    expect(envoye).not.toContain('Zoé')
+  })
+
+  it('dit ce qu’il advient de l’adresse : rappels J-7 et J-1, en clair pour l’envoi, effacée avec le groupe', async () => {
+    const s = creerServeurFactice()
+    const kg = await exporterCleGroupe(await genererCleGroupe())
+    avec(s, <Invitation groupe={G} kg={kg} />)
+    expect(await screen.findByLabelText(/Ton adresse mail/)).toHaveAccessibleDescription(
+      /7 jours et la veille.*en clair.*effacée avec le groupe/,
+    )
+  })
+
+  it('en anglais aussi, avec la langue « en » envoyée', async () => {
+    const s = creerServeurFactice()
+    const kg = await exporterCleGroupe(await genererCleGroupe())
+    const user = userEvent.setup()
+    render(
+      <ContexteTextes.Provider value={en}>
+        <ContexteApi.Provider value={s.client}>
+          <Invitation groupe={G} kg={kg} />
+        </ContexteApi.Provider>
+      </ContexteTextes.Provider>,
+    )
+    await user.type(await screen.findByLabelText('Your name'), 'Zoe')
+    await user.type(screen.getByLabelText(/Your email address/), 'zoe@exemple.test')
+    await user.click(screen.getByRole('button', { name: 'Sign me up' }))
+    await waitFor(() => expect(window.location.hash).toMatch(/^#p\./))
+    expect(s.journal.join()).toContain('"langue":"en"')
+  })
+
+  it('l’organisateur qui participe peut aussi laisser une adresse', async () => {
+    const { s, kgTexte, organisateur } = await preparer('2030-12-24')
+    const user = userEvent.setup()
+    avec(s, <GroupeOrganisateur groupe={G} jeton={organisateur} kg={kgTexte} />)
+    const form = await screen.findByRole('form', { name: 'Je participe aussi' })
+    await user.type(within(form).getByLabelText('Ton prénom'), 'Olivier')
+    await user.type(within(form).getByLabelText(/Ton adresse mail/), 'olivier@exemple.test')
+    await user.click(within(form).getByRole('button', { name: 'Je m’inscris' }))
+    await screen.findByText('Tu participes sous le prénom Olivier.')
+    expect(s.journal.join()).toContain('olivier@exemple.test')
+  })
+})
+
+describe('rappels sur la page personnelle', () => {
+  it('propose d’ajouter une adresse quand l’événement a une date, puis montre qu’elle est active', async () => {
+    const { s, kgTexte, alice } = await preparer('2030-12-24')
+    const user = userEvent.setup()
+    avec(s, <PagePerso {...creds(kgTexte, alice)} />)
+    const bloc = await screen.findByRole('region', { name: 'Rappels par mail' })
+    await user.type(within(bloc).getByLabelText(/Ton adresse mail/), 'alice@exemple.test')
+    await user.click(within(bloc).getByRole('button', { name: 'Activer les rappels' }))
+    expect(await within(bloc).findByText(/Rappels activés/)).toBeInTheDocument()
+    expect(s.journal.join()).toContain('alice@exemple.test')
+    // L'adresse n'est jamais relue du serveur : elle n'est plus affichée.
+    expect(within(bloc).queryByText('alice@exemple.test')).not.toBeInTheDocument()
+  })
+
+  it('permet de les arrêter d’un clic', async () => {
+    const { s, kgTexte, alice } = await preparer('2030-12-24')
+    await s.client.modifierMail(G, alice.jeton, 'alice@exemple.test', 'fr')
+    const user = userEvent.setup()
+    avec(s, <PagePerso {...creds(kgTexte, alice)} />)
+    const bloc = await screen.findByRole('region', { name: 'Rappels par mail' })
+    expect(await within(bloc).findByText(/Rappels activés/)).toBeInTheDocument()
+    await user.click(within(bloc).getByRole('button', { name: 'Ne plus recevoir de rappels' }))
+    expect(
+      await within(bloc).findByRole('button', { name: 'Activer les rappels' }),
+    ).toBeInTheDocument()
+    expect(s.groupe.participants[0]?.mail ?? null).toBeNull()
+  })
+
+  it('explique qu’il n’y a pas de rappel sans date d’événement, et n’offre pas le formulaire', async () => {
+    const { s, kgTexte, alice } = await preparer()
+    avec(s, <PagePerso {...creds(kgTexte, alice)} />)
+    const bloc = await screen.findByRole('region', { name: 'Rappels par mail' })
+    expect(within(bloc).getByText(/Pas de date pour cet événement/)).toBeInTheDocument()
+    expect(within(bloc).queryByLabelText(/Ton adresse mail/)).not.toBeInTheDocument()
+  })
+
+  it('dit quand l’adresse est refusée par le serveur', async () => {
+    const { s, kgTexte, alice } = await preparer('2030-12-24')
+    s.client.modifierMail = () => Promise.reject(new ErreurApi(400, 'requete-invalide'))
+    const user = userEvent.setup()
+    avec(s, <PagePerso {...creds(kgTexte, alice)} />)
+    const bloc = await screen.findByRole('region', { name: 'Rappels par mail' })
+    await user.type(within(bloc).getByLabelText(/Ton adresse mail/), 'alice@exemple.test')
+    await user.click(within(bloc).getByRole('button', { name: 'Activer les rappels' }))
+    expect(await within(bloc).findByRole('alert')).toHaveTextContent(/adresse/)
+  })
+})
+
+describe('désinscription depuis le mail', () => {
+  const lien = { groupe: G, participant: '0'.repeat(23) + '1', jeton: 'j'.repeat(43) }
+
+  it('se fait en un clic, sans jeton de connexion', async () => {
+    const s = creerServeurFactice()
+    const user = userEvent.setup()
+    avec(s, <Desinscription {...lien} />)
+    await user.click(screen.getByRole('button', { name: 'Ne plus recevoir de rappels' }))
+    expect(await screen.findByText(/Tu ne recevras plus de rappels/)).toBeInTheDocument()
+    expect(s.journal.join()).toContain('desabonner')
+  })
+
+  it('ne désinscrit pas à l’ouverture de la page (un aperçu de lien ne doit rien faire)', () => {
+    const s = creerServeurFactice()
+    avec(s, <Desinscription {...lien} />)
+    expect(s.journal.join()).not.toContain('desabonner')
+  })
+
+  it('dit quand le lien n’est plus valable', async () => {
+    const s = creerServeurFactice()
+    s.client.desabonnerRappel = () => Promise.reject(new ErreurApi(401, 'jeton'))
+    const user = userEvent.setup()
+    avec(s, <Desinscription {...lien} />)
+    await user.click(screen.getByRole('button', { name: 'Ne plus recevoir de rappels' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/plus valable|déjà/)
+  })
+})

@@ -22,7 +22,15 @@ export interface IdentifiantsParticipant extends Invitation {
   privee: string
 }
 
+export interface IdentifiantsRappel {
+  groupe: string
+  participant: string
+  /** Le secret du mail de rappel : il ne sert qu'à se désinscrire. */
+  jeton: string
+}
+
 export type LienGroupe =
+  | ({ type: 'rappel' } & IdentifiantsRappel)
   | ({ type: 'invitation' } & Invitation)
   | ({ type: 'perso' } & IdentifiantsParticipant)
   | ({ type: 'organisateur' } & IdentifiantsOrganisateur)
@@ -35,6 +43,7 @@ const PRIVEE = /^[A-Za-z0-9_-]{150,250}$/
 export const fragmentInvitation = ({ groupe, kg }: Invitation) => `g.${groupe}.${kg}`
 export const fragmentPerso = (c: IdentifiantsParticipant) =>
   `p.${c.groupe}.${c.participant}.${c.jeton}.${c.kg}.${c.privee}`
+export const fragmentRappel = (c: IdentifiantsRappel) => `r.${c.groupe}.${c.participant}.${c.jeton}`
 export const fragmentOrganisateur = (c: IdentifiantsOrganisateur) =>
   `o.${c.groupe}.${c.jeton}.${c.kg}`
 
@@ -50,6 +59,12 @@ export function lireLienGroupe(hash: string): LienGroupe | null {
   if (type === 'o' && morceaux.length === 4) {
     const [, , jeton = '', kg = ''] = morceaux
     return CLE.test(jeton) && CLE.test(kg) ? { type: 'organisateur', groupe, jeton, kg } : null
+  }
+  if (type === 'r' && morceaux.length === 4) {
+    const [, , participant = '', jeton = ''] = morceaux
+    return PARTICIPANT.test(participant) && CLE.test(jeton)
+      ? { type: 'rappel', groupe, participant, jeton }
+      : null
   }
   if (type === 'p' && morceaux.length === 6) {
     const [, , participant = '', jeton = '', kg = '', privee = ''] = morceaux

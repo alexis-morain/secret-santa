@@ -10,6 +10,7 @@ import { ErreurApi } from './api'
 import { useApi } from './contexteApi'
 import { texteErreur } from './erreurs'
 import { inscrireParticipant } from './inscrire'
+import { ChampMail } from './ChampMail'
 import { fragmentPerso, type Invitation as LienInvitation } from './liens'
 import { aller } from './navigation'
 import { lireSauvegarde, purger } from './stockage'
@@ -32,6 +33,7 @@ export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
   const [etat, setEtat] = useState<Etat>({ type: 'verification' })
   const [prenom, setPrenom] = useState('')
   const [idee, setIdee] = useState('')
+  const [mail, setMail] = useState('')
   const [enCours, setEnCours] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
 
@@ -95,7 +97,11 @@ export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
     setEnCours(true)
     setErreur(null)
     try {
-      const r = await inscrireParticipant(api, groupe, kgTexte, { prenom: nom, idee })
+      const r = await inscrireParticipant(api, groupe, kgTexte, {
+        prenom: nom,
+        idee,
+        ...(mail.trim() && { mail: mail.trim(), langue: textes.langue }),
+      })
       aller(fragmentPerso({ groupe, kg: kgTexte, ...r, participant: r.participant }))
     } catch (e) {
       if (e instanceof ErreurApi && (e.code === 'deja-tire' || e.code === 'complet')) {
@@ -158,6 +164,7 @@ export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
                       />
                     )}
                   </Champ>
+                  <ChampMail valeur={mail} onChange={setMail} />
                   {erreur && (
                     <p className="message-erreur" role="alert">
                       {erreur}

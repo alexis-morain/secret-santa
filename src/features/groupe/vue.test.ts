@@ -29,7 +29,7 @@ async function etat(kg: CryptoKey): Promise<EtatBrut> {
         clePublique: 'y',
       },
     ],
-    moi: { id: null, organisateur: true, derniers: null },
+    moi: { id: null, organisateur: true, derniers: null, rappel: false },
   }
 }
 

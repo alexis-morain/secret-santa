@@ -13,6 +13,7 @@ import { lienSms, lienWhatsApp } from '../organisateur/partage'
 import { useApi } from './contexteApi'
 import { EtatChargement } from './EtatChargement'
 import { texteErreur } from './erreurs'
+import { ChampMail } from './ChampMail'
 import { inscrireParticipant } from './inscrire'
 import {
   fragmentInvitation,
@@ -45,6 +46,7 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
   const [enCours, setEnCours] = useState(false)
   const [prenom, setPrenom] = useState('')
   const [idee, setIdee] = useState('')
+  const [mail, setMail] = useState('')
 
   // Un lien d'organisateur ouvert dans un autre navigateur est aussi gardé ici.
   useEffect(() => {
@@ -124,9 +126,14 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
     const nom = nettoyerNom(prenom)
     if (nom === '') return
     await agir(async () => {
-      await inscrireParticipant(api, groupe, kgTexte, { prenom: nom, idee })
+      await inscrireParticipant(api, groupe, kgTexte, {
+        prenom: nom,
+        idee,
+        ...(mail.trim() && { mail: mail.trim(), langue: textes.langue }),
+      })
       setPrenom('')
       setIdee('')
+      setMail('')
     })
   }
 
@@ -265,6 +272,7 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
                     />
                   )}
                 </Champ>
+                <ChampMail valeur={mail} onChange={setMail} />
                 <Bouton variante="secondaire" type="submit" disabled={enCours}>
                   {t.jeMInscris}
                 </Bouton>

@@ -27,7 +27,7 @@ export interface EtatBrut {
   tire: boolean
   inscrits: number
   participants: { id: string; prenom: string; idee: string | null; clePublique: string }[]
-  moi: { id: string | null; organisateur: boolean; derniers: Derniers | null }
+  moi: { id: string | null; organisateur: boolean; derniers: Derniers | null; rappel: boolean }
 }
 
 export interface MessageBrut {
@@ -86,10 +86,27 @@ export function creerClient(
   return {
     creer: (corps: { evenement: string; dateEvenement?: string; reglages: Reglages }) =>
       requete<{ id: string; jetonOrganisateur: string }>('POST', '/groupes', { corps }),
-    rejoindre: (groupe: string, corps: { prenom: string; idee?: string; clePublique: string }) =>
+    rejoindre: (
+      groupe: string,
+      corps: {
+        prenom: string
+        idee?: string
+        clePublique: string
+        mail?: string
+        langue?: 'fr' | 'en'
+      },
+    ) =>
       requete<{ participant: string; jeton: string }>('POST', `${g(groupe)}/participants`, {
         corps,
       }),
+    /** Adresse des rappels (facultative) : ajoutée ou remplacée, gardée en clair pour l'envoi. */
+    modifierMail: (groupe: string, jeton: string, mail: string, langue: 'fr' | 'en') =>
+      requete<{ ok: true }>('PUT', `${g(groupe)}/moi/mail`, { jeton, corps: { mail, langue } }),
+    retirerMail: (groupe: string, jeton: string) =>
+      requete<null>('DELETE', `${g(groupe)}/moi/mail`, { jeton }),
+    /** Depuis le mail : le seul secret du mail suffit. */
+    desabonnerRappel: (groupe: string, participant: string, secret: string) =>
+      requete<null>('POST', `${g(groupe)}/rappels/${participant}/${secret}`),
     /** Sans jeton : le groupe accepte-t-il encore des inscrits ? */
     ouverture: (groupe: string) =>
       requete<{ tire: boolean; complet: boolean }>('GET', `${g(groupe)}/ouverture`),

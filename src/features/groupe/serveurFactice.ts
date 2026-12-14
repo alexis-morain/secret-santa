@@ -31,6 +31,7 @@ export function creerServeurFactice() {
       idee: string | null
       clePublique: string
       cible: string | null
+      mail: string | null
     }[],
     exclusions: [] as Exclusions,
     fils: new Map<string, { cleSanta: string; messages: MessageBrut[] }>(),
@@ -66,6 +67,7 @@ export function creerServeurFactice() {
         prenom: corps.prenom,
         idee: corps.idee ?? null,
         clePublique: corps.clePublique,
+        mail: corps.mail ?? null,
         cible: null,
       }
       g.participants.push(p)
@@ -94,9 +96,29 @@ export function creerServeurFactice() {
           id: moi?.id ?? null,
           organisateur: jeton === g.organisateur,
           derniers: moi ? { donne: dernier(moi.cible), recu: dernier(moi.id) } : null,
+          rappel: moi?.mail != null,
         },
       }
       return etat
+    },
+    modifierMail: async (_groupe, jeton, mail, langue) => {
+      note('mail', { mail, langue })
+      const p = participant(jeton)
+      if (!p) throw new ErreurApi(401, 'jeton')
+      p.mail = mail
+      return { ok: true }
+    },
+    retirerMail: async (_groupe, jeton) => {
+      const p = participant(jeton)
+      if (!p) throw new ErreurApi(401, 'jeton')
+      p.mail = null
+      return null
+    },
+    desabonnerRappel: async (_groupe, id, secret) => {
+      note('desabonner', { id, secret })
+      const p = g.participants.find((x) => x.id === id)
+      if (p) p.mail = null
+      return null
     },
     modifierIdee: async (_groupe, jeton, idee) => {
       note('idee', idee)

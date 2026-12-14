@@ -18,7 +18,7 @@ export interface Vue {
   reglages: Reglages
   tire: boolean
   inscrits: Inscrit[]
-  moi: { id: string | null; organisateur: boolean; derniers: Derniers | null }
+  moi: { id: string | null; organisateur: boolean; derniers: Derniers | null; rappel: boolean }
 }
 
 export function chiffrerEvenement(kg: CryptoKey, evenement: Evenement): Promise<string> {

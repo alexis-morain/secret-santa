@@ -20,6 +20,8 @@ export function texteErreur(t: Textes, erreur: unknown): string {
         return e.termine
       case 'trop-de-requetes':
         return e.tropDeRequetes
+      case 'requete-invalide':
+        return e.requeteInvalide
       case 'tirage-impossible':
         return erreur.raison === 'trop-peu' ? e.tropPeu : e.tirageImpossible
     }

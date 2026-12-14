@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Organisateur } from './features/organisateur/Organisateur'
 import { Revelation } from './features/revelation/Revelation'
 import { lireLien } from './features/commun/adresses'
+import { Desinscription } from './features/groupe/Desinscription'
 import { GroupeOrganisateur } from './features/groupe/GroupeOrganisateur'
 import { Invitation } from './features/groupe/Invitation'
 import { lireLienGroupe } from './features/groupe/liens'
@@ -43,6 +44,8 @@ export default function App() {
     if (lien) return <Revelation lien={lien} />
     // « key » : un autre groupe ou un autre rôle repart d'un écran neuf.
     switch (lienGroupe?.type) {
+      case 'rappel':
+        return <Desinscription key={lienGroupe.participant} {...lienGroupe} />
       case 'invitation':
         return <Invitation key={lienGroupe.groupe} {...lienGroupe} />
       case 'perso':

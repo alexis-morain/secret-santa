@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { fragmentInvitation, fragmentOrganisateur, fragmentPerso, lireLienGroupe } from './liens'
+import {
+  fragmentInvitation,
+  fragmentOrganisateur,
+  fragmentPerso,
+  fragmentRappel,
+  lireLienGroupe,
+} from './liens'
 
 const G = 'AbCdEfGhIjKlMnOpQrStUv'
 const KG = 'k'.repeat(43)
@@ -43,6 +49,19 @@ describe('liens du mode inscription', () => {
       `#p.${G}.pas-un-id.${JETON}.${KG}.${PRIVEE}`,
       `#o.${G}.${JETON}`,
       `#x.${G}.${KG}`,
+    ]) {
+      expect(lireLienGroupe(h), h).toBeNull()
+    }
+  })
+
+  it('relit un lien de désinscription des rappels', () => {
+    const creds = { groupe: G, participant: ID, jeton: JETON }
+    expect(lireLienGroupe(`#${fragmentRappel(creds)}`)).toEqual({ type: 'rappel', ...creds })
+    for (const h of [
+      `#r.${G}.${ID}`,
+      `#r.${G}.pas-un-id.${JETON}`,
+      `#r.${G}.${ID}.court`,
+      `#r.${G}.${ID}.${JETON}.x`,
     ]) {
       expect(lireLienGroupe(h), h).toBeNull()
     }
