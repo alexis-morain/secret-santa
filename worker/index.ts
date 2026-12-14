@@ -8,6 +8,8 @@ import {
   BORNES,
   ErreurHttp,
   IDENTIFIANT_GROUPE,
+  adresseMail,
+  langueMail,
   IDENTIFIANT_TIRAGE,
   RANG_TIRAGE,
   IDENTIFIANT_PARTICIPANT,
@@ -149,6 +151,7 @@ app.post('/groupes', async (c) => {
   const jeton = genererJeton()
   ouvrir(
     await c.env.GROUPES.getByName(id).creer({
+      id,
       empreinteOrganisateur: await empreinteJeton(jeton),
       evenement,
       dateEvenement: date,
@@ -162,13 +165,16 @@ app.post('/groupes/:groupe/participants', async (c) => {
   const groupe = groupeDe(c)
   await limiter(c, c.env.LIMITE_INSCRIPTION, `${c.req.param('groupe')}:${adresseDe(c)}`)
   const corps = await lireObjet(c)
-  cles(corps, ['prenom', 'clePublique'], ['idee'])
+  cles(corps, ['prenom', 'clePublique'], ['idee', 'mail', 'langue'])
   const prenom = champChiffre(corps.prenom, BORNES.chainePrenom)
   const idee =
     corps.idee === undefined || corps.idee === null
       ? null
       : champChiffre(corps.idee, BORNES.chaineIdee)
   const cle = clePublique(corps.clePublique)
+  // Facultative : gardée en clair seulement pour envoyer les rappels, effacée avec le groupe.
+  const mail = corps.mail === undefined ? null : adresseMail(corps.mail)
+  const langue = corps.langue === undefined ? 'fr' : langueMail(corps.langue)
 
   const id = nouvelIdentifiant(12, true)
   const jeton = genererJeton()
@@ -179,6 +185,8 @@ app.post('/groupes/:groupe/participants', async (c) => {
       prenom,
       idee,
       clePublique: cle,
+      mail,
+      langue,
     }),
   )
   return c.json({ participant: id, jeton }, 201)
@@ -205,6 +213,45 @@ app.put('/groupes/:groupe/moi/idee', async (c) => {
   const idee = corps.idee === null ? null : champChiffre(corps.idee, BORNES.chaineIdee)
   ouvrir(await groupe.modifierIdee(empreinte, idee))
   return c.json({ ok: true })
+})
+
+// ---------- Rappels par mail ----------
+
+/** Ajoute ou remplace l'adresse des rappels de son porteur (facultative, effacée avec le groupe). */
+app.put('/groupes/:groupe/moi/mail', async (c) => {
+  const groupe = groupeDe(c)
+  const empreinte = await empreinteDe(c)
+  await limiter(c, c.env.LIMITE_MAIL, `${c.req.param('groupe')}:${adresseDe(c)}`)
+  const corps = await lireObjet(c)
+  cles(corps, ['mail'], ['langue'])
+  const mail = adresseMail(corps.mail)
+  const langue = corps.langue === undefined ? 'fr' : langueMail(corps.langue)
+  ouvrir(await groupe.definirMail(empreinte, mail, langue))
+  return c.json({ ok: true })
+})
+
+app.delete('/groupes/:groupe/moi/mail', async (c) => {
+  const groupe = groupeDe(c)
+  const empreinte = await empreinteDe(c)
+  await limiter(c, c.env.LIMITE_MAIL, `${c.req.param('groupe')}:${adresseDe(c)}`)
+  ouvrir(await groupe.definirMail(empreinte, null, 'fr'))
+  return c.body(null, 204)
+})
+
+/**
+ * Désinscription depuis le mail, sans jeton de connexion : le secret du mail suffit. En POST
+ * (le « un clic » des messageries) : un aperçu de lien ne désinscrit personne.
+ */
+app.post('/groupes/:groupe/rappels/:participant/:jeton', async (c) => {
+  const groupe = groupeDe(c)
+  const participant = c.req.param('participant')
+  const jeton = c.req.param('jeton')
+  if (!IDENTIFIANT_PARTICIPANT.test(participant) || !/^[A-Za-z0-9_-]{43}$/.test(jeton)) {
+    throw new ErreurHttp(401, 'jeton')
+  }
+  await limiter(c, c.env.LIMITE_TIRAGE, `desabonnement:${adresseDe(c)}`)
+  ouvrir(await groupe.desabonner(participant, jeton))
+  return c.body(null, 204)
 })
 
 // ---------- Exclusions et tirage ----------

@@ -1,6 +1,10 @@
 import { DurableObject } from 'cloudflare:workers'
 import { hasardCrypto } from '../src/domain/hasard'
 import { tirer } from '../src/domain/tirage'
+import { genererJeton } from '../src/crypto/groupe'
+import { clientMailPour } from './mail'
+import { composerRappel, echeancesRappels, prochaineAlarme, type LangueMail } from './rappels'
+import { egalEnTempsConstant } from './comparer'
 import { BORNES } from './validation'
 
 /**
@@ -15,6 +19,9 @@ const JOUR = 86_400_000
 const EFFACEMENT_APRES_EVENEMENT = 31 * JOUR
 /** Sans date d'événement : 90 jours après la création. */
 const EFFACEMENT_SANS_DATE = 90 * JOUR
+/** Un rappel qui n'est pas parti est retenté une heure plus tard, trois fois au plus. */
+const DELAI_NOUVEL_ESSAI = 3_600_000
+const ESSAIS_MAX = 3
 
 export interface Reglages {
   messagerie: boolean
@@ -62,6 +69,7 @@ type LigneGroupe = {
   jeton_organisateur: string
   cree_le: number
   tire: number
+  id_groupe: string | null
 }
 
 type LigneParticipant = {
@@ -71,6 +79,9 @@ type LigneParticipant = {
   idee: string | null
   cle_publique: string
   cible: string | null
+  mail: string | null
+  langue: string | null
+  jeton_rappel: string | null
 }
 
 /**
@@ -90,8 +101,29 @@ export class Groupe extends DurableObject<Env> {
     )
   }
 
+  private schemaAJour = false
+
+  /** Un groupe créé avant les rappels reçoit les colonnes et tables qui lui manquent. */
+  private assurerSchema(): void {
+    if (this.schemaAJour) return
+    const colonnes = (table: string) =>
+      this.sql
+        .exec<{ name: string }>(`SELECT name FROM pragma_table_info('${table}')`)
+        .toArray()
+        .map((c) => c.name)
+    for (const c of ['mail', 'langue', 'jeton_rappel']) {
+      if (!colonnes('participants').includes(c))
+        this.sql.exec(`ALTER TABLE participants ADD COLUMN ${c} TEXT`)
+    }
+    if (!colonnes('groupe').includes('id_groupe'))
+      this.sql.exec('ALTER TABLE groupe ADD COLUMN id_groupe TEXT')
+    this.creerTablesRappels()
+    this.schemaAJour = true
+  }
+
   private groupe(): LigneGroupe | null {
     if (!this.existe()) return null
+    this.assurerSchema()
     return this.sql.exec<LigneGroupe>('SELECT * FROM groupe').toArray()[0] ?? null
   }
 
@@ -101,6 +133,30 @@ export class Groupe extends DurableObject<Env> {
         .exec<LigneParticipant>('SELECT * FROM participants WHERE jeton = ?', empreinte)
         .toArray()[0] ?? null
     )
+  }
+
+  /** Quand le groupe est effacé : 30 jours après l'événement, ou 90 jours après la création sans date. */
+  private echeanceEffacement(dateEvenement: string | null, creeLe: number): number {
+    return dateEvenement === null
+      ? creeLe + EFFACEMENT_SANS_DATE
+      : Date.parse(`${dateEvenement}T00:00:00Z`) + EFFACEMENT_APRES_EVENEMENT
+  }
+
+  private creerTablesRappels(): void {
+    // Un rappel par type ; `envois` retient qui l'a déjà reçu (jamais deux fois le même).
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS rappels (
+        type TEXT PRIMARY KEY,
+        echeance INTEGER NOT NULL,
+        essais INTEGER NOT NULL DEFAULT 0,
+        fait INTEGER NOT NULL DEFAULT 0
+      )`)
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS envois (
+        type TEXT NOT NULL,
+        participant TEXT NOT NULL,
+        PRIMARY KEY (type, participant)
+      )`)
   }
 
   /** Le jour de l'événement est passé : plus de changement possible. */
@@ -123,6 +179,8 @@ export class Groupe extends DurableObject<Env> {
   }
 
   async creer(p: {
+    /** Id du groupe (nom de l'objet) : sert aux adresses de désinscription des rappels. */
+    id: string
     empreinteOrganisateur: string
     evenement: string
     dateEvenement: string | null
@@ -139,7 +197,8 @@ export class Groupe extends DurableObject<Env> {
           reglages TEXT NOT NULL,
           jeton_organisateur TEXT NOT NULL,
           cree_le INTEGER NOT NULL,
-          tire INTEGER NOT NULL DEFAULT 0
+          tire INTEGER NOT NULL DEFAULT 0,
+          id_groupe TEXT
         )`)
       this.sql.exec(`
         CREATE TABLE participants (
@@ -149,7 +208,10 @@ export class Groupe extends DurableObject<Env> {
           idee TEXT,
           cle_publique TEXT NOT NULL,
           cible TEXT,
-          cree_le INTEGER NOT NULL
+          cree_le INTEGER NOT NULL,
+          mail TEXT,
+          langue TEXT,
+          jeton_rappel TEXT
         )`)
       this.sql.exec(`
         CREATE TABLE exclusions (
@@ -171,19 +233,25 @@ export class Groupe extends DurableObject<Env> {
           cree_le INTEGER NOT NULL,
           PRIMARY KEY (cible, n)
         )`)
+      this.creerTablesRappels()
+      for (const r of echeancesRappels(p.dateEvenement, maintenant)) {
+        this.sql.exec('INSERT INTO rappels (type, echeance) VALUES (?, ?)', r.type, r.echeance)
+      }
       this.sql.exec(
-        'INSERT INTO groupe (cle, evenement, date_evenement, reglages, jeton_organisateur, cree_le) VALUES (1, ?, ?, ?, ?, ?)',
+        'INSERT INTO groupe (cle, evenement, date_evenement, reglages, jeton_organisateur, cree_le, id_groupe) VALUES (1, ?, ?, ?, ?, ?, ?)',
         p.evenement,
         p.dateEvenement,
         JSON.stringify(p.reglages),
         p.empreinteOrganisateur,
         maintenant,
+        p.id,
       )
     })
-    const echeance =
-      p.dateEvenement === null
-        ? maintenant + EFFACEMENT_SANS_DATE
-        : Date.parse(`${p.dateEvenement}T00:00:00Z`) + EFFACEMENT_APRES_EVENEMENT
+    // La première alarme : un rappel à venir, sinon l'effacement.
+    const echeance = prochaineAlarme(
+      echeancesRappels(p.dateEvenement, maintenant),
+      this.echeanceEffacement(p.dateEvenement, maintenant),
+    )
     // Jamais de groupe sans date d'effacement : si l'alarme ne se pose pas, rien n'est gardé.
     try {
       await this.ctx.storage.setAlarm(echeance)
@@ -200,6 +268,8 @@ export class Groupe extends DurableObject<Env> {
     prenom: string
     idee: string | null
     clePublique: string
+    mail: string | null
+    langue: LangueMail
   }): Resultat {
     const g = this.groupe()
     if (!g) return echec('introuvable')
@@ -207,13 +277,16 @@ export class Groupe extends DurableObject<Env> {
     const reglages = JSON.parse(g.reglages) as Reglages
     if (this.nombreParticipants() >= reglages.maxParticipants) return echec('complet')
     this.sql.exec(
-      'INSERT INTO participants (id, jeton, prenom, idee, cle_publique, cree_le) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO participants (id, jeton, prenom, idee, cle_publique, cree_le, mail, langue, jeton_rappel) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       p.id,
       p.empreinte,
       p.prenom,
       p.idee,
       p.clePublique,
       Date.now(),
+      p.mail,
+      p.mail === null ? null : p.langue,
+      p.mail === null ? null : genererJeton(),
     )
     return { ok: true }
   }
@@ -263,6 +336,8 @@ export class Groupe extends DurableObject<Env> {
           derniers: moi
             ? { donne: this.dernierNumero(moi.cible), recu: this.dernierNumero(moi.id) }
             : null,
+          // L'adresse elle-même n'est jamais renvoyée : seulement le fait qu'il y en a une.
+          rappel: moi?.mail != null,
         },
       },
     }
@@ -337,6 +412,48 @@ export class Groupe extends DurableObject<Env> {
       }
       this.sql.exec('UPDATE groupe SET tire = 1')
     })
+    return { ok: true }
+  }
+
+  /** Ajoute, remplace (`mail`) ou retire (`null`) l'adresse des rappels de son porteur. */
+  definirMail(empreinte: string, mail: string | null, langue: LangueMail): Resultat {
+    const g = this.groupe()
+    if (!g) return echec('introuvable')
+    const moi = this.participant(empreinte)
+    if (!moi) return echec('jeton')
+    if (mail === null) {
+      this.sql.exec(
+        'UPDATE participants SET mail = NULL, langue = NULL, jeton_rappel = NULL WHERE id = ?',
+        moi.id,
+      )
+    } else {
+      this.sql.exec(
+        'UPDATE participants SET mail = ?, langue = ?, jeton_rappel = COALESCE(jeton_rappel, ?) WHERE id = ?',
+        mail,
+        langue,
+        genererJeton(),
+        moi.id,
+      )
+    }
+    return { ok: true }
+  }
+
+  /** Désinscription depuis le mail : le seul secret du mail suffit, et il ne donne rien d'autre. */
+  async desabonner(participant: string, jeton: string): Promise<Resultat> {
+    const g = this.groupe()
+    if (!g) return echec('introuvable')
+    const ligne = this.sql
+      .exec<{ jeton_rappel: string | null }>(
+        'SELECT jeton_rappel FROM participants WHERE id = ?',
+        participant,
+      )
+      .toArray()[0]
+    if (!ligne?.jeton_rappel || !(await egalEnTempsConstant(ligne.jeton_rappel, jeton)))
+      return echec('jeton')
+    this.sql.exec(
+      'UPDATE participants SET mail = NULL, langue = NULL, jeton_rappel = NULL WHERE id = ?',
+      participant,
+    )
     return { ok: true }
   }
 
@@ -483,8 +600,101 @@ export class Groupe extends DurableObject<Env> {
     return { ok: true }
   }
 
-  /** Effacement automatique : tout part, l'alarme comprise. */
+  /**
+   * L'alarme sert deux fois : envoyer le rappel J-7 puis J-1 aux inscrits qui ont laissé une
+   * adresse, puis tout effacer. Un envoi raté est retenté une heure plus tard (trois fois au
+   * plus), et ceux qui l'ont déjà reçu ne le reçoivent pas deux fois.
+   */
   override async alarm(): Promise<void> {
-    await this.ctx.storage.deleteAll()
+    const g = this.groupe()
+    if (!g) {
+      await this.ctx.storage.deleteAll()
+      return
+    }
+    const maintenant = Date.now()
+    const efface = this.echeanceEffacement(g.date_evenement, g.cree_le)
+    if (maintenant >= efface) {
+      await this.ctx.storage.deleteAll()
+      return
+    }
+    const finEvenement =
+      g.date_evenement === null ? 0 : Date.parse(`${g.date_evenement}T00:00:00Z`) + JOUR
+    const dus = this.sql
+      .exec<{ type: 'j7' | 'j1'; essais: number }>(
+        'SELECT type, essais FROM rappels WHERE fait = 0 AND echeance <= ? ORDER BY echeance',
+        maintenant,
+      )
+      .toArray()
+    const client = clientMailPour(this.env)
+    for (const rappel of dus) {
+      // L'événement est fini : un rappel en retard ne sert plus à rien.
+      if (maintenant >= finEvenement) {
+        this.sql.exec('UPDATE rappels SET fait = 1 WHERE type = ?', rappel.type)
+        continue
+      }
+      const destinataires = this.sql
+        .exec<{ id: string; mail: string; langue: string | null; jeton_rappel: string }>(
+          `SELECT id, mail, langue, jeton_rappel FROM participants
+           WHERE mail IS NOT NULL AND jeton_rappel IS NOT NULL
+             AND id NOT IN (SELECT participant FROM envois WHERE type = ?)`,
+          rappel.type,
+        )
+        .toArray()
+      let echecs = 0
+      for (const d of destinataires) {
+        const mail = this.composerMail(g, rappel.type, d)
+        try {
+          await client.envoyer(mail)
+          this.sql.exec(
+            'INSERT OR IGNORE INTO envois (type, participant) VALUES (?, ?)',
+            rappel.type,
+            d.id,
+          )
+        } catch {
+          echecs += 1
+        }
+      }
+      if (echecs === 0 || rappel.essais + 1 >= ESSAIS_MAX) {
+        this.sql.exec('UPDATE rappels SET fait = 1 WHERE type = ?', rappel.type)
+      } else {
+        this.sql.exec(
+          'UPDATE rappels SET essais = essais + 1, echeance = ? WHERE type = ?',
+          maintenant + DELAI_NOUVEL_ESSAI,
+          rappel.type,
+        )
+      }
+    }
+    const attente = this.sql
+      .exec<{ type: 'j7' | 'j1'; echeance: number }>(
+        'SELECT type, echeance FROM rappels WHERE fait = 0',
+      )
+      .toArray()
+    await this.ctx.storage.setAlarm(prochaineAlarme(attente, efface))
+  }
+
+  private composerMail(
+    g: LigneGroupe,
+    type: 'j7' | 'j1',
+    d: { id: string; mail: string; langue: string | null; jeton_rappel: string },
+  ) {
+    const base = this.env.URL_PUBLIQUE
+    const groupe = g.id_groupe ?? ''
+    const { sujet, texte } = composerRappel({
+      type,
+      langue: d.langue === 'en' ? 'en' : 'fr',
+      dateEvenement: g.date_evenement ?? '',
+      lienDesinscription: `${base}/#r.${groupe}.${d.id}.${d.jeton_rappel}`,
+    })
+    return {
+      de: this.env.MAIL_EXPEDITEUR,
+      a: d.mail,
+      sujet,
+      texte,
+      entetes: {
+        // Désinscription en un clic des messageries (RFC 8058) : un POST, jamais un simple GET.
+        'List-Unsubscribe': `<${base}/api/groupes/${groupe}/rappels/${d.id}/${d.jeton_rappel}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      },
+    }
   }
 }
