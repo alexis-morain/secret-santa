@@ -6,6 +6,7 @@ import { cheminLangue } from '../../i18n/langue'
 import { Bouton, Champ, Papier, Planche } from '../commun/ui'
 import { Envie } from '../commun/Envie'
 import { InfosEvenement } from '../commun/InfosEvenement'
+import { PapierRevele } from '../commun/PapierRevele'
 import { PiedDePage } from '../commun/PiedDePage'
 import { adresseLien } from '../commun/adresses'
 import { images } from '../commun/images'
@@ -116,9 +117,9 @@ export function PagePerso(creds: IdentifiantsParticipant) {
     <div className="revelation">
       <h1>{r.tuOffres}</h1>
       <div className="glissiere">
-        <Papier className="papier-revele">
+        <PapierRevele>
           <div className="nom-cible">{cible?.prenom ?? t.illisible}</div>
-        </Papier>
+        </PapierRevele>
       </div>
       <Envie texte={cible?.idee ?? undefined} />
       {vue.evenement && <InfosEvenement evenement={vue.evenement} />}

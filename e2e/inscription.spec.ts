@@ -299,7 +299,9 @@ test('un organisateur et quatre inscrits : tirage, chacun sa cible, messages ano
   )
 
   // Aucune violation de CSP nulle part, y compris sur les appels à l'API (connect-src 'self').
-  for (const p of [page, ...inscrits.map((i) => i.page)]) expect(await violations(p)).toEqual([])
+  for (const [i, p] of [page, ...inscrits.map((i) => i.page)].entries()) {
+    expect(await violations(p), `page ${i} ${p.url().slice(0, 60)}`).toEqual([])
+  }
 })
 
 test('un lien d’invitation coupé ou un groupe inconnu est expliqué, pas une page blanche', async ({
