@@ -1127,3 +1127,29 @@ describe('limitation de débit', () => {
     expect(statuts.slice(30)).toEqual([429, 429])
   })
 })
+
+describe('ouverture des inscriptions (sans jeton)', () => {
+  it('dit si on peut encore s’inscrire, sans rien révéler d’autre', async () => {
+    const c = await creer({ maxParticipants: 3 })
+    const ouvert = await appeler('GET', `/groupes/${c.groupe}/ouverture`)
+    expect(ouvert.statut).toBe(200)
+    expect(ouvert.json).toEqual({ tire: false, complet: false })
+
+    for (const nom of ['A', 'B', 'C']) await rejoindre(c, nom)
+    const complet = await appeler('GET', `/groupes/${c.groupe}/ouverture`)
+    expect(complet.json).toEqual({ tire: false, complet: true })
+
+    await appeler('POST', `/groupes/${c.groupe}/tirage`, { jeton: c.organisateur })
+    const tire = await appeler('GET', `/groupes/${c.groupe}/ouverture`)
+    expect(tire.json).toEqual({ tire: true, complet: true })
+    expect(tire.texte).not.toContain('participants')
+  })
+
+  it('répond 404 pour un groupe inconnu ou effacé, sans rien écrire', async () => {
+    expect((await appeler('GET', '/groupes/AAAAAAAAAAAAAAAAAAAAAC/ouverture')).statut).toBe(404)
+    expect((await appeler('GET', '/groupes/trop-court/ouverture')).statut).toBe(404)
+    const c = await groupeTire()
+    await appeler('DELETE', `/groupes/${c.groupe}`, { jeton: c.organisateur })
+    expect((await appeler('GET', `/groupes/${c.groupe}/ouverture`)).statut).toBe(404)
+  })
+})

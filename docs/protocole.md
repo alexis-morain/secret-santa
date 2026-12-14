@@ -129,6 +129,13 @@ tirage, le retrait est refusé (409 `deja-tire`) : il casserait les paires. Il
 faut alors que l'organisateur refasse le tirage (`tirage/refaire`) après avoir
 convenu de la situation avec le groupe.
 
+**Organisateur qui perd son lien.** Il n'y a aucune récupération côté serveur, et c'est
+voulu : le serveur n'a que l'empreinte du jeton d'organisateur, aucun moyen de le prouver
+autrement (pas de compte, pas d'adresse mail). Sans ce lien, personne ne peut lancer le
+tirage, poser d'exclusions, retirer un inscrit ni effacer le groupe ; les inscrits gardent
+leurs pages. L'interface le dit à la création et sur le tableau de bord. Le groupe est de
+toute façon effacé 30 jours après l'événement.
+
 ## Garde-fous de l'API
 
 - Corps JSON limité à 16 Ko (180 Ko pour la seule liste d'exclusions), champs
@@ -141,4 +148,7 @@ convenu de la situation avec le groupe.
   messages par groupe et par adresse.
 - Pas de CORS ; jeton dans l'en-tête `Authorization: Bearer`, jamais de cookie.
 - Réponses sans cache (`Cache-Control: no-store`).
+- `GET /groupes/:g/ouverture` répond sans jeton `{tire, complet}` (rien d'autre) : celui qui ouvre
+  une invitation en retard le sait avant de remplir le formulaire. L'id du groupe est de toute façon
+  un secret de 128 bits.
 - Sonder un id de groupe inconnu n'écrit rien dans le stockage.
