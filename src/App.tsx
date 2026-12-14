@@ -1,19 +1,36 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Organisateur } from './features/organisateur/Organisateur'
 import { Revelation } from './features/revelation/Revelation'
 import { lireLien, lirePageLegale } from './features/commun/adresses'
-import { Confirmation } from './features/groupe/Confirmation'
-import { Desinscription } from './features/groupe/Desinscription'
-import { GroupeOrganisateur } from './features/groupe/GroupeOrganisateur'
-import { Invitation } from './features/groupe/Invitation'
 import { lireLienGroupe } from './features/groupe/liens'
-import { NouveauGroupe } from './features/groupe/NouveauGroupe'
-import { PagePerso } from './features/groupe/PagePerso'
-import { PageLegale } from './features/legal/PageLegale'
 import { ContexteTextes } from './i18n/contexte'
 import { cheminLangue, choisirLangue, langueDeLUrl, retenirLangue } from './i18n/langue'
 import { en, fr } from './i18n/textes'
 import './styles.css'
+
+// Chargés à la demande : l'accueil et la page d'un lien n'emportent ni le mode
+// inscription ni les pages légales (performance du premier écran).
+const GroupeOrganisateur = lazy(() =>
+  import('./features/groupe/GroupeOrganisateur').then((m) => ({ default: m.GroupeOrganisateur })),
+)
+const Invitation = lazy(() =>
+  import('./features/groupe/Invitation').then((m) => ({ default: m.Invitation })),
+)
+const Confirmation = lazy(() =>
+  import('./features/groupe/Confirmation').then((m) => ({ default: m.Confirmation })),
+)
+const Desinscription = lazy(() =>
+  import('./features/groupe/Desinscription').then((m) => ({ default: m.Desinscription })),
+)
+const NouveauGroupe = lazy(() =>
+  import('./features/groupe/NouveauGroupe').then((m) => ({ default: m.NouveauGroupe })),
+)
+const PagePerso = lazy(() =>
+  import('./features/groupe/PagePerso').then((m) => ({ default: m.PagePerso })),
+)
+const PageLegale = lazy(() =>
+  import('./features/legal/PageLegale').then((m) => ({ default: m.PageLegale })),
+)
 
 /** L'adresse ouverte, remise à jour quand seul le fragment change (pied de page, retour du navigateur). */
 function useAdresse(): URL {
@@ -33,9 +50,8 @@ export default function App() {
   const pageLegale = lirePageLegale(adresse)
   const [langue] = useState(() => choisirLangue(window.location.pathname, navigator.languages))
   const textes = langue === 'en' ? en : fr
-  const titrePage = pageLegale
-    ? `${pageLegale === 'mentions-legales' ? textes.legal.mentions.titre : textes.legal.confidentialite.titre} · Secret Santa`
-    : textes.titrePage
+  // Une page légale pose elle-même son titre (ses textes se chargent avec elle).
+  const titrePage = pageLegale ? null : textes.titrePage
 
   // L'adresse dit la langue : /en/ si l'anglais a été choisi ailleurs que par l'adresse.
   useEffect(() => {
@@ -44,7 +60,7 @@ export default function App() {
       window.history.replaceState(null, '', `${cheminLangue(langue)}${search}${hash}`)
     }
     document.documentElement.lang = langue
-    document.title = titrePage
+    if (titrePage) document.title = titrePage
   }, [langue, titrePage])
 
   const autre = textes.autreLangue
@@ -85,7 +101,9 @@ export default function App() {
           {autre.nom}
         </a>
       </header>
-      <div className="page">{ecran()}</div>
+      <div className="page">
+        <Suspense fallback={null}>{ecran()}</Suspense>
+      </div>
     </ContexteTextes.Provider>
   )
 }

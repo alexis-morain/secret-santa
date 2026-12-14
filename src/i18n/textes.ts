@@ -1,6 +1,5 @@
 import { formaterDateEn, formaterDateFr } from './dates'
 import type { Langue } from './langue'
-import { legalEn, legalFr } from './legal'
 
 const N = ' '
 
@@ -67,7 +66,6 @@ export const fr = {
     mentions: 'Mentions légales',
     confidentialite: 'Confidentialité',
   },
-  legal: legalFr,
   evenement: {
     date: 'Date',
     lieu: 'Lieu',
@@ -431,7 +429,6 @@ export const en: Textes = {
     mentions: 'Legal notice',
     confidentialite: 'Privacy',
   },
-  legal: legalEn,
   evenement: {
     date: 'Date',
     lieu: 'Venue',
