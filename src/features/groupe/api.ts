@@ -1,0 +1,123 @@
+/** Client de l'API du mode inscription (voir docs/protocole.md). Tout ce qu'il envoie est déjà chiffré. */
+
+export class ErreurApi extends Error {
+  constructor(
+    readonly statut: number,
+    readonly code: string,
+    readonly raison?: string,
+  ) {
+    super(code)
+  }
+}
+
+export interface Reglages {
+  messagerie: boolean
+  maxParticipants: number
+}
+
+export interface Derniers {
+  donne: number
+  recu: number
+}
+
+export interface EtatBrut {
+  evenement: string
+  dateEvenement: string | null
+  reglages: Reglages
+  tire: boolean
+  inscrits: number
+  participants: { id: string; prenom: string; idee: string | null; clePublique: string }[]
+  moi: { id: string | null; organisateur: boolean; derniers: Derniers | null }
+}
+
+export interface MessageBrut {
+  n: number
+  sens: 'santa' | 'cible'
+  contenu: string
+  creeLe: number
+}
+
+export type Fil = 'donne' | 'recu'
+export type Exclusions = { de: string; pour: string }[]
+
+type Appel = (url: string, init: RequestInit) => Promise<Response>
+
+export function creerClient(
+  appel: Appel = (u, i) => fetch(u, i),
+  base = `${import.meta.env.BASE_URL}api`,
+) {
+  async function requete<T>(
+    methode: string,
+    chemin: string,
+    { jeton, corps }: { jeton?: string; corps?: unknown } = {},
+  ): Promise<T> {
+    const entetes = new Headers()
+    if (jeton) entetes.set('Authorization', `Bearer ${jeton}`)
+    if (corps !== undefined) entetes.set('Content-Type', 'application/json')
+    let reponse: Response
+    try {
+      reponse = await appel(`${base}${chemin}`, {
+        method: methode,
+        headers: entetes,
+        ...(corps === undefined ? {} : { body: JSON.stringify(corps) }),
+      })
+    } catch {
+      throw new ErreurApi(0, 'reseau')
+    }
+    if (reponse.status === 204) return null as T
+    let json: unknown
+    try {
+      json = await reponse.json()
+    } catch {
+      throw new ErreurApi(reponse.status, 'interne')
+    }
+    if (!reponse.ok) {
+      const e = (json ?? {}) as { erreur?: unknown; raison?: unknown }
+      throw new ErreurApi(
+        reponse.status,
+        typeof e.erreur === 'string' ? e.erreur : 'interne',
+        typeof e.raison === 'string' ? e.raison : undefined,
+      )
+    }
+    return json as T
+  }
+
+  const g = (groupe: string) => `/groupes/${groupe}`
+  return {
+    creer: (corps: { evenement: string; dateEvenement?: string; reglages: Reglages }) =>
+      requete<{ id: string; jetonOrganisateur: string }>('POST', '/groupes', { corps }),
+    rejoindre: (groupe: string, corps: { prenom: string; idee?: string; clePublique: string }) =>
+      requete<{ participant: string; jeton: string }>('POST', `${g(groupe)}/participants`, {
+        corps,
+      }),
+    etat: (groupe: string, jeton: string) => requete<EtatBrut>('GET', g(groupe), { jeton }),
+    modifierIdee: (groupe: string, jeton: string, idee: string | null) =>
+      requete<{ ok: true }>('PUT', `${g(groupe)}/moi/idee`, { jeton, corps: { idee } }),
+    lireExclusions: (groupe: string, jeton: string) =>
+      requete<{ exclusions: Exclusions }>('GET', `${g(groupe)}/exclusions`, { jeton }),
+    definirExclusions: (groupe: string, jeton: string, exclusions: Exclusions) =>
+      requete<{ ok: true }>('POST', `${g(groupe)}/exclusions`, { jeton, corps: { exclusions } }),
+    tirer: (groupe: string, jeton: string) =>
+      requete<{ tire: true }>('POST', `${g(groupe)}/tirage`, { jeton }),
+    maCible: (groupe: string, jeton: string) =>
+      requete<{ cible: string }>('GET', `${g(groupe)}/moi/cible`, { jeton }),
+    retirer: (groupe: string, jeton: string, participant: string) =>
+      requete<null>('DELETE', `${g(groupe)}/participants/${participant}`, { jeton }),
+    seDesinscrire: (groupe: string, jeton: string) =>
+      requete<null>('DELETE', `${g(groupe)}/moi`, { jeton }),
+    effacer: (groupe: string, jeton: string) => requete<null>('DELETE', g(groupe), { jeton }),
+    ecrire: (
+      groupe: string,
+      jeton: string,
+      corps: { fil: Fil; contenu: string; cleSanta?: string },
+    ) => requete<{ n: number }>('POST', `${g(groupe)}/messages`, { jeton, corps }),
+    lireMessages: (groupe: string, jeton: string, fil: Fil, apres = 0) =>
+      requete<{ cleSanta: string | null; messages: MessageBrut[] }>(
+        'GET',
+        `${g(groupe)}/messages?fil=${fil}&apres=${apres}`,
+        { jeton },
+      ),
+  }
+}
+
+export type Client = ReturnType<typeof creerClient>

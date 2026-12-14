@@ -3,7 +3,14 @@ import { credits, images } from './images'
 import { Revele } from './ui'
 
 /** Le dos de la carte : une photographie ancienne, le projet, les crédits des images. */
-export function PiedDePage({ photo: avecPhoto = false }: { photo?: boolean }) {
+export function PiedDePage({
+  photo: avecPhoto = false,
+  mode = 'sans-serveur',
+}: {
+  photo?: boolean
+  /** Ce que le serveur garde : rien, ou des données chiffrées (mode inscription). */
+  mode?: 'sans-serveur' | 'inscription'
+}) {
   const { pied } = useTextes()
   const photo = images.pereNoel
   return (
@@ -31,7 +38,7 @@ export function PiedDePage({ photo: avecPhoto = false }: { photo?: boolean }) {
           >
             Alexis Morain
           </a>
-          {pied.apres}
+          {mode === 'inscription' ? pied.apresInscription : pied.apres}
           <a
             href="https://github.com/alexis-morain/secret-santa"
             target="_blank"

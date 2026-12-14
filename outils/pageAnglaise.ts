@@ -1,9 +1,9 @@
 import type { Plugin } from 'vite'
 
 /** Doit rester égal à en.titrePage (test dans pageAnglaise.test.ts). */
-export const TITRE_EN = 'Secret Santa: draw names with friends, no sign-up'
+export const TITRE_EN = 'Secret Santa: draw names with friends, no account'
 const DESCRIPTION_EN =
-  'Draw names for your Secret Santa online: exclusions for couples, one encrypted link per person, party mode on a single phone. Free, no account, nothing is sent to a server.'
+  'Draw names for your Secret Santa online: exclusions for couples, one encrypted link per person, party mode on a single phone, or everyone signing up from a link. Free, no account, no name is readable by a server.'
 
 /** La page d'entrée en anglais : même application, langue, titre et description traduits. */
 export function traduireHtml(html: string): string {

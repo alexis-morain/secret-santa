@@ -1,0 +1,29 @@
+import { ErreurApi } from './api'
+import type { Textes } from '../../i18n/textes'
+
+/** Le texte qui explique une erreur de l'API, dans la langue en cours. */
+export function texteErreur(t: Textes, erreur: unknown): string {
+  const e = t.groupe.erreurs
+  if (erreur instanceof ErreurApi) {
+    switch (erreur.code) {
+      case 'reseau':
+        return e.reseau
+      case 'complet':
+        return e.complet
+      case 'deja-tire':
+        return e.dejaTire
+      case 'introuvable':
+        return e.introuvable
+      case 'jeton':
+        return e.jeton
+      case 'termine':
+        return e.termine
+      case 'trop-de-requetes':
+        return e.tropDeRequetes
+      case 'tirage-impossible':
+        return erreur.raison === 'trop-peu' ? e.tropPeu : e.tirageImpossible
+    }
+  }
+  if (typeof crypto === 'undefined' || !crypto.subtle) return e.navigateur
+  return e.interne
+}

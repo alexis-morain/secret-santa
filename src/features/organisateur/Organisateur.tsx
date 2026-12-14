@@ -245,14 +245,17 @@ export function Organisateur() {
           <p className="chapo entree" style={{ '--rang': 2 } as CSSProperties}>
             {t.chapo}
           </p>
-          <Bouton
-            variante="principal"
-            href="#atelier"
-            className="entree"
-            style={{ '--rang': 3 } as CSSProperties}
-          >
-            {textes.accueil.commencer}
-          </Bouton>
+          <div className="choix-mode entree" style={{ '--rang': 3 } as CSSProperties}>
+            <Bouton variante="principal" href="#atelier">
+              {textes.accueil.commencer}
+            </Bouton>
+            <Bouton variante="secondaire" href="#inscription">
+              {textes.accueil.inscription}
+            </Bouton>
+          </div>
+          <p className="aide entree" style={{ '--rang': 4 } as CSSProperties}>
+            {textes.groupe.choixAide}
+          </p>
         </div>
         <div className="planches entree" style={{ '--rang': 2 } as CSSProperties}>
           <Planche

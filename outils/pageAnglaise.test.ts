@@ -5,7 +5,7 @@ import { en } from '../src/i18n/textes'
 const html = `<!doctype html>
 <html lang="fr">
   <head>
-    <title>Secret Santa : tirage au sort entre amis, sans inscription</title>
+    <title>Secret Santa : tirage au sort entre amis, sans compte</title>
     <meta
       name="description"
       content="Tire au sort ton Secret Santa en ligne : exclusions."
@@ -22,7 +22,7 @@ describe('traduireHtml', () => {
   it('passe la page en anglais sans toucher aux scripts', () => {
     const en = traduireHtml(html)
     expect(en).toContain('<html lang="en">')
-    expect(en).toContain('<title>Secret Santa: draw names with friends, no sign-up</title>')
+    expect(en).toContain('<title>Secret Santa: draw names with friends, no account</title>')
     expect(en).toMatch(/content="Draw names for your Secret Santa online/)
     expect(en).toContain('src="/secretsanta/assets/index-abc.js"')
     expect(en).not.toContain('Tire au sort')
