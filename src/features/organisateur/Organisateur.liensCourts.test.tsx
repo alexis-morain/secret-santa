@@ -152,6 +152,42 @@ describe('liens courts produits par l’écran organisateur', () => {
   })
 })
 
+describe('rangs mélangés avant publication', () => {
+  it('le rang d’un lien ne suit pas l’ordre de la liste des participants', async () => {
+    const { client } = serveur()
+    const user = await tirer(client)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const rangsDAlice = new Set<number>()
+    const lireRang = async () =>
+      lireFragmentCourt((await lienDe(user, 'Alice')).split('#')[1] ?? '')?.rang ?? -1
+    rangsDAlice.add(await lireRang())
+    // Plusieurs tirages : si les rangs suivaient la liste, Alice serait toujours au rang 0.
+    for (let i = 0; i < 12 && rangsDAlice.size < 2; i++) {
+      await user.click(screen.getByRole('button', { name: 'Refaire le tirage' }))
+      await user.click(await screen.findByRole('button', { name: /Lancer le tirage/ }))
+      await screen.findByText(/Tirage prêt/)
+      rangsDAlice.add(await lireRang())
+    }
+    expect(rangsDAlice.size).toBeGreaterThan(1)
+  })
+
+  it('chaque rang ouvre toujours la mission de son porteur, quel que soit l’ordre publié', async () => {
+    const { client, gardes } = serveur()
+    const user = await tirer(client)
+    const rangs: number[] = []
+    for (const nom of NOMS) {
+      const court = lireFragmentCourt((await lienDe(user, nom)).split('#')[1] ?? '')
+      rangs.push(court?.rang ?? -1)
+      const mission = await dechiffrerMissionCourte(
+        court?.cle ?? '',
+        gardes.get(court?.id ?? '')?.[court?.rang ?? -1] ?? '',
+      )
+      expect(mission?.de).toBe(nom)
+    }
+    expect([...rangs].sort()).toEqual([0, 1, 2, 3])
+  })
+})
+
 describe('repli sur les liens longs', () => {
   it('garde les liens « #1. » sans perte et le dit, quand le serveur ne répond pas', async () => {
     const { client } = serveur({ echec: true })

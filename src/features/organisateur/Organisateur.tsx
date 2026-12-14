@@ -13,7 +13,7 @@ import { PiedDePage } from '../commun/PiedDePage'
 import { images } from '../commun/images'
 import { useTextes } from '../../i18n/contexte'
 import { ModeSoiree } from '../soiree/ModeSoiree'
-import { hasardCrypto } from '../../domain/hasard'
+import { hasardCrypto, melanger } from '../../domain/hasard'
 import { messageEchec } from './messages'
 import { chiffrerMission, chiffrerMissionCourte } from '../../crypto/lienChiffre'
 import { useTirages } from '../commun/contexteTirages'
@@ -133,12 +133,16 @@ export function Organisateur() {
       try {
         // Chaque mission est chiffrée ici avec sa propre clé ; le serveur ne garde que les textes.
         const courtes = await Promise.all(missions.map((m) => chiffrerMissionCourte(m.mission)))
+        // Le rang ne suit pas l'ordre de la liste : il ne dit rien de la place de chacun.
+        const ordre = melanger(courtes.map((_, i) => i))
         const publie = await tirages.publier(
-          courtes.map((c) => c.donnees),
+          ordre.map((i) => courtes[i]?.donnees ?? ''),
           dateAcceptee(evenement.date, Date.now()),
         )
         serveur = { id: publie.id, jeton: publie.jetonSuppression }
-        liens = courtes.map((c, rang) => lien(fragmentCourt({ id: publie.id, rang, cle: c.cle })))
+        liens = courtes.map((c, i) =>
+          lien(fragmentCourt({ id: publie.id, rang: ordre.indexOf(i), cle: c.cle })),
+        )
       } catch {
         // Repli sans perte : les liens longs « #1. » marchent sans serveur.
         liens = await Promise.all(missions.map(async (m) => lien(await chiffrerMission(m.mission))))

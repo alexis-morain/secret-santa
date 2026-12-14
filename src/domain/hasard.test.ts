@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { hasardCrypto } from './hasard'
+import { hasardCrypto, melanger } from './hasard'
 
 describe('hasardCrypto', () => {
   afterEach(() => {
@@ -26,5 +26,32 @@ describe('hasardCrypto', () => {
       return t
     })
     expect(hasardCrypto(3)).toBe(1)
+  })
+})
+
+describe('melanger', () => {
+  it('rend les mêmes éléments, dans un autre ordre, sans toucher à la liste d’origine', () => {
+    const liste = [1, 2, 3, 4, 5, 6, 7, 8]
+    const copie = [...liste]
+    const m = melanger(liste)
+    expect(liste).toEqual(copie)
+    expect([...m].sort()).toEqual(copie)
+  })
+
+  it('suit Fisher-Yates : avec un hasard fixé à 0, tout glisse d’un cran', () => {
+    expect(melanger(['a', 'b', 'c', 'd', 'e'], () => 0)).toEqual(['b', 'c', 'd', 'e', 'a'])
+  })
+
+  it('ne laisse pas l’ordre d’origine en pratique (8 éléments, 40 essais)', () => {
+    const liste = [0, 1, 2, 3, 4, 5, 6, 7]
+    const identiques = Array.from({ length: 40 }, () => melanger(liste)).filter(
+      (m) => m.join() === liste.join(),
+    )
+    expect(identiques.length).toBeLessThan(40)
+  })
+
+  it('gère une liste vide ou d’un élément', () => {
+    expect(melanger([])).toEqual([])
+    expect(melanger(['seul'])).toEqual(['seul'])
   })
 })
