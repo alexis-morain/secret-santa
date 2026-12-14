@@ -5,7 +5,8 @@ import { cleanup } from '@testing-library/react'
 afterEach(() => {
   cleanup()
   // L'écran organisateur se souvient du groupe : chaque test repart de zéro.
-  localStorage.clear()
+  // Absent quand un fichier de test tourne en environnement node (outils/).
+  globalThis.localStorage?.clear()
 })
 
 // jsdom se présente en anglais : les tests partent d'un navigateur français,
