@@ -42,7 +42,8 @@ test('6 personnes, 2 couples : chaque lien montre une cible valide, et un rechar
   expect(new Set(cibles).size).toBe(NOMS.length)
 
   await page.reload()
-  await expect(page.getByRole('heading', { name: /Tirage prêt/ })).toBeVisible()
+  // Turnstile se charge d'abord (réseau) : jusqu'à 8 s avant le repli sur les liens longs.
+  await expect(page.getByRole('heading', { name: /Tirage prêt/ })).toBeVisible({ timeout: 20_000 })
   expect(await liens(page, NOMS)).toEqual(parNom)
 })
 

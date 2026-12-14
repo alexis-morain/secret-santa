@@ -84,7 +84,7 @@ export async function lireCle(base = `${import.meta.env.BASE_URL}api`): Promise<
 export function creerVerificateur({
   charger = chargerScript,
   cle = lireCle,
-  delaiDiscret = 12_000,
+  delaiDiscret = 8000,
 }: {
   charger?: () => Promise<ApiTurnstile>
   cle?: () => Promise<string>

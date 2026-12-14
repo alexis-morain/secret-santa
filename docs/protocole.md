@@ -271,7 +271,7 @@ textes (chaque clé n'ouvre que le sien). Sa propre base ne dévoile ni prénom 
 - Le navigateur obtient la clé publique du widget par `GET /api/config` (une variable du Worker, qui
   change en dev sans reconstruire le site). Le script `api.js` n'est chargé qu'à l'affichage d'un
   formulaire qui l'exige, ou au moment de publier un tirage ; jamais à l'accueil ni à l'ouverture d'un
-  lien. Pour un tirage, un échec de Turnstile (script bloqué, délai de 12 s, refus) ne bloque rien :
+  lien. Pour un tirage, un échec de Turnstile (script bloqué, délai de 8 s, refus) ne bloque rien :
   les liens longs `#1.` prennent le relais, comme quand le serveur est injoignable. Les autres actions
   affichent un message clair et gardent leur bouton inactif.
 - CSP : seules les directives `script-src`, `frame-src` et `connect-src` s'ouvrent, et seulement à
