@@ -1,21 +1,24 @@
 import { useEffect, useRef } from 'react'
 import { cheminLangue } from '../../i18n/langue'
 import { useTextes } from '../../i18n/contexte'
+import { legalEn, legalFr } from '../../i18n/legal'
 import type { PageLegale as Page } from '../commun/adresses'
 import { AvecLiens } from '../commun/AvecLiens'
 import { PiedDePage } from '../commun/PiedDePage'
 
 /** Mentions légales ou confidentialité : un texte à lire, sans décor. */
 export function PageLegale({ page }: { page: Page }) {
-  const textes = useTextes()
-  const { legal, langue } = textes
+  const { langue } = useTextes()
+  // Les textes légaux ne sont chargés qu'avec cette page, pas avec l'accueil.
+  const legal = langue === 'en' ? legalEn : legalFr
   const contenu = page === 'mentions-legales' ? legal.mentions : legal.confidentialite
   const titre = useRef<HTMLHeadingElement>(null)
 
   // Le texte s'ouvre en haut, et un lecteur d'écran en entend le titre.
   useEffect(() => {
     titre.current?.focus()
-  }, [page])
+    document.title = `${contenu.titre} · Secret Santa`
+  }, [page, contenu.titre])
 
   return (
     <>
