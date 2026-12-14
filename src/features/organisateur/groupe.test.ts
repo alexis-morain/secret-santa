@@ -11,6 +11,7 @@ const groupe: Groupe = {
       { de: 'Bob', pour: 'Alice', lien: 'https://x/secretsanta/#1.c.d' },
     ],
     envoyes: ['Bob'],
+    vus: ['Alice'],
   },
 }
 

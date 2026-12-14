@@ -11,11 +11,12 @@ const tirageInitial: TirageFait = {
     { de: 'Bob', pour: 'Alice', lien: 'https://x.fr/secretsanta/#1.ccc.ddd' },
   ],
   envoyes: [],
+  vus: [],
 }
 
 function Banc() {
   const [tirage, setTirage] = useState(tirageInitial)
-  return <Resultats tirage={tirage} onChange={setTirage} onRefaire={() => {}} />
+  return <Resultats tirage={tirage} onChange={setTirage} onRefaire={() => {}} onSoiree={() => {}} />
 }
 
 const ligne = (nom: string) => screen.getByRole('group', { name: nom })
@@ -74,8 +75,11 @@ describe('résultats et partage', () => {
         { de: 'Jean-Pierre', pour: 'Marie Claire', lien: 'https://x/#1.c.d' },
       ],
       envoyes: [],
+      vus: [],
     }
-    render(<Resultats tirage={tirage} onChange={() => {}} onRefaire={() => {}} />)
+    render(
+      <Resultats tirage={tirage} onChange={() => {}} onRefaire={() => {}} onSoiree={() => {}} />,
+    )
     expect(screen.getByRole('group', { name: 'Marie Claire' })).toBeInTheDocument()
   })
 

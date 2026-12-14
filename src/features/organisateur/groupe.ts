@@ -9,8 +9,10 @@ export interface PaireLien extends Paire {
 
 export interface TirageFait {
   paires: PaireLien[]
-  /** Donneurs dont le lien est parti (coché à la main ou au partage). */
+  /** Donneurs dont le lien est parti (coché à la main ou au partage natif). */
   envoyes: string[]
+  /** Mode soirée : donneurs qui ont déjà vu leur cible sur le téléphone. */
+  vus: string[]
 }
 
 /** Tout ce que l'organisateur a saisi, gardé dans son navigateur seulement. */
@@ -84,7 +86,12 @@ const estExclusion = avecChamps<Exclusion>('de', 'pour')
 const estPaireLien = avecChamps<PaireLien>('de', 'pour', 'lien')
 
 function estTirage(v: unknown): v is TirageFait {
-  return estObjet(v) && estListe(v.paires, estPaireLien) && estListe(v.envoyes, estTexte)
+  return (
+    estObjet(v) &&
+    estListe(v.paires, estPaireLien) &&
+    estListe(v.envoyes, estTexte) &&
+    estListe(v.vus, estTexte)
+  )
 }
 
 function estGroupe(v: unknown): v is Groupe {

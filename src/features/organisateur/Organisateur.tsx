@@ -4,6 +4,7 @@ import { tirer, verifierFaisable } from '../../domain/tirage'
 import { retirerExclusionsDe } from '../../domain/exclusions'
 import { Exclusions } from './Exclusions'
 import { Resultats } from './Resultats'
+import { ModeSoiree } from '../soiree/ModeSoiree'
 import { hasardCrypto } from '../../domain/hasard'
 import { messageEchec } from './messages'
 import { chiffrerMission } from '../../crypto/lienChiffre'
@@ -25,6 +26,7 @@ export function Organisateur() {
   const [nom, setNom] = useState('')
   const [enCours, setEnCours] = useState(false)
   const [erreurChiffrement, setErreurChiffrement] = useState(false)
+  const [soiree, setSoiree] = useState(false)
 
   const [stockageRefuse, setStockageRefuse] = useState(false)
 
@@ -77,7 +79,7 @@ export function Organisateur() {
           lien: adresseLien(await chiffrerMission({ ...paire, ...evenement })),
         })),
       )
-      modifier({ tirage: { paires, envoyes: [] } })
+      modifier({ tirage: { paires, envoyes: [], vus: [] } })
     } catch {
       setErreurChiffrement(true)
     } finally {
@@ -101,6 +103,19 @@ export function Organisateur() {
     setGroupe(GROUPE_VIDE)
     setNom('')
     setErreurChiffrement(false)
+  }
+
+  if (soiree && tirage) {
+    return (
+      <div className="card">
+        <ModeSoiree
+          tirage={tirage}
+          evenement={evenement}
+          onChange={(suite) => modifier({ tirage: suite })}
+          onQuitter={() => setSoiree(false)}
+        />
+      </div>
+    )
   }
 
   return (
@@ -232,6 +247,7 @@ export function Organisateur() {
           tirage={tirage}
           onChange={(suite) => modifier({ tirage: suite })}
           onRefaire={refaireTirage}
+          onSoiree={() => setSoiree(true)}
         />
       )}
 
