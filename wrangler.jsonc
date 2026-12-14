@@ -14,6 +14,6 @@
     { "pattern": "alexis.morain.fr/secretsanta", "zone_name": "morain.fr" },
     { "pattern": "alexis.morain.fr/secretsanta/*", "zone_name": "morain.fr" },
   ],
-  "workers_dev": true,
+  "workers_dev": false,
   "preview_urls": false,
 }
