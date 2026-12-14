@@ -108,10 +108,25 @@ export const legalFr: Legal = {
         ],
       },
       {
+        titre: 'Rappels par mail',
+        blocs: [
+          'Si tu laisses une adresse mail (c’est facultatif, et c’est toi seul qui la saisis), un mail de confirmation part d’abord à cette adresse, avec un seul lien. Tant que tu ne confirmes pas, aucun rappel n’est envoyé, et l’adresse est effacée au bout de 48 h. Une fois confirmée, tu reçois un mail 7 jours avant l’événement et la veille, vers 9 h, heure de Paris. L’adresse est gardée en clair sur le serveur, parce qu’il doit pouvoir l’utiliser : elle ne sert qu’à ces envois. Une adresse ne peut servir qu’une fois par groupe, et le serveur limite à 3 le nombre de mails de confirmation par adresse et par 24 h, en ne gardant pour cela qu’une empreinte salée de l’adresse (SHA-256), jamais l’adresse elle-même.',
+          'Le mail ne contient ni prénom, ni cible, ni lien personnel. Il donne la date de l’événement et un lien pour te désinscrire en un clic.',
+          'L’adresse est effacée juste après le dernier rappel (celui de la veille), quand tu te désinscris, quand l’organisateur te retire ou supprime la date de l’événement, ou en tout cas avec le groupe.',
+        ],
+      },
+      {
         titre: 'Mode soirée et liens longs de repli',
         blocs: [
           'Le mode soirée n’ajoute aucun envoi : le téléphone passe de main en main. Mais le tirage chiffré est publié sur le serveur dès qu’il est fait, même si tu n’utilises ensuite que le mode soirée.',
           'Les liens longs de repli (ceux qui commencent par #1.) n’envoient rien non plus : le texte chiffré est dans le lien lui-même, et seul ce lien l’ouvre.',
+        ],
+      },
+      {
+        titre: 'Vérification anti-robots',
+        blocs: [
+          'Quand tu crées un groupe, t’inscris, ajoutes une adresse mail ou publies un tirage en lien court, l’appli demande à Cloudflare Turnstile de vérifier que tu n’es pas un robot. Le script de Turnstile n’est chargé qu’à ce moment-là, jamais sur l’accueil ni quand tu ouvres un lien. Si Turnstile ne se charge pas, un tirage retombe sur les liens longs et rien n’est perdu.',
+          'D’après l’addendum de confidentialité de Turnstile, Cloudflare traite alors des signaux techniques : ton adresse IP, l’empreinte TLS, l’en-tête User-Agent, la clé du site et son origine. Ils servent seulement à détecter et bloquer les robots, jamais à te suivre ni à de la publicité, et aucun cookie publicitaire n’est posé. Le serveur de l’appli envoie ton adresse IP et le jeton de vérification à Cloudflare pour le valider, sans la garder. Détails dans l’[addendum de confidentialité de Turnstile](https://www.cloudflare.com/turnstile-privacy-policy).',
         ],
       },
       {
@@ -124,19 +139,19 @@ export const legalFr: Legal = {
       {
         titre: 'Destinataires',
         blocs: [
-          'Cloudflare, Inc. est le seul sous-traitant : il héberge l’appli, garde les textes chiffrés sur son serveur et tient les journaux décrits plus haut. L’éditeur ne transmet de données à personne d’autre.',
+          'Cloudflare, Inc. héberge l’appli, garde les textes chiffrés sur son serveur et tient les journaux décrits plus haut. Resend envoie les mails de confirmation et de rappel, seulement si tu as laissé une adresse : il voit cette adresse, l’heure et le texte du mail, et garde des traces d’envoi selon sa propre politique. L’éditeur ne transmet de données à personne d’autre.',
         ],
       },
       {
         titre: 'Base légale',
         blocs: [
-          'Garder les liens courts et les groupes répond au service que tu demandes (RGPD, article 6.1.b) : sans cela, ni lien court ni inscription. La limitation du débit repose sur l’intérêt légitime de protéger le service contre les abus (article 6.1.f).',
+          'Garder les liens courts et les groupes répond au service que tu demandes (RGPD, article 6.1.b) : sans cela, ni lien court ni inscription. Les rappels par mail reposent sur ton consentement (article 6.1.a) : tu les demandes en laissant ton adresse, et tu peux les arrêter à tout moment, d’un clic. La limitation du débit et la vérification anti-robots reposent sur l’intérêt légitime de protéger le service contre les abus (article 6.1.f).',
         ],
       },
       {
         titre: 'Hors de l’Union européenne',
         blocs: [
-          'Cloudflare est une société américaine : les données peuvent être traitées hors de l’Union européenne. Les transferts reposent sur le Data Privacy Framework UE-États-Unis, auquel Cloudflare adhère, et à défaut sur les clauses contractuelles types. Détails dans la [politique de confidentialité de Cloudflare](https://www.cloudflare.com/privacypolicy/).',
+          'Cloudflare est une société américaine : les données peuvent être traitées hors de l’Union européenne. Les transferts reposent sur le Data Privacy Framework UE-États-Unis, auquel Cloudflare adhère, et à défaut sur les clauses contractuelles types. Détails dans la [politique de confidentialité de Cloudflare](https://www.cloudflare.com/privacypolicy/). Resend, qui envoie les mails de confirmation et de rappel, est une société américaine et stocke ses données aux États-Unis : les transferts reposent sur les clauses contractuelles types de l’UE, intégrées à son accord de sous-traitance, et sur le Data Privacy Framework UE-États-Unis auquel Resend adhère. Les traces d’envoi sont conservées 30 jours. Détails dans sa [politique de confidentialité](https://resend.com/legal/privacy-policy).',
         ],
       },
       {
@@ -223,10 +238,25 @@ export const legalEn: Legal = {
         ],
       },
       {
+        titre: 'Email reminders',
+        blocs: [
+          'If you leave an email address (it is optional, and only you enter it), a confirmation email is sent to it first, with a single link. Until you confirm, no reminder is sent, and the address is deleted after 48 hours. Once confirmed, you get an email 7 days before the event and the day before, around 9 am Paris time. The address is kept in clear on the server, because it has to be able to use it: it is only used for these emails. An address can only be used once per group, and the server limits confirmation emails to 3 per address per 24 hours, keeping only a salted fingerprint of the address (SHA-256) for that, never the address itself.',
+          'The email contains no name, no target and no personal link. It gives the event date and a link to unsubscribe in one click.',
+          'The address is deleted right after the last reminder (the one the day before), when you unsubscribe, when the organiser removes you or removes the event date, or in any case with the group.',
+        ],
+      },
+      {
         titre: 'Party mode and long fallback links',
         blocs: [
           'Party mode adds no sending: the phone is passed from hand to hand. But the encrypted draw is published to the server as soon as it is made, even if you then only use party mode.',
           'Nor do the long fallback links (those starting with #1.) send anything: the encrypted text is in the link itself, and only that link opens it.',
+        ],
+      },
+      {
+        titre: 'Bot check',
+        blocs: [
+          'When you create a group, sign up, add an email address or publish a draw as short links, the app asks Cloudflare Turnstile to check that you are not a robot. Turnstile’s script is only loaded at that moment, never on the home page or when you open a link. If Turnstile does not load, a draw falls back to long links and nothing is lost.',
+          'According to Turnstile’s privacy addendum, Cloudflare then processes technical signals: your IP address, the TLS fingerprint, the User-Agent header, the site key and its origin. They are used only to detect and block robots, never to track you or for advertising, and no advertising cookie is set. The app’s server sends your IP address and the verification token to Cloudflare to validate it, without keeping it. Details in the [Turnstile privacy addendum](https://www.cloudflare.com/turnstile-privacy-policy).',
         ],
       },
       {
@@ -239,19 +269,19 @@ export const legalEn: Legal = {
       {
         titre: 'Recipients',
         blocs: [
-          'Cloudflare, Inc. is the only processor: it hosts the app, keeps the encrypted texts on its server and holds the logs described above. The publisher passes data to no one else.',
+          'Cloudflare, Inc. hosts the app, keeps the encrypted texts on its server and holds the logs described above. Resend sends the confirmation and reminder emails, only if you left an address: it sees that address, the time and the text of the email, and keeps sending records under its own policy. The publisher passes data to no one else.',
         ],
       },
       {
         titre: 'Legal basis',
         blocs: [
-          'Keeping short links and groups is part of the service you ask for (GDPR, article 6.1.b): without it, there would be no short link and no sign-up. Rate limiting rests on the legitimate interest of protecting the service from abuse (article 6.1.f).',
+          'Keeping short links and groups is part of the service you ask for (GDPR, article 6.1.b): without it, there would be no short link and no sign-up. Email reminders rest on your consent (article 6.1.a): you ask for them by leaving your address, and you can stop them at any time, in one click. Rate limiting and the bot check rest on the legitimate interest of protecting the service from abuse (article 6.1.f).',
         ],
       },
       {
         titre: 'Outside the European Union',
         blocs: [
-          'Cloudflare is a US company, so data may be processed outside the European Union. Transfers rely on the EU-US Data Privacy Framework, which Cloudflare has joined, and failing that on standard contractual clauses. Details in [Cloudflare’s privacy policy](https://www.cloudflare.com/privacypolicy/).',
+          'Cloudflare is a US company, so data may be processed outside the European Union. Transfers rely on the EU-US Data Privacy Framework, which Cloudflare has joined, and failing that on standard contractual clauses. Details in [Cloudflare’s privacy policy](https://www.cloudflare.com/privacypolicy/). Resend, which sends the confirmation and reminder emails, is a US company and stores its data in the United States: transfers rely on the EU standard contractual clauses built into its data processing agreement, and on the EU-US Data Privacy Framework, which Resend has joined. Sending records are kept for 30 days. Details in its [privacy policy](https://resend.com/legal/privacy-policy).',
         ],
       },
       {

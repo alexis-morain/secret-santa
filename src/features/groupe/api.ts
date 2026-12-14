@@ -27,7 +27,13 @@ export interface EtatBrut {
   tire: boolean
   inscrits: number
   participants: { id: string; prenom: string; idee: string | null; clePublique: string }[]
-  moi: { id: string | null; organisateur: boolean; derniers: Derniers | null }
+  moi: {
+    id: string | null
+    organisateur: boolean
+    derniers: Derniers | null
+    rappel: boolean
+    rappelEnAttente: boolean
+  }
 }
 
 export interface MessageBrut {
@@ -49,10 +55,11 @@ export function creerClient(
   async function requete<T>(
     methode: string,
     chemin: string,
-    { jeton, corps }: { jeton?: string; corps?: unknown } = {},
+    { jeton, corps, turnstile }: { jeton?: string; corps?: unknown; turnstile?: string } = {},
   ): Promise<T> {
     const entetes = new Headers()
     if (jeton) entetes.set('Authorization', `Bearer ${jeton}`)
+    if (turnstile) entetes.set('X-Turnstile', turnstile)
     if (corps !== undefined) entetes.set('Content-Type', 'application/json')
     let reponse: Response
     try {
@@ -84,15 +91,50 @@ export function creerClient(
 
   const g = (groupe: string) => `/groupes/${groupe}`
   return {
-    creer: (corps: { evenement: string; dateEvenement?: string; reglages: Reglages }) =>
-      requete<{ id: string; jetonOrganisateur: string }>('POST', '/groupes', { corps }),
-    rejoindre: (groupe: string, corps: { prenom: string; idee?: string; clePublique: string }) =>
+    /** `turnstile` : le jeton de vérification anti-robot (voir features/commun/turnstile.ts). */
+    creer: (
+      corps: { evenement: string; dateEvenement?: string; reglages: Reglages },
+      turnstile: string,
+    ) =>
+      requete<{ id: string; jetonOrganisateur: string }>('POST', '/groupes', { corps, turnstile }),
+    rejoindre: (
+      groupe: string,
+      corps: {
+        prenom: string
+        idee?: string
+        clePublique: string
+        mail?: string
+        langue?: 'fr' | 'en'
+        /** Le prénom en clair, pour le seul mail de confirmation : le serveur ne le garde pas. */
+        prenomMail?: string
+      },
+      turnstile: string,
+    ) =>
       requete<{ participant: string; jeton: string }>('POST', `${g(groupe)}/participants`, {
         corps,
+        turnstile,
       }),
+    /** Adresse des rappels (facultative) : ajoutée ou remplacée, gardée en clair pour l'envoi. */
+    modifierMail: (
+      groupe: string,
+      jeton: string,
+      corps: { mail: string; langue: 'fr' | 'en'; prenomMail?: string },
+      turnstile: string,
+    ) => requete<{ ok: true }>('PUT', `${g(groupe)}/moi/mail`, { jeton, corps, turnstile }),
+    retirerMail: (groupe: string, jeton: string) =>
+      requete<null>('DELETE', `${g(groupe)}/moi/mail`, { jeton }),
+    /** Depuis le mail : le seul secret du mail suffit. */
+    desabonnerRappel: (groupe: string, participant: string, secret: string) =>
+      requete<null>('POST', `${g(groupe)}/rappels/${participant}/${secret}`),
+    /** Depuis le mail de confirmation : le seul secret du mail suffit. */
+    confirmerRappel: (groupe: string, participant: string, secret: string) =>
+      requete<null>('POST', `${g(groupe)}/confirmations/${participant}/${secret}`),
     /** Sans jeton : le groupe accepte-t-il encore des inscrits ? */
     ouverture: (groupe: string) =>
-      requete<{ tire: boolean; complet: boolean }>('GET', `${g(groupe)}/ouverture`),
+      requete<{ tire: boolean; complet: boolean; dateEvenement: string | null }>(
+        'GET',
+        `${g(groupe)}/ouverture`,
+      ),
     etat: (groupe: string, jeton: string) => requete<EtatBrut>('GET', g(groupe), { jeton }),
     modifierIdee: (groupe: string, jeton: string, idee: string | null) =>
       requete<{ ok: true }>('PUT', `${g(groupe)}/moi/idee`, { jeton, corps: { idee } }),

@@ -3,11 +3,16 @@ import { bodyLimit } from 'hono/body-limit'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { empreinteJeton, genererJeton } from '../src/crypto/groupe'
 import { versBase64Url } from '../src/crypto/base64url'
+import { empreinteAdresse, selDe } from './adresses'
+import { verifierTurnstile } from './turnstile'
 import type { CodeEchec, Echec, Fil, Reglages } from './groupe'
 import {
   BORNES,
   ErreurHttp,
   IDENTIFIANT_GROUPE,
+  adresseMail,
+  prenomPourMail,
+  langueMail,
   IDENTIFIANT_TIRAGE,
   RANG_TIRAGE,
   IDENTIFIANT_PARTICIPANT,
@@ -24,6 +29,7 @@ import {
 } from './validation'
 
 export { Groupe } from './groupe'
+export { Adresses } from './adresses'
 export { Tirage } from './tirage'
 
 /**
@@ -44,6 +50,10 @@ const STATUT: Record<CodeEchec, ContentfulStatusCode> = {
   'tirage-impossible': 422,
   'exclusion-inconnue': 422,
   'trop-d-exclusions': 400,
+  'mail-deja-utilise': 409,
+  'sans-rappel': 409,
+  'envoi-impossible': 502,
+  expire: 410,
   'messagerie-desactivee': 403,
   'cle-manquante': 400,
   'cle-differente': 409,
@@ -80,7 +90,8 @@ app.onError((e, c) => {
     if (e.statut === 429) c.header('Retry-After', '60')
     return c.json({ erreur: e.code, ...e.detail }, e.statut)
   }
-  console.error(JSON.stringify({ message: 'erreur-interne', erreur: String(e) }))
+  // Aucun détail : une erreur peut porter des données (adresse, texte) que les journaux ne doivent pas garder.
+  console.error(JSON.stringify({ message: 'erreur-interne' }))
   return c.json({ erreur: 'interne' }, 500)
 })
 
@@ -102,6 +113,21 @@ async function limiter(c: Contexte, limite: RateLimit, cle: string): Promise<voi
 }
 
 const adresseDe = (c: Contexte) => c.req.header('CF-Connecting-IP') ?? 'inconnue'
+
+/** Turnstile : le jeton du navigateur (en-tête `X-Turnstile`) doit être valide, sinon 403. */
+const verifier = (c: Contexte) =>
+  verifierTurnstile(c.env, c.req.header('X-Turnstile') ?? null, adresseDe(c))
+
+/**
+ * Au plus 3 mails de confirmation par adresse et par 24 h, tous groupes confondus : l'objet
+ * central ne reçoit qu'une empreinte salée de l'adresse, jamais l'adresse.
+ */
+async function plafondConfirmations(c: Contexte, mail: string): Promise<void> {
+  const empreinte = await empreinteAdresse(mail, selDe(c.env))
+  if (!(await c.env.ADRESSES.getByName('central').autoriser(empreinte))) {
+    throw new ErreurHttp(429, 'trop-de-confirmations')
+  }
+}
 
 /** Le groupe nommé dans l'adresse ; un id mal formé est un groupe inconnu. */
 function groupeDe(c: Contexte) {
@@ -129,10 +155,14 @@ const nouvelIdentifiant = (octets: number, hex: boolean) => {
   return hex ? [...alea].map((o) => o.toString(16).padStart(2, '0')).join('') : versBase64Url(alea)
 }
 
+/** La clé publique du widget Turnstile (une var du Worker : change en dev sans reconstruire le site). */
+app.get('/config', (c) => c.json({ turnstile: c.env.TURNSTILE_SITEKEY }))
+
 // ---------- Création et inscription ----------
 
 app.post('/groupes', async (c) => {
   await limiter(c, c.env.LIMITE_CREATION, adresseDe(c))
+  await verifier(c)
   const corps = await lireObjet(c)
   cles(corps, ['evenement', 'reglages'], ['dateEvenement'])
   const reglagesBruts = objet(corps.reglages)
@@ -149,6 +179,7 @@ app.post('/groupes', async (c) => {
   const jeton = genererJeton()
   ouvrir(
     await c.env.GROUPES.getByName(id).creer({
+      id,
       empreinteOrganisateur: await empreinteJeton(jeton),
       evenement,
       dateEvenement: date,
@@ -161,14 +192,24 @@ app.post('/groupes', async (c) => {
 app.post('/groupes/:groupe/participants', async (c) => {
   const groupe = groupeDe(c)
   await limiter(c, c.env.LIMITE_INSCRIPTION, `${c.req.param('groupe')}:${adresseDe(c)}`)
+  await verifier(c)
   const corps = await lireObjet(c)
-  cles(corps, ['prenom', 'clePublique'], ['idee'])
+  cles(corps, ['prenom', 'clePublique'], ['idee', 'mail', 'langue', 'prenomMail'])
   const prenom = champChiffre(corps.prenom, BORNES.chainePrenom)
   const idee =
     corps.idee === undefined || corps.idee === null
       ? null
       : champChiffre(corps.idee, BORNES.chaineIdee)
   const cle = clePublique(corps.clePublique)
+  // Facultative : gardée en clair seulement pour envoyer les rappels, effacée avec le groupe.
+  const mail = corps.mail === undefined ? null : adresseMail(corps.mail)
+  const langue = corps.langue === undefined ? 'fr' : langueMail(corps.langue)
+  const prenomMail = corps.prenomMail === undefined ? undefined : prenomPourMail(corps.prenomMail)
+  if (mail !== null) {
+    // Le groupe dit d'abord si l'adresse est acceptable (date, doublon), puis le plafond global compte.
+    ouvrir(await groupe.pretPourMail(mail, null))
+    await plafondConfirmations(c, mail)
+  }
 
   const id = nouvelIdentifiant(12, true)
   const jeton = genererJeton()
@@ -179,6 +220,9 @@ app.post('/groupes/:groupe/participants', async (c) => {
       prenom,
       idee,
       clePublique: cle,
+      mail,
+      langue,
+      ...(prenomMail !== undefined && { prenomMail }),
     }),
   )
   return c.json({ participant: id, jeton }, 201)
@@ -188,7 +232,7 @@ app.post('/groupes/:groupe/participants', async (c) => {
 
 app.get('/groupes/:groupe/ouverture', async (c) => {
   const r = ouvrir(await groupeDe(c).ouverture())
-  return c.json({ tire: r.tire, complet: r.complet })
+  return c.json({ tire: r.tire, complet: r.complet, dateEvenement: r.dateEvenement })
 })
 
 app.get('/groupes/:groupe', async (c) => {
@@ -205,6 +249,82 @@ app.put('/groupes/:groupe/moi/idee', async (c) => {
   const idee = corps.idee === null ? null : champChiffre(corps.idee, BORNES.chaineIdee)
   ouvrir(await groupe.modifierIdee(empreinte, idee))
   return c.json({ ok: true })
+})
+
+// ---------- Infos de l'événement ----------
+
+/** L'organisateur change les infos chiffrées de l'événement, et sa date : les rappels suivent. */
+app.put('/groupes/:groupe/evenement', async (c) => {
+  const groupe = groupeDe(c)
+  const empreinte = await empreinteDe(c)
+  const corps = await lireObjet(c)
+  cles(corps, ['evenement'], ['dateEvenement'])
+  const evenement = champChiffre(corps.evenement, BORNES.chaineEvenement)
+  const date =
+    corps.dateEvenement === undefined ? null : dateEvenement(corps.dateEvenement, Date.now())
+  ouvrir(await groupe.modifierEvenement(empreinte, { evenement, dateEvenement: date }))
+  return c.json({ ok: true })
+})
+
+// ---------- Rappels par mail ----------
+
+/** Ajoute ou remplace l'adresse des rappels de son porteur (facultative, effacée avec le groupe). */
+app.put('/groupes/:groupe/moi/mail', async (c) => {
+  const groupe = groupeDe(c)
+  const empreinte = await empreinteDe(c)
+  await limiter(c, c.env.LIMITE_MAIL, `${c.req.param('groupe')}:${adresseDe(c)}`)
+  await verifier(c)
+  const corps = await lireObjet(c)
+  cles(corps, ['mail'], ['langue', 'prenomMail'])
+  const mail = adresseMail(corps.mail)
+  const langue = corps.langue === undefined ? 'fr' : langueMail(corps.langue)
+  const prenom = corps.prenomMail === undefined ? undefined : prenomPourMail(corps.prenomMail)
+  ouvrir(await groupe.pretPourMail(mail, empreinte))
+  await plafondConfirmations(c, mail)
+  ouvrir(
+    await groupe.definirMail(empreinte, { mail, langue, ...(prenom !== undefined && { prenom }) }),
+  )
+  return c.json({ ok: true })
+})
+
+app.delete('/groupes/:groupe/moi/mail', async (c) => {
+  const groupe = groupeDe(c)
+  const empreinte = await empreinteDe(c)
+  await limiter(c, c.env.LIMITE_MAIL, `${c.req.param('groupe')}:${adresseDe(c)}`)
+  ouvrir(await groupe.definirMail(empreinte, { mail: null, langue: 'fr' }))
+  return c.body(null, 204)
+})
+
+/**
+ * Confirmation depuis le mail, sans jeton de connexion : le secret du mail suffit. En POST : un
+ * aperçu de lien ne confirme rien. Au bout de 48 h, l'adresse n'est plus à confirmer.
+ */
+app.post('/groupes/:groupe/confirmations/:participant/:jeton', async (c) => {
+  const groupe = groupeDe(c)
+  const participant = c.req.param('participant')
+  const jeton = c.req.param('jeton')
+  if (!IDENTIFIANT_PARTICIPANT.test(participant) || !/^[A-Za-z0-9_-]{43}$/.test(jeton)) {
+    throw new ErreurHttp(401, 'jeton')
+  }
+  await limiter(c, c.env.LIMITE_TIRAGE, `confirmation:${adresseDe(c)}`)
+  ouvrir(await groupe.confirmerMail(participant, jeton))
+  return c.body(null, 204)
+})
+
+/**
+ * Désinscription depuis le mail, sans jeton de connexion : le secret du mail suffit. En POST
+ * (le « un clic » des messageries) : un aperçu de lien ne désinscrit personne.
+ */
+app.post('/groupes/:groupe/rappels/:participant/:jeton', async (c) => {
+  const groupe = groupeDe(c)
+  const participant = c.req.param('participant')
+  const jeton = c.req.param('jeton')
+  if (!IDENTIFIANT_PARTICIPANT.test(participant) || !/^[A-Za-z0-9_-]{43}$/.test(jeton)) {
+    throw new ErreurHttp(401, 'jeton')
+  }
+  await limiter(c, c.env.LIMITE_TIRAGE, `desabonnement:${adresseDe(c)}`)
+  ouvrir(await groupe.desabonner(participant, jeton))
+  return c.body(null, 204)
 })
 
 // ---------- Exclusions et tirage ----------
@@ -274,6 +394,7 @@ app.delete('/groupes/:groupe/moi', async (c) => {
 /** Publie les textes chiffrés d'un tirage : le serveur ne reçoit jamais les clés des liens. */
 app.post('/tirages', async (c) => {
   await limiter(c, c.env.LIMITE_TIRAGE, adresseDe(c))
+  await verifier(c)
   const corps = await lireObjet(c)
   cles(corps, ['missions'], ['dateEvenement'])
   if (

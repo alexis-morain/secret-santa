@@ -3,6 +3,8 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { dechiffrerMission, dechiffrerMissionCourte } from '../../crypto/lienChiffre'
 import { ContexteTirages } from '../commun/contexteTirages'
+import { ContexteVerificateur } from '../commun/contexteVerificateur'
+import type { Verificateur } from '../commun/turnstile'
 import { lireFragmentCourt } from '../commun/liensCourts'
 import { ErreurTirages, type ClientTirages } from '../commun/tirages'
 import { CLE_GROUPE, chargerGroupe } from './groupe'
@@ -15,8 +17,9 @@ function serveur(options: { echec?: boolean | 'refuse'; suppressionEchoue?: bool
   const gardes = new Map<string, string[]>()
   let n = 0
   const client = {
-    publier: vi.fn(async (missions: readonly string[], date?: string) => {
+    publier: vi.fn(async (missions: readonly string[], date?: string, turnstile?: string) => {
       void date
+      void turnstile
       if (options.echec)
         throw new ErreurTirages(options.echec === 'refuse' ? 'refuse' : 'injoignable')
       n += 1
@@ -37,12 +40,20 @@ function serveur(options: { echec?: boolean | 'refuse'; suppressionEchoue?: bool
 async function tirer(
   client: unknown,
   reglages?: (user: ReturnType<typeof userEvent.setup>) => Promise<void>,
+  verificateur?: Verificateur,
 ) {
   const user = userEvent.setup()
-  render(
+  const ecran = (
     <ContexteTirages.Provider value={client as ClientTirages}>
       <Organisateur />
-    </ContexteTirages.Provider>,
+    </ContexteTirages.Provider>
+  )
+  render(
+    verificateur ? (
+      <ContexteVerificateur.Provider value={verificateur}>{ecran}</ContexteVerificateur.Provider>
+    ) : (
+      ecran
+    ),
   )
   const champ = screen.getByLabelText('Nom du participant')
   for (const nom of NOMS) await user.type(champ, `${nom}{Enter}`)
@@ -216,6 +227,37 @@ describe('repli sur les liens longs', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await user.click(screen.getByRole('button', { name: 'Refaire le tirage' }))
     expect(client.supprimer).not.toHaveBeenCalled()
+  })
+})
+
+describe('vérification anti-robot (Turnstile) avant la publication', () => {
+  const verificateur = (jeton: string | null): Verificateur => ({
+    monter: () => () => {},
+    jetonDiscret: async () => jeton,
+  })
+
+  it('le jeton obtenu part avec la publication', async () => {
+    const { client } = serveur()
+    await tirer(client, undefined, verificateur('jeton-ok'))
+    expect(client.publier.mock.calls[0]?.[2]).toBe('jeton-ok')
+  })
+
+  it('Turnstile ne se charge pas : aucune publication, liens longs comme avant, tirage jamais bloqué', async () => {
+    const { client } = serveur()
+    const user = await tirer(client, undefined, verificateur(null))
+    expect(client.publier).not.toHaveBeenCalled()
+    expect(await screen.findByText(/liens courts n’ont pas pu être créés/)).toBeInTheDocument()
+    for (const nom of NOMS) {
+      const url = await lienDe(user, nom)
+      expect(url.startsWith(`${window.location.origin}/secretsanta/#1.`)).toBe(true)
+    }
+    expect(chargerGroupe(localStorage).tirage?.repli).toBe('injoignable')
+  })
+
+  it('le serveur refuse la vérification (403) : repli sur les liens longs aussi', async () => {
+    const { client } = serveur({ echec: 'refuse' })
+    await tirer(client, undefined, verificateur('jeton-ok'))
+    expect(chargerGroupe(localStorage).tirage?.repli).toBe('refuse')
   })
 })
 

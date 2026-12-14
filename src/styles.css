@@ -172,6 +172,31 @@ p {
   max-width: 60ch;
 }
 
+/* --- Vérification anti-robot (Turnstile) : chargée seulement sur les actions qui la demandent --- */
+.verification {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.verification > div:empty {
+  display: none;
+}
+
+/* Publication d'un tirage : le conteneur n'existe que le temps de la vérification. */
+.verification-flottante {
+  position: fixed;
+  inset: auto 0 1rem 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.verification-flottante > * {
+  pointer-events: auto;
+}
+
 /* --- Accueil : la carte, puis l'atelier, puis le fonctionnement --- */
 
 .accueil-hero {

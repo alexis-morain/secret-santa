@@ -12,17 +12,28 @@ export async function inscrireParticipant(
   api: Client,
   groupe: string,
   kgTexte: string,
-  { prenom, idee }: { prenom: string; idee: string },
+  {
+    prenom,
+    idee,
+    mail,
+    langue,
+    turnstile,
+  }: { prenom: string; idee: string; mail?: string; langue?: 'fr' | 'en'; turnstile: string },
 ): Promise<{ participant: string; jeton: string; privee: string }> {
   const kg = await importerCleGroupe(kgTexte)
   if (!kg) throw new Error('clé de groupe illisible')
   const paire = await genererPaireMessagerie()
   const envie = nettoyerEnvie(idee)
-  const r = await api.rejoindre(groupe, {
-    prenom: await chiffrerChamp(kg, 'prenom', prenom),
-    ...(envie && { idee: await chiffrerChamp(kg, 'idee', envie) }),
-    clePublique: paire.publique,
-  })
+  const r = await api.rejoindre(
+    groupe,
+    {
+      prenom: await chiffrerChamp(kg, 'prenom', prenom),
+      ...(envie && { idee: await chiffrerChamp(kg, 'idee', envie) }),
+      clePublique: paire.publique,
+      ...(mail && { mail, langue: langue ?? 'fr', prenomMail: prenom }),
+    },
+    turnstile,
+  )
   memoriser(localStorage, groupe, {
     ...lireSauvegarde(localStorage)[groupe],
     kg: kgTexte,

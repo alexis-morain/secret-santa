@@ -4,10 +4,11 @@ import { useTextes } from '../../i18n/contexte'
 import { cheminLangue } from '../../i18n/langue'
 import { Bouton, Champ } from '../commun/ui'
 import { PiedDePage } from '../commun/PiedDePage'
+import { Verification } from '../commun/Verification'
 import { useApi } from './contexteApi'
 import { texteErreur } from './erreurs'
 import { Explication } from './Explication'
-import { fragmentOrganisateur, fragmentPerso } from './liens'
+import { fragmentOrganisateur, fragmentPerso } from './fragments'
 import { aller } from './navigation'
 import { echeanceLocale, lireSauvegarde, memoriser } from './stockage'
 import { chiffrerEvenement } from './vue'
@@ -25,23 +26,28 @@ export function NouveauGroupe() {
   const [notes, setNotes] = useState('')
   const [maximum, setMaximum] = useState(MAX_PAR_DEFAUT)
   const [messagerie, setMessagerie] = useState(true)
+  const [jetonVerif, setJetonVerif] = useState<string | null>(null)
+  const [essaiVerif, setEssaiVerif] = useState(0)
   const [enCours, setEnCours] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
   const sauvegarde = Object.entries(lireSauvegarde(localStorage))
 
   const creer = async (e: FormEvent) => {
     e.preventDefault()
-    if (enCours) return
+    if (enCours || !jetonVerif) return
     setEnCours(true)
     setErreur(null)
     try {
       const kg = await genererCleGroupe()
       const evenement = await chiffrerEvenement(kg, { date, lieu, budget, notes })
-      const r = await api.creer({
-        evenement,
-        ...(date && { dateEvenement: date }),
-        reglages: { messagerie, maxParticipants: maximum },
-      })
+      const r = await api.creer(
+        {
+          evenement,
+          ...(date && { dateEvenement: date }),
+          reglages: { messagerie, maxParticipants: maximum },
+        },
+        jetonVerif,
+      )
       const cle = await exporterCleGroupe(kg)
       memoriser(localStorage, r.id, {
         kg: cle,
@@ -52,6 +58,9 @@ export function NouveauGroupe() {
     } catch (e) {
       setErreur(texteErreur(textes, e))
       setEnCours(false)
+      // Un jeton ne sert qu'une fois : un widget neuf pour la prochaine tentative.
+      setJetonVerif(null)
+      setEssaiVerif((n) => n + 1)
     }
   }
 
@@ -138,7 +147,8 @@ export function NouveauGroupe() {
                 {erreur}
               </p>
             )}
-            <Bouton variante="principal" type="submit" disabled={enCours}>
+            <Verification onJeton={setJetonVerif} essai={essaiVerif} />
+            <Bouton variante="principal" type="submit" disabled={enCours || !jetonVerif}>
               {enCours ? t.creation : t.creer}
             </Bouton>
           </form>

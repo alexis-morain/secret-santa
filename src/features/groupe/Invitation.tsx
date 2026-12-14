@@ -7,16 +7,19 @@ import { images } from '../commun/images'
 import { PiedDePage } from '../commun/PiedDePage'
 import { cheminLangue } from '../../i18n/langue'
 import { ErreurApi } from './api'
+import { Verification } from '../commun/Verification'
 import { useApi } from './contexteApi'
 import { texteErreur } from './erreurs'
 import { inscrireParticipant } from './inscrire'
-import { fragmentPerso, type Invitation as LienInvitation } from './liens'
+import { ChampMail } from './ChampMail'
+import { fragmentPerso } from './fragments'
+import { type Invitation as LienInvitation } from './liens'
 import { aller } from './navigation'
 import { lireSauvegarde, purger } from './stockage'
 
 type Etat =
   | { type: 'verification' }
-  | { type: 'formulaire' }
+  | { type: 'formulaire'; dateEvenement: string | null }
   | { type: 'ferme'; raison: 'tire' | 'complet' }
   | { type: 'erreur'; erreur: unknown }
 
@@ -32,6 +35,9 @@ export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
   const [etat, setEtat] = useState<Etat>({ type: 'verification' })
   const [prenom, setPrenom] = useState('')
   const [idee, setIdee] = useState('')
+  const [mail, setMail] = useState('')
+  const [jetonVerif, setJetonVerif] = useState<string | null>(null)
+  const [essaiVerif, setEssaiVerif] = useState(0)
   const [enCours, setEnCours] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
 
@@ -73,7 +79,7 @@ export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
               ? { type: 'ferme', raison: 'tire' }
               : o.complet
                 ? { type: 'ferme', raison: 'complet' }
-                : { type: 'formulaire' },
+                : { type: 'formulaire', dateEvenement: o.dateEvenement },
           )
         }
       } catch (e) {
@@ -91,11 +97,16 @@ export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
   const inscrire = async (e: FormEvent) => {
     e.preventDefault()
     const nom = nettoyerNom(prenom)
-    if (enCours || nom === '') return
+    if (enCours || nom === '' || !jetonVerif) return
     setEnCours(true)
     setErreur(null)
     try {
-      const r = await inscrireParticipant(api, groupe, kgTexte, { prenom: nom, idee })
+      const r = await inscrireParticipant(api, groupe, kgTexte, {
+        prenom: nom,
+        idee,
+        ...(mail.trim() && { mail: mail.trim(), langue: textes.langue }),
+        turnstile: jetonVerif,
+      })
       aller(fragmentPerso({ groupe, kg: kgTexte, ...r, participant: r.participant }))
     } catch (e) {
       if (e instanceof ErreurApi && (e.code === 'deja-tire' || e.code === 'complet')) {
@@ -104,6 +115,8 @@ export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
         setErreur(texteErreur(textes, e))
       }
       setEnCours(false)
+      setJetonVerif(null)
+      setEssaiVerif((n) => n + 1)
     }
   }
 
@@ -158,12 +171,14 @@ export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
                       />
                     )}
                   </Champ>
+                  <ChampMail valeur={mail} onChange={setMail} dateEvenement={etat.dateEvenement} />
                   {erreur && (
                     <p className="message-erreur" role="alert">
                       {erreur}
                     </p>
                   )}
-                  <Bouton variante="principal" type="submit" disabled={enCours}>
+                  <Verification onJeton={setJetonVerif} essai={essaiVerif} />
+                  <Bouton variante="principal" type="submit" disabled={enCours || !jetonVerif}>
                     {enCours ? t.inscription : t.jeMInscris}
                   </Bouton>
                 </form>

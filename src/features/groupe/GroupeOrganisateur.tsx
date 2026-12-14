@@ -10,16 +10,14 @@ import { InfosEvenement } from '../commun/InfosEvenement'
 import { adresseLien } from '../commun/adresses'
 import { Exclusions } from '../organisateur/Exclusions'
 import { lienSms, lienWhatsApp } from '../organisateur/partage'
+import { Verification } from '../commun/Verification'
 import { useApi } from './contexteApi'
 import { EtatChargement } from './EtatChargement'
 import { texteErreur } from './erreurs'
+import { ChampMail } from './ChampMail'
 import { inscrireParticipant } from './inscrire'
-import {
-  fragmentInvitation,
-  fragmentOrganisateur,
-  fragmentPerso,
-  type IdentifiantsOrganisateur,
-} from './liens'
+import { fragmentInvitation, fragmentOrganisateur, fragmentPerso } from './fragments'
+import { type IdentifiantsOrganisateur } from './liens'
 import { LienGarde } from './LienGarde'
 import { aller } from './navigation'
 import { lireSauvegarde, memoriser, oublier } from './stockage'
@@ -41,10 +39,13 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
     recharger,
   } = useVueGroupe(groupe, jeton, kgTexte, 'organisateur')
   const [exclusionsIds, setExclusionsIds] = useState<Exclusion[]>([])
+  const [jetonVerif, setJetonVerif] = useState<string | null>(null)
+  const [essaiVerif, setEssaiVerif] = useState(0)
   const [erreur, setErreur] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
   const [prenom, setPrenom] = useState('')
   const [idee, setIdee] = useState('')
+  const [mail, setMail] = useState('')
 
   // Un lien d'organisateur ouvert dans un autre navigateur est aussi gardé ici.
   useEffect(() => {
@@ -122,11 +123,21 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
   const inscrireMoi = async (e: FormEvent) => {
     e.preventDefault()
     const nom = nettoyerNom(prenom)
-    if (nom === '') return
+    if (nom === '' || !jetonVerif) return
+    const verif = jetonVerif
+    // Un jeton ne sert qu'une fois : un widget neuf pour la prochaine inscription.
+    setJetonVerif(null)
+    setEssaiVerif((n) => n + 1)
     await agir(async () => {
-      await inscrireParticipant(api, groupe, kgTexte, { prenom: nom, idee })
+      await inscrireParticipant(api, groupe, kgTexte, {
+        prenom: nom,
+        idee,
+        ...(mail.trim() && { mail: mail.trim(), langue: textes.langue }),
+        turnstile: verif,
+      })
       setPrenom('')
       setIdee('')
+      setMail('')
     })
   }
 
@@ -265,7 +276,9 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
                     />
                   )}
                 </Champ>
-                <Bouton variante="secondaire" type="submit" disabled={enCours}>
+                <ChampMail valeur={mail} onChange={setMail} dateEvenement={vue.dateEvenement} />
+                <Verification onJeton={setJetonVerif} essai={essaiVerif} />
+                <Bouton variante="secondaire" type="submit" disabled={enCours || !jetonVerif}>
                   {t.jeMInscris}
                 </Bouton>
               </form>

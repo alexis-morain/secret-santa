@@ -36,6 +36,7 @@ interface Appel {
 async function appeler(methode: string, chemin: string, options: Appel = {}) {
   compteurIp += 1
   const en: Record<string, string> = {
+    'X-Turnstile': 'bon',
     'CF-Connecting-IP':
       options.ip ?? `10.${(compteurIp >> 16) & 255}.${(compteurIp >> 8) & 255}.${compteurIp & 255}`,
   }
@@ -760,8 +761,9 @@ describe('entrées', () => {
 })
 
 describe('effacement', () => {
-  it('planifie l’alarme 30 jours après l’événement', async () => {
-    const date = dans(10)
+  it('planifie l’effacement 30 jours après l’événement quand aucun rappel n’est à venir', async () => {
+    // Les rappels J-7 et J-1 sont passés (événement aujourd'hui) : la première alarme est l'effacement.
+    const date = dans(0)
     const c = await creer({}, date)
     const stub = env.GROUPES.getByName(c.groupe)
     const alarme = await runInDurableObject(stub, (_i, etat) => etat.storage.getAlarm())
@@ -777,9 +779,10 @@ describe('effacement', () => {
     expect(alarme).toBeLessThan(Date.now() + 90 * JOUR + 1000)
   })
 
-  it('efface tout quand l’alarme sonne', async () => {
+  it('efface tout quand l’alarme sonne après l’échéance', async () => {
     const c = await groupeTire()
     const stub = env.GROUPES.getByName(c.groupe)
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 45 * JOUR })
     expect(await runDurableObjectAlarm(stub)).toBe(true)
     expect((await appeler('GET', `/groupes/${c.groupe}`, { jeton: c.organisateur })).statut).toBe(
       404,
@@ -874,7 +877,13 @@ describe('qui suis-je', () => {
   it('dit à l’organisateur qu’il l’est, sans id', async () => {
     const c = await groupeDe(['A', 'B'])
     const r = await appeler('GET', `/groupes/${c.groupe}`, { jeton: c.organisateur })
-    expect(r.json.moi).toEqual({ id: null, organisateur: true, derniers: null })
+    expect(r.json.moi).toEqual({
+      id: null,
+      organisateur: true,
+      derniers: null,
+      rappel: false,
+      rappelEnAttente: false,
+    })
   })
 
   it('donne à un participant son id et le dernier numéro de ses deux fils', async () => {
@@ -885,6 +894,8 @@ describe('qui suis-je', () => {
       id: a.id,
       organisateur: false,
       derniers: { donne: 0, recu: 0 },
+      rappel: false,
+      rappelEnAttente: false,
     })
 
     const f = await filDe(c, a)
@@ -1133,15 +1144,15 @@ describe('ouverture des inscriptions (sans jeton)', () => {
     const c = await creer({ maxParticipants: 3 })
     const ouvert = await appeler('GET', `/groupes/${c.groupe}/ouverture`)
     expect(ouvert.statut).toBe(200)
-    expect(ouvert.json).toEqual({ tire: false, complet: false })
+    expect(ouvert.json).toMatchObject({ tire: false, complet: false })
 
     for (const nom of ['A', 'B', 'C']) await rejoindre(c, nom)
     const complet = await appeler('GET', `/groupes/${c.groupe}/ouverture`)
-    expect(complet.json).toEqual({ tire: false, complet: true })
+    expect(complet.json).toMatchObject({ tire: false, complet: true })
 
     await appeler('POST', `/groupes/${c.groupe}/tirage`, { jeton: c.organisateur })
     const tire = await appeler('GET', `/groupes/${c.groupe}/ouverture`)
-    expect(tire.json).toEqual({ tire: true, complet: true })
+    expect(tire.json).toMatchObject({ tire: true, complet: true })
     expect(tire.texte).not.toContain('participants')
   })
 
@@ -1160,6 +1171,7 @@ describe('alarme d’effacement du groupe', () => {
     const resultat = await runInDurableObject(stub, async (instance, etat) => {
       vi.spyOn(etat.storage, 'setAlarm').mockRejectedValue(new Error('alarme refusée'))
       return instance.creer({
+        id: 'DDDDDDDDDDDDDDDDDDDDDD',
         empreinteOrganisateur: 'e'.repeat(64),
         evenement: 'A'.repeat(40),
         dateEvenement: null,

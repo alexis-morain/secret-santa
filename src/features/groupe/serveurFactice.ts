@@ -31,6 +31,8 @@ export function creerServeurFactice() {
       idee: string | null
       clePublique: string
       cible: string | null
+      mail: string | null
+      confirme: boolean
     }[],
     exclusions: [] as Exclusions,
     fils: new Map<string, { cleSanta: string; messages: MessageBrut[] }>(),
@@ -48,15 +50,17 @@ export function creerServeurFactice() {
     cible ? (g.fils.get(cible)?.messages.at(-1)?.n ?? 0) : 0
 
   const client: Client = {
-    creer: async (corps) => {
+    creer: async (corps, turnstile) => {
       note('creer', corps)
+      note('turnstile', turnstile)
       g.evenement = corps.evenement
       g.dateEvenement = corps.dateEvenement ?? null
       g.reglages = corps.reglages
       return { id: g.id, jetonOrganisateur: g.organisateur }
     },
-    rejoindre: async (_groupe, corps) => {
+    rejoindre: async (_groupe, corps, turnstile) => {
       note('rejoindre', corps)
+      note('turnstile', turnstile)
       if (g.tire) throw new ErreurApi(409, 'deja-tire')
       if (g.participants.length >= g.reglages.maxParticipants) throw new ErreurApi(409, 'complet')
       compteur += 1
@@ -66,6 +70,8 @@ export function creerServeurFactice() {
         prenom: corps.prenom,
         idee: corps.idee ?? null,
         clePublique: corps.clePublique,
+        mail: corps.mail ?? null,
+        confirme: false,
         cible: null,
       }
       g.participants.push(p)
@@ -74,6 +80,7 @@ export function creerServeurFactice() {
     ouverture: async () => ({
       tire: g.tire,
       complet: g.participants.length >= g.reglages.maxParticipants,
+      dateEvenement: g.dateEvenement,
     }),
     etat: async (_groupe, jeton) => {
       exigerMembre(jeton)
@@ -94,9 +101,39 @@ export function creerServeurFactice() {
           id: moi?.id ?? null,
           organisateur: jeton === g.organisateur,
           derniers: moi ? { donne: dernier(moi.cible), recu: dernier(moi.id) } : null,
+          rappel: moi?.mail != null && moi.confirme,
+          rappelEnAttente: moi?.mail != null && !moi.confirme,
         },
       }
       return etat
+    },
+    modifierMail: async (_groupe, jeton, { mail, langue }, turnstile) => {
+      note('mail', { mail, langue })
+      note('turnstile', turnstile)
+      const p = participant(jeton)
+      if (!p) throw new ErreurApi(401, 'jeton')
+      p.mail = mail
+      p.confirme = false
+      return { ok: true }
+    },
+    retirerMail: async (_groupe, jeton) => {
+      const p = participant(jeton)
+      if (!p) throw new ErreurApi(401, 'jeton')
+      p.mail = null
+      return null
+    },
+    confirmerRappel: async (_groupe, id, secret) => {
+      note('confirmer', { id, secret })
+      const p = g.participants.find((x) => x.id === id)
+      if (!p || !p.mail) throw new ErreurApi(401, 'jeton')
+      p.confirme = true
+      return null
+    },
+    desabonnerRappel: async (_groupe, id, secret) => {
+      note('desabonner', { id, secret })
+      const p = g.participants.find((x) => x.id === id)
+      if (p) p.mail = null
+      return null
     },
     modifierIdee: async (_groupe, jeton, idee) => {
       note('idee', idee)

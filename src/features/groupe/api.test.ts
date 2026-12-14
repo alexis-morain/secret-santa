@@ -52,3 +52,27 @@ describe('client de l’API', () => {
     })
   })
 })
+
+describe('jeton Turnstile', () => {
+  it('part dans l’en-tête X-Turnstile pour la création, l’inscription et l’adresse mail', async () => {
+    const appel = vi.fn<(u: string, i: RequestInit) => Promise<Response>>(async () =>
+      reponse(201, { id: 'x', jetonOrganisateur: 'y', participant: 'p', jeton: 'j', ok: true }),
+    )
+    const api = creerClient(appel, '/api')
+    await api.creer({ evenement: 'e', reglages: { messagerie: true, maxParticipants: 5 } }, 'T1')
+    await api.rejoindre('G'.repeat(22), { prenom: 'p', clePublique: 'c' }, 'T2')
+    await api.modifierMail('G'.repeat(22), 'jeton', { mail: 'a@b.fr', langue: 'fr' }, 'T3')
+    const jetons = appel.mock.calls.map((c) =>
+      new Headers((c[1] as RequestInit).headers).get('X-Turnstile'),
+    )
+    expect(jetons).toEqual(['T1', 'T2', 'T3'])
+  })
+
+  it('n’en envoie pas pour les autres appels', async () => {
+    const appel = vi.fn().mockResolvedValue(reponse(200, { ok: true }))
+    await creerClient(appel, '/api').modifierIdee('G'.repeat(22), 'jeton', 'chiffre')
+    expect(new Headers((appel.mock.calls[0]?.[1] as RequestInit).headers).has('X-Turnstile')).toBe(
+      false,
+    )
+  })
+})

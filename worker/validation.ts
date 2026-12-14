@@ -119,3 +119,24 @@ export function dateEvenement(valeur: unknown, maintenant: number): string {
   if (debut > maintenant + BORNES.joursAvantEvenementMax * JOUR) return refuser()
   return valeur
 }
+
+/**
+ * Une adresse mail : une seule, sans espace ni saut de ligne (pas d'injection d'en-têtes),
+ * de 254 caractères au plus. Rien de plus fin : le serveur de Resend et le destinataire tranchent.
+ */
+export function adresseMail(valeur: unknown): string {
+  if (typeof valeur !== 'string' || valeur.length > 254) return refuser()
+  if (!/^[^\s@<>"',;:\\()[\]]+@[^\s@<>"',;:\\()[\]]+\.[^\s@<>"',;:\\()[\]]+$/.test(valeur))
+    return refuser()
+  return valeur
+}
+
+export function langueMail(valeur: unknown): 'fr' | 'en' {
+  return valeur === 'fr' || valeur === 'en' ? valeur : refuser()
+}
+
+/** Le prénom de l'inscrit pour le seul mail de confirmation : du texte court, jamais gardé. */
+export function prenomPourMail(valeur: unknown): string {
+  if (typeof valeur !== 'string' || valeur.length > 80) return refuser()
+  return valeur
+}

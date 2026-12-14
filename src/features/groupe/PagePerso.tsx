@@ -12,11 +12,13 @@ import { adresseLien } from '../commun/adresses'
 import { images } from '../commun/images'
 import { useApi } from './contexteApi'
 import { texteErreur } from './erreurs'
-import { fragmentOrganisateur, fragmentPerso, type IdentifiantsParticipant } from './liens'
+import { fragmentOrganisateur, fragmentPerso } from './fragments'
+import { type IdentifiantsParticipant } from './liens'
 import { LienGarde } from './LienGarde'
 import { aller } from './navigation'
 import { EtatChargement } from './EtatChargement'
 import { Messagerie } from './Messagerie'
+import { RappelsMail } from './RappelsMail'
 import { lireSauvegarde, memoriser, oublier } from './stockage'
 import { useVueGroupe } from './useVueGroupe'
 
@@ -209,6 +211,16 @@ export function PagePerso(creds: IdentifiantsParticipant) {
               </p>
             )}
           </form>
+
+          <RappelsMail
+            groupe={groupe}
+            jeton={jeton}
+            actif={vue.moi.rappel}
+            enAttente={vue.moi.rappelEnAttente}
+            dateEvenement={vue.dateEvenement}
+            prenom={moi?.prenom ?? null}
+            onChange={() => void recharger()}
+          />
 
           <section className="bloc" aria-labelledby="titre-lien-perso">
             <h2 id="titre-lien-perso">{t.lienPersoTitre}</h2>

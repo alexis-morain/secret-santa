@@ -16,6 +16,12 @@ const GroupeOrganisateur = lazy(() =>
 const Invitation = lazy(() =>
   import('./features/groupe/Invitation').then((m) => ({ default: m.Invitation })),
 )
+const Confirmation = lazy(() =>
+  import('./features/groupe/Confirmation').then((m) => ({ default: m.Confirmation })),
+)
+const Desinscription = lazy(() =>
+  import('./features/groupe/Desinscription').then((m) => ({ default: m.Desinscription })),
+)
 const NouveauGroupe = lazy(() =>
   import('./features/groupe/NouveauGroupe').then((m) => ({ default: m.NouveauGroupe })),
 )
@@ -63,6 +69,10 @@ export default function App() {
     if (lien) return <Revelation lien={lien} />
     // « key » : un autre groupe ou un autre rôle repart d'un écran neuf.
     switch (lienGroupe?.type) {
+      case 'confirmation':
+        return <Confirmation key={lienGroupe.participant} {...lienGroupe} />
+      case 'rappel':
+        return <Desinscription key={lienGroupe.participant} {...lienGroupe} />
       case 'invitation':
         return <Invitation key={lienGroupe.groupe} {...lienGroupe} />
       case 'perso':

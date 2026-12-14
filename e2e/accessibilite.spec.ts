@@ -65,5 +65,6 @@ test('tout le parcours se fait au clavier', async ({ page, browserName, isMobile
   }
   await expect(lancer).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: /Tirage prêt/ })).toBeVisible()
+  // Turnstile se charge d'abord (réseau) : jusqu'à 8 s avant le repli sur les liens longs.
+  await expect(page.getByRole('heading', { name: /Tirage prêt/ })).toBeVisible({ timeout: 20_000 })
 })

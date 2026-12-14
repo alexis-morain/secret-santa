@@ -22,6 +22,7 @@ interface Appel {
 async function appeler(methode: string, chemin: string, o: Appel = {}) {
   compteurIp += 1
   const entetes: Record<string, string> = {
+    'X-Turnstile': 'bon',
     'CF-Connecting-IP': o.ip ?? `10.1.${(compteurIp >> 8) & 255}.${compteurIp & 255}`,
   }
   if (o.jeton) entetes.Authorization = `Bearer ${o.jeton}`

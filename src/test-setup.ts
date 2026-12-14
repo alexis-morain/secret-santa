@@ -1,6 +1,21 @@
 import '@testing-library/jest-dom/vitest'
-import { afterEach } from 'vitest'
+import { afterEach, vi } from 'vitest'
 import { cleanup, configure } from '@testing-library/react'
+
+// Pas de script Cloudflare dans les tests : le widget anti-robot rend aussitôt un jeton.
+// (Le module lui-même est testé dans commun/turnstile.test.ts, qui garde `creerVerificateur`.)
+vi.mock('./features/commun/turnstile', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./features/commun/turnstile')>()),
+  verificateurTurnstile: {
+    monter: (_el: HTMLElement, r: { jeton: (t: string) => void }) => {
+      const t = setTimeout(() => r.jeton('jeton-de-test'), 0)
+      return () => clearTimeout(t)
+    },
+    jetonDiscret: async () => 'jeton-de-test',
+  },
+}))
+
+vi.mock('./features/commun/apresInteraction', () => ({ apresInteraction: async () => {} }))
 
 // Chiffrement et rendus asynchrones : une machine chargée ne doit pas faire échouer un test.
 configure({ asyncUtilTimeout: 5000 })

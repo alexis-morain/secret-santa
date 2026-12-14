@@ -73,6 +73,51 @@ Le navigateur garde aussi ces valeurs dans son stockage local. La clé éphémè
 du fil « à ma cible » n'existe que dans le navigateur où le Santa a écrit : ouvrir
 le lien personnel ailleurs ne rouvre pas ce fil (l'interface le dit).
 
+## Rappels par mail (mode inscription)
+
+Un mail 7 jours avant et la veille de l'événement, vers 9 h à Paris, pour ceux qui le demandent et
+**confirment leur adresse**, via Resend (domaine vérifié `santa.morain.fr`).
+
+- **Adresse facultative**, saisie par l'inscrit lui-même (à l'inscription, ou plus tard sur sa page
+  personnelle), jamais par l'organisateur. Elle est gardée **en clair** dans la base du groupe,
+  seulement parce que le serveur doit pouvoir envoyer le mail. Elle n'est jamais renvoyée par l'API
+  (l'état dit seulement `rappel` et `rappelEnAttente`).
+- **Double opt-in** : à la saisie, un mail de confirmation part (« confirmes-tu les rappels du Secret
+  Santa de <prénom> ? ») avec un seul lien `/#c.<groupe>.<participant>.<secret>`. Il ne contient ni
+  cible, ni lien personnel, ni lien de groupe. Le prénom, en clair, ne sert qu'à ce mail
+  (`prenomMail`, nettoyé, jamais stocké). Tant que l'adresse n'est pas confirmée, aucun rappel ne
+  part ; non confirmée, elle est effacée au bout de 48 h (alarme). La page `#c.` ne fait rien à
+  l'ouverture, un clic confirme (`POST /groupes/:g/confirmations/:participant/:secret`, secret
+  consommé).
+- **Une adresse par groupe** (index unique sur l'adresse en minuscules) : refus clair `409
+mail-deja-utilise`.
+- **Plafond global par adresse** : au plus 3 mails de confirmation par adresse et par 24 h, tous
+  groupes confondus. Un Durable Object central (`Adresses`) ne garde que des empreintes SHA-256 salées
+  (secret Worker `SEL_ADRESSES`, sinon une constante) et l'heure d'envoi, effacées après 24 h.
+- **Le mail de rappel ne contient aucun secret** : ni prénom, ni cible, ni lien personnel. Il donne la
+  date, renvoie vers le lien personnel que l'inscrit a gardé, et porte un lien de désinscription. Si le
+  tirage n'est pas fait, il le dit (« ton organisateur va le lancer »). Aucun `Reply-To`, et la ligne
+  « ne réponds pas à ce mail ».
+- **Désinscription en un clic** : un secret propre à chaque adresse (`jeton_rappel`, qui ne sert qu'à
+  cela), `/#r.<groupe>.<participant>.<secret>` puis `POST /groupes/:g/rappels/:participant/:secret`.
+  `List-Unsubscribe` (RFC 8058, un `POST`) pour les messageries. Secrets comparés en temps constant.
+- **Alarme du Durable Object** : une seule alarme (`worker/rappels.ts`). Elle sonne au plus proche de :
+  prochain rappel (9 h à Paris, heure d'été comprise), expiration d'une adresse non confirmée,
+  effacement du groupe. Un envoi raté est retenté une heure plus tard, trois fois au plus. Après le
+  dernier rappel (J-1 envoyé ou abandonné), **toutes les adresses sont effacées**, sans attendre J+30.
+- **Date modifiée** (`PUT /groupes/:g/evenement`, organisateur) : échéances et alarme recalculées, les
+  rappels déjà envoyés pour l'ancienne date se renvoient pour la nouvelle ; date retirée : plus de
+  rappel, adresses effacées. Sans date, ou événement trop proche : l'interface n'offre pas le champ et
+  le dit, le serveur refuse (`409 sans-rappel`).
+- **Limites** : 5 changements d'adresse par minute, par groupe et par adresse IP ; 10 confirmations et
+  10 désinscriptions par minute et par adresse IP ; adresse de 254 caractères au plus, sans espace ni
+  saut de ligne (pas d'injection d'en-têtes).
+- **Aucun envoi réel hors production** : la clé Resend (`RESEND_API_KEY`) est un secret Wrangler. Sans
+  elle (local, tests), le client « sans envoi » journalise sans adresse ni texte ; les tests injectent
+  un faux client.
+- **Ce que Resend et l'opérateur voient** : l'adresse du destinataire, l'heure et le texte du mail. Pas
+  de cible. Resend garde ses traces d'envoi 30 jours.
+
 ## Chiffrement
 
 - Champs : AES-GCM 256, vecteur de 12 octets neuf à chaque chiffrement, données
@@ -212,6 +257,27 @@ mode soirée.
 peut donc ouvrir tous les liens, comme avant. Le serveur peut refuser ou supprimer un texte,
 ce qui rend un lien « expiré », mais il ne peut ni le lire, ni en fabriquer un, ni échanger deux
 textes (chaque clé n'ouvre que le sien). Sa propre base ne dévoile ni prénom ni paire.
+
+## Anti-robots (Turnstile)
+
+- Quatre actions exigent un jeton Turnstile, dans l'en-tête `X-Turnstile` : `POST /groupes`,
+  `POST /groupes/:g/participants`, `PUT /groupes/:g/moi/mail` (qui envoie un mail de confirmation) et
+  `POST /tirages`. Le Worker le valide par siteverify
+  (`https://challenges.cloudflare.com/turnstile/v0/siteverify`) avec le secret `TURNSTILE_SECRET` et
+  l'adresse IP du visiteur (`remoteip`). Jeton absent ou refusé : `403 verification-echouee`.
+  Cloudflare injoignable : `503 verification-indisponible`. Secret absent : 500 générique, jamais un
+  accès libre. La limitation de débit passe avant, la vérification avant toute lecture du corps.
+- Lire, se désinscrire, confirmer, tirer, écrire un message : aucun jeton.
+- Le navigateur obtient la clé publique du widget par `GET /api/config` (une variable du Worker, qui
+  change en dev sans reconstruire le site). Le script `api.js` n'est chargé qu'à l'affichage d'un
+  formulaire qui l'exige, ou au moment de publier un tirage ; jamais à l'accueil ni à l'ouverture d'un
+  lien. Pour un tirage, un échec de Turnstile (script bloqué, délai de 8 s, refus) ne bloque rien :
+  les liens longs `#1.` prennent le relais, comme quand le serveur est injoignable. Les autres actions
+  affichent un message clair et gardent leur bouton inactif.
+- CSP : seules les directives `script-src`, `frame-src` et `connect-src` s'ouvrent, et seulement à
+  `https://challenges.cloudflare.com` (`config/_headers`, vérifié par `outils/enTetes.test.ts`).
+- Le sel des empreintes d'adresses (`SEL_ADRESSES`) est un secret obligatoire, sans valeur de repli.
+- Le journal d'erreur interne ne contient aucun détail de l'erreur.
 
 ## Garde-fous de l'API
 

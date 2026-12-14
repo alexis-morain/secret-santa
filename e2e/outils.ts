@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 
-export const ACCUEIL = process.env.E2E_URL ?? 'http://localhost:4173/secretsanta/'
+export const ACCUEIL =
+  process.env.E2E_URL ?? `http://localhost:${process.env.E2E_PORT ?? '4173'}/secretsanta/`
 
 export interface Groupe {
   noms: string[]
@@ -26,7 +27,8 @@ export async function tirer(page: Page, { noms, couples = [], lieu, budget }: Gr
     await page.getByRole('button', { name: 'Ajouter l’exclusion' }).click()
   }
   await page.getByRole('button', { name: /Lancer le tirage/ }).click()
-  await expect(page.getByRole('heading', { name: /Tirage prêt/ })).toBeVisible()
+  // Turnstile se charge d'abord (réseau) : jusqu'à 8 s avant le repli sur les liens longs.
+  await expect(page.getByRole('heading', { name: /Tirage prêt/ })).toBeVisible({ timeout: 20_000 })
 }
 
 /** Le lien de chacun, lu dans son bouton WhatsApp (marche sur tous les navigateurs). */

@@ -1,6 +1,9 @@
 import { DurableObject } from 'cloudflare:workers'
 import { hasardCrypto } from '../src/domain/hasard'
 import { tirer } from '../src/domain/tirage'
+import { rappelsPossibles } from '../src/domain/rappels'
+import { DELAI_CONFIRMATION, MoteurRappels, type LangueMail } from './rappels'
+import { egalEnTempsConstant } from './comparer'
 import { BORNES } from './validation'
 
 /**
@@ -38,6 +41,10 @@ export type CodeEchec =
   | 'fil-vide'
   | 'fil-plein'
   | 'alarme'
+  | 'mail-deja-utilise'
+  | 'sans-rappel'
+  | 'envoi-impossible'
+  | 'expire'
 
 export type Echec = { ok: false; code: CodeEchec; raison?: string }
 
@@ -62,6 +69,7 @@ type LigneGroupe = {
   jeton_organisateur: string
   cree_le: number
   tire: number
+  id_groupe: string | null
 }
 
 type LigneParticipant = {
@@ -71,6 +79,13 @@ type LigneParticipant = {
   idee: string | null
   cle_publique: string
   cible: string | null
+  mail: string | null
+  mail_cle: string | null
+  mail_confirme: number
+  mail_demande_le: number | null
+  langue: string | null
+  jeton_rappel: string | null
+  jeton_confirmation: string | null
 }
 
 /**
@@ -80,6 +95,7 @@ type LigneParticipant = {
  */
 export class Groupe extends DurableObject<Env> {
   private sql = this.ctx.storage.sql
+  private rappels = new MoteurRappels(this.ctx, this.env)
 
   // Le schéma n'est créé qu'à la création du groupe : sonder un id inconnu n'écrit rien.
   private existe(): boolean {
@@ -90,8 +106,39 @@ export class Groupe extends DurableObject<Env> {
     )
   }
 
+  private schemaAJour = false
+
+  /** Un groupe créé avant les rappels reçoit les colonnes et tables qui lui manquent. */
+  private assurerSchema(): void {
+    if (this.schemaAJour) return
+    const colonnes = (table: string) =>
+      this.sql
+        .exec<{ name: string }>(`SELECT name FROM pragma_table_info('${table}')`)
+        .toArray()
+        .map((c) => c.name)
+    const aAjouter = [
+      ['mail', 'TEXT'],
+      ['mail_cle', 'TEXT'],
+      ['mail_confirme', 'INTEGER NOT NULL DEFAULT 0'],
+      ['mail_demande_le', 'INTEGER'],
+      ['langue', 'TEXT'],
+      ['jeton_rappel', 'TEXT'],
+      ['jeton_confirmation', 'TEXT'],
+    ] as const
+    for (const [c, type] of aAjouter) {
+      if (!colonnes('participants').includes(c))
+        this.sql.exec(`ALTER TABLE participants ADD COLUMN ${c} ${type}`)
+    }
+    if (!colonnes('groupe').includes('id_groupe'))
+      this.sql.exec('ALTER TABLE groupe ADD COLUMN id_groupe TEXT')
+    this.sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS mail_unique ON participants (mail_cle)')
+    this.rappels.creerTables()
+    this.schemaAJour = true
+  }
+
   private groupe(): LigneGroupe | null {
     if (!this.existe()) return null
+    this.assurerSchema()
     return this.sql.exec<LigneGroupe>('SELECT * FROM groupe').toArray()[0] ?? null
   }
 
@@ -101,6 +148,18 @@ export class Groupe extends DurableObject<Env> {
         .exec<LigneParticipant>('SELECT * FROM participants WHERE jeton = ?', empreinte)
         .toArray()[0] ?? null
     )
+  }
+
+  /** Quand le groupe est effacé : 30 jours après l'événement, ou 90 jours après la création sans date. */
+  private echeanceEffacement(dateEvenement: string | null, creeLe: number): number {
+    return dateEvenement === null
+      ? creeLe + EFFACEMENT_SANS_DATE
+      : Date.parse(`${dateEvenement}T00:00:00Z`) + EFFACEMENT_APRES_EVENEMENT
+  }
+
+  /** Quand ce groupe est effacé, selon sa date d'événement actuelle. */
+  private effacementDe(g: LigneGroupe): number {
+    return this.echeanceEffacement(g.date_evenement, g.cree_le)
   }
 
   /** Le jour de l'événement est passé : plus de changement possible. */
@@ -123,6 +182,8 @@ export class Groupe extends DurableObject<Env> {
   }
 
   async creer(p: {
+    /** Id du groupe (nom de l'objet) : sert aux adresses de désinscription des rappels. */
+    id: string
     empreinteOrganisateur: string
     evenement: string
     dateEvenement: string | null
@@ -139,7 +200,8 @@ export class Groupe extends DurableObject<Env> {
           reglages TEXT NOT NULL,
           jeton_organisateur TEXT NOT NULL,
           cree_le INTEGER NOT NULL,
-          tire INTEGER NOT NULL DEFAULT 0
+          tire INTEGER NOT NULL DEFAULT 0,
+          id_groupe TEXT
         )`)
       this.sql.exec(`
         CREATE TABLE participants (
@@ -149,8 +211,16 @@ export class Groupe extends DurableObject<Env> {
           idee TEXT,
           cle_publique TEXT NOT NULL,
           cible TEXT,
-          cree_le INTEGER NOT NULL
+          cree_le INTEGER NOT NULL,
+          mail TEXT,
+          mail_cle TEXT,
+          mail_confirme INTEGER NOT NULL DEFAULT 0,
+          mail_demande_le INTEGER,
+          langue TEXT,
+          jeton_rappel TEXT,
+          jeton_confirmation TEXT
         )`)
+      this.sql.exec('CREATE UNIQUE INDEX mail_unique ON participants (mail_cle)')
       this.sql.exec(`
         CREATE TABLE exclusions (
           de TEXT NOT NULL,
@@ -171,22 +241,22 @@ export class Groupe extends DurableObject<Env> {
           cree_le INTEGER NOT NULL,
           PRIMARY KEY (cible, n)
         )`)
+      this.rappels.creerTables()
+      this.rappels.programmer(p.dateEvenement, maintenant)
       this.sql.exec(
-        'INSERT INTO groupe (cle, evenement, date_evenement, reglages, jeton_organisateur, cree_le) VALUES (1, ?, ?, ?, ?, ?)',
+        'INSERT INTO groupe (cle, evenement, date_evenement, reglages, jeton_organisateur, cree_le, id_groupe) VALUES (1, ?, ?, ?, ?, ?, ?)',
         p.evenement,
         p.dateEvenement,
         JSON.stringify(p.reglages),
         p.empreinteOrganisateur,
         maintenant,
+        p.id,
       )
     })
-    const echeance =
-      p.dateEvenement === null
-        ? maintenant + EFFACEMENT_SANS_DATE
-        : Date.parse(`${p.dateEvenement}T00:00:00Z`) + EFFACEMENT_APRES_EVENEMENT
     // Jamais de groupe sans date d'effacement : si l'alarme ne se pose pas, rien n'est gardé.
     try {
-      await this.ctx.storage.setAlarm(echeance)
+      // La première alarme : un rappel à venir, sinon l'effacement.
+      await this.rappels.reprogrammerAlarme(this.echeanceEffacement(p.dateEvenement, maintenant))
     } catch {
       await this.ctx.storage.deleteAll()
       return echec('alarme')
@@ -194,27 +264,87 @@ export class Groupe extends DurableObject<Env> {
     return { ok: true }
   }
 
-  rejoindre(p: {
+  /**
+   * L'adresse des rappels est-elle acceptable pour ce groupe ? Il faut qu'il reste un rappel à
+   * envoyer (une date d'événement assez lointaine) et que personne d'autre dans le groupe n'ait
+   * déjà cette adresse. `exclure` : l'inscrit qui la redonne lui-même.
+   */
+  private verifierMail(g: LigneGroupe, mail: string, exclure: string | null): Resultat {
+    if (rappelsPossibles(g.date_evenement, Date.now()).aucun) return echec('sans-rappel')
+    const pris = this.sql
+      .exec<{ id: string }>(
+        'SELECT id FROM participants WHERE mail_cle = ?',
+        mail.trim().toLowerCase(),
+      )
+      .toArray()[0]
+    if (pris && pris.id !== exclure) return echec('mail-deja-utilise')
+    return { ok: true }
+  }
+
+  /** Avant d'envoyer un mail de confirmation (et de compter ce mail dans le plafond global). */
+  pretPourMail(mail: string, empreinte: string | null): Resultat {
+    const g = this.groupe()
+    if (!g) return echec('introuvable')
+    const moi = empreinte === null ? null : this.participant(empreinte)
+    return this.verifierMail(g, mail, moi?.id ?? null)
+  }
+
+  async rejoindre(p: {
     id: string
     empreinte: string
     prenom: string
     idee: string | null
     clePublique: string
-  }): Resultat {
+    mail: string | null
+    langue: LangueMail
+    /** Le prénom de l'inscrit, en clair, pour le seul mail de confirmation : jamais gardé. */
+    prenomMail?: string
+  }): Promise<Resultat> {
     const g = this.groupe()
     if (!g) return echec('introuvable')
     if (g.tire) return echec('deja-tire')
     const reglages = JSON.parse(g.reglages) as Reglages
     if (this.nombreParticipants() >= reglages.maxParticipants) return echec('complet')
+    if (p.mail !== null) {
+      const v = this.verifierMail(g, p.mail, null)
+      if (!v.ok) return v
+    }
+    const maintenant = Date.now()
+    const confirmation = p.mail === null ? null : this.rappels.nouveauJeton()
     this.sql.exec(
-      'INSERT INTO participants (id, jeton, prenom, idee, cle_publique, cree_le) VALUES (?, ?, ?, ?, ?, ?)',
+      `INSERT INTO participants (id, jeton, prenom, idee, cle_publique, cree_le,
+         mail, mail_cle, mail_confirme, mail_demande_le, langue, jeton_rappel, jeton_confirmation)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
       p.id,
       p.empreinte,
       p.prenom,
       p.idee,
       p.clePublique,
-      Date.now(),
+      maintenant,
+      p.mail,
+      p.mail?.trim().toLowerCase() ?? null,
+      p.mail === null ? null : maintenant,
+      p.mail === null ? null : p.langue,
+      p.mail === null ? null : this.rappels.nouveauJeton(),
+      confirmation,
     )
+    if (p.mail !== null && confirmation !== null) {
+      try {
+        await this.rappels.envoyerConfirmation({
+          groupe: g.id_groupe ?? '',
+          participant: p.id,
+          mail: p.mail,
+          langue: p.langue,
+          jetonConfirmation: confirmation,
+          ...(p.prenomMail !== undefined && { prenom: p.prenomMail }),
+        })
+      } catch {
+        // Aucune inscription à moitié faite : sans mail de confirmation, ni inscrit ni adresse.
+        this.sql.exec('DELETE FROM participants WHERE id = ?', p.id)
+        return echec('envoi-impossible')
+      }
+      await this.rappels.reprogrammerAlarme(this.effacementDe(g))
+    }
     return { ok: true }
   }
 
@@ -222,7 +352,7 @@ export class Groupe extends DurableObject<Env> {
    * Sans jeton : le groupe accepte-t-il encore des inscrits ? Quelqu'un qui ouvre une
    * invitation en retard l'apprend avant de remplir le formulaire. Rien d'autre n'est dit.
    */
-  ouverture(): Resultat<{ tire: boolean; complet: boolean }> {
+  ouverture(): Resultat<{ tire: boolean; complet: boolean; dateEvenement: string | null }> {
     const g = this.groupe()
     if (!g) return echec('introuvable')
     const reglages = JSON.parse(g.reglages) as Reglages
@@ -230,6 +360,7 @@ export class Groupe extends DurableObject<Env> {
       ok: true,
       tire: g.tire === 1,
       complet: this.nombreParticipants() >= reglages.maxParticipants,
+      dateEvenement: g.date_evenement,
     }
   }
 
@@ -263,6 +394,9 @@ export class Groupe extends DurableObject<Env> {
           derniers: moi
             ? { donne: this.dernierNumero(moi.cible), recu: this.dernierNumero(moi.id) }
             : null,
+          // L'adresse elle-même n'est jamais renvoyée : seulement le fait qu'il y en a une.
+          rappel: moi?.mail != null && moi.mail_confirme === 1,
+          rappelEnAttente: moi?.mail != null && moi.mail_confirme !== 1,
         },
       },
     }
@@ -337,6 +471,127 @@ export class Groupe extends DurableObject<Env> {
       }
       this.sql.exec('UPDATE groupe SET tire = 1')
     })
+    return { ok: true }
+  }
+
+  /**
+   * Ajoute, remplace (`mail`) ou retire (`null`) l'adresse des rappels de son porteur. Une
+   * adresse est d'abord « en attente » : un mail de confirmation part, et aucun rappel ne part
+   * tant qu'elle n'est pas confirmée (au bout de 48 h, elle est effacée).
+   */
+  async definirMail(
+    empreinte: string,
+    p: { mail: string | null; langue: LangueMail; prenom?: string },
+  ): Promise<Resultat> {
+    const g = this.groupe()
+    if (!g) return echec('introuvable')
+    const moi = this.participant(empreinte)
+    if (!moi) return echec('jeton')
+    if (p.mail === null) {
+      this.rappels.effacerAdresseDe(moi.id)
+      await this.rappels.reprogrammerAlarme(this.effacementDe(g))
+      return { ok: true }
+    }
+    const v = this.verifierMail(g, p.mail, moi.id)
+    if (!v.ok) return v
+    const confirmation = this.rappels.nouveauJeton()
+    this.sql.exec(
+      `UPDATE participants SET mail = ?, mail_cle = ?, mail_confirme = 0, mail_demande_le = ?,
+         langue = ?, jeton_rappel = ?, jeton_confirmation = ? WHERE id = ?`,
+      p.mail,
+      p.mail.trim().toLowerCase(),
+      Date.now(),
+      p.langue,
+      this.rappels.nouveauJeton(),
+      confirmation,
+      moi.id,
+    )
+    try {
+      await this.rappels.envoyerConfirmation({
+        groupe: g.id_groupe ?? '',
+        participant: moi.id,
+        mail: p.mail,
+        langue: p.langue,
+        jetonConfirmation: confirmation,
+        ...(p.prenom !== undefined && { prenom: p.prenom }),
+      })
+    } catch {
+      this.rappels.effacerAdresseDe(moi.id)
+      await this.rappels.reprogrammerAlarme(this.effacementDe(g))
+      return echec('envoi-impossible')
+    }
+    await this.rappels.reprogrammerAlarme(this.effacementDe(g))
+    return { ok: true }
+  }
+
+  /** Confirmation depuis le mail : le seul secret du mail suffit, il est consommé, et vaut 48 h. */
+  async confirmerMail(participant: string, jeton: string): Promise<Resultat> {
+    const g = this.groupe()
+    if (!g) return echec('introuvable')
+    const ligne = this.sql
+      .exec<{ jeton_confirmation: string | null; mail_demande_le: number | null }>(
+        'SELECT jeton_confirmation, mail_demande_le FROM participants WHERE id = ? AND mail IS NOT NULL',
+        participant,
+      )
+      .toArray()[0]
+    if (
+      !ligne?.jeton_confirmation ||
+      !(await egalEnTempsConstant(ligne.jeton_confirmation, jeton))
+    ) {
+      return echec('jeton')
+    }
+    if ((ligne.mail_demande_le ?? 0) + DELAI_CONFIRMATION <= Date.now()) {
+      this.rappels.effacerAdresseDe(participant)
+      await this.rappels.reprogrammerAlarme(this.effacementDe(g))
+      return echec('expire')
+    }
+    this.sql.exec(
+      'UPDATE participants SET mail_confirme = 1, jeton_confirmation = NULL WHERE id = ?',
+      participant,
+    )
+    await this.rappels.reprogrammerAlarme(this.effacementDe(g))
+    return { ok: true }
+  }
+
+  /** Désinscription depuis le mail : le seul secret du mail suffit, et il ne donne rien d'autre. */
+  async desabonner(participant: string, jeton: string): Promise<Resultat> {
+    const g = this.groupe()
+    if (!g) return echec('introuvable')
+    const ligne = this.sql
+      .exec<{ jeton_rappel: string | null }>(
+        'SELECT jeton_rappel FROM participants WHERE id = ?',
+        participant,
+      )
+      .toArray()[0]
+    if (!ligne?.jeton_rappel || !(await egalEnTempsConstant(ligne.jeton_rappel, jeton))) {
+      return echec('jeton')
+    }
+    this.rappels.effacerAdresseDe(participant)
+    await this.rappels.reprogrammerAlarme(this.effacementDe(g))
+    return { ok: true }
+  }
+
+  /**
+   * L'organisateur change les infos de l'événement, date comprise. Les rappels repartent de la
+   * nouvelle date (ceux déjà envoyés pour l'ancienne se renvoient pour la nouvelle) ; sans date,
+   * plus aucun rappel n'est possible et les adresses sont effacées.
+   */
+  async modifierEvenement(
+    empreinte: string,
+    p: { evenement: string; dateEvenement: string | null },
+  ): Promise<Resultat> {
+    const g = this.groupe()
+    if (!g) return echec('introuvable')
+    if (g.jeton_organisateur !== empreinte) return echec('jeton')
+    if (this.termine(g)) return echec('termine')
+    this.sql.exec(
+      'UPDATE groupe SET evenement = ?, date_evenement = ?',
+      p.evenement,
+      p.dateEvenement,
+    )
+    this.rappels.programmer(p.dateEvenement, Date.now())
+    if (p.dateEvenement === null) this.rappels.effacerAdresses()
+    await this.rappels.reprogrammerAlarme(this.echeanceEffacement(p.dateEvenement, g.cree_le))
     return { ok: true }
   }
 
@@ -483,8 +738,21 @@ export class Groupe extends DurableObject<Env> {
     return { ok: true }
   }
 
-  /** Effacement automatique : tout part, l'alarme comprise. */
+  /**
+   * L'alarme sert plusieurs fois : expirer les adresses non confirmées, envoyer les rappels,
+   * effacer les adresses après le dernier, puis tout effacer (voir worker/rappels.ts).
+   */
   override async alarm(): Promise<void> {
-    await this.ctx.storage.deleteAll()
+    const g = this.groupe()
+    if (!g) {
+      await this.ctx.storage.deleteAll()
+      return
+    }
+    const effacement = this.effacementDe(g)
+    if (Date.now() >= effacement) {
+      await this.ctx.storage.deleteAll()
+      return
+    }
+    await this.rappels.traiter(g, effacement)
   }
 }

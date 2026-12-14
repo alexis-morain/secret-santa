@@ -24,6 +24,26 @@ const API = `${RACINE}/secretsanta/api`
 
 let serveur: ChildProcess | undefined
 
+/**
+ * Clés de TEST de Cloudflare (jamais celles de la production) : la paire « toujours valide » pour
+ * le parcours, la paire « toujours refusée » pour le test d'échec. Posées par `--var` seulement.
+ */
+const TURNSTILE_VALIDE = {
+  sitekey: '1x00000000000000000000AA',
+  secret: '1x0000000000000000000000000000000AA',
+}
+const TURNSTILE_REFUSE = {
+  sitekey: '2x00000000000000000000AB',
+  secret: '2x0000000000000000000000000000000AA',
+}
+const varsDev = (t: typeof TURNSTILE_VALIDE) =>
+  [
+    ['TURNSTILE_SITEKEY', t.sitekey],
+    ['TURNSTILE_SECRET', t.secret],
+    ['TURNSTILE_HOTE', 'example.com'],
+    ['SEL_ADRESSES', 'sel-de-parcours'],
+  ].flatMap(([nom, valeur]) => ['--var', `${nom}:${valeur}`])
+
 async function attendrePret(processus: ChildProcess): Promise<void> {
   await new Promise<void>((resolve, reject) => {
     let journal = ''
@@ -48,6 +68,7 @@ async function appeler(methode: string, chemin: string, jeton?: string, corps?: 
   const reponse = await fetch(`${API}${chemin}`, {
     method: methode,
     headers: {
+      'X-Turnstile': 'jeton-de-parcours',
       ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}),
       ...(corps === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
@@ -61,7 +82,16 @@ describe.skipIf(!process.env.PARCOURS_LOCAL)('wrangler dev : site et API', () =>
   beforeAll(async () => {
     serveur = spawn(
       'npx',
-      ['wrangler', 'dev', '--local', '--ip', '127.0.0.1', '--port', `${PORT}`],
+      [
+        'wrangler',
+        'dev',
+        '--local',
+        '--ip',
+        '127.0.0.1',
+        '--port',
+        `${PORT}`,
+        ...varsDev(TURNSTILE_VALIDE),
+      ],
       {
         stdio: ['ignore', 'pipe', 'pipe'],
       },
@@ -82,7 +112,9 @@ describe.skipIf(!process.env.PARCOURS_LOCAL)('wrangler dev : site et API', () =>
       for (const [nom, valeur] of Object.entries(enTetesDe(regles, chemin))) {
         expect(reponse.headers.get(nom), `${chemin} ${nom}`).toBe(valeur)
       }
-      expect(reponse.headers.get('content-security-policy')).toContain("connect-src 'self'")
+      expect(reponse.headers.get('content-security-policy')).toContain(
+        "connect-src 'self' https://challenges.cloudflare.com",
+      )
     }
   })
 
@@ -187,5 +219,52 @@ describe.skipIf(!process.env.PARCOURS_LOCAL)('wrangler dev : site et API', () =>
 
     expect((await appeler('DELETE', `/tirages/${id}`, jetonSuppression)).statut).toBe(204)
     expect((await appeler('GET', `/tirages/${id}/1`)).statut).toBe(404)
+  })
+})
+
+describe.skipIf(!process.env.PARCOURS_LOCAL)('wrangler dev : Turnstile refuse', () => {
+  const PORT_REFUS = PORT + 1
+  let refus: ChildProcess | undefined
+
+  beforeAll(async () => {
+    refus = spawn(
+      'npx',
+      [
+        'wrangler',
+        'dev',
+        '--local',
+        '--ip',
+        '127.0.0.1',
+        '--port',
+        `${PORT_REFUS}`,
+        ...varsDev(TURNSTILE_REFUSE),
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'] },
+    )
+    await attendrePret(refus)
+  }, 120_000)
+
+  afterAll(() => {
+    refus?.kill('SIGTERM')
+  })
+
+  it('avec la paire « toujours refusée » : création et publication en 403, clé publique de test servie', async () => {
+    const base = `http://127.0.0.1:${PORT_REFUS}/secretsanta/api`
+    const kg = await genererCleGroupe()
+    const post = (chemin: string, corps: unknown) =>
+      fetch(`${base}${chemin}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Turnstile': 'jeton-de-parcours' },
+        body: JSON.stringify(corps),
+      })
+    const creation = await post('/groupes', {
+      evenement: await chiffrerChamp(kg, 'evenement', '{}'),
+      reglages: { messagerie: true, maxParticipants: 5 },
+    })
+    expect(creation.status).toBe(403)
+    expect(await creation.json()).toEqual({ erreur: 'verification-echouee' })
+    expect((await post('/tirages', { missions: ['x'.repeat(40)] })).status).toBe(403)
+    const config = await (await fetch(`${base}/config`)).json()
+    expect(config).toEqual({ turnstile: TURNSTILE_REFUSE.sitekey })
   })
 })

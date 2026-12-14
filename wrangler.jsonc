@@ -22,16 +22,28 @@
     "bindings": [
       { "name": "GROUPES", "class_name": "Groupe" },
       { "name": "TIRAGES", "class_name": "Tirage" },
+      { "name": "ADRESSES", "class_name": "Adresses" },
     ],
   },
   // v1 : groupes du mode inscription. v2 : tirages des liens courts. Chaque migration ne se joue qu'une fois.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Groupe"] },
     { "tag": "v2", "new_sqlite_classes": ["Tirage"] },
+    { "tag": "v3", "new_sqlite_classes": ["Adresses"] },
   ],
   // « 1 » coupe la limitation de débit (e2e locaux, où toutes les requêtes viennent de la même adresse).
   // Jamais posé en production : seul `wrangler dev --var` le change.
-  "vars": { "SANS_LIMITE_DEBIT": "0" },
+  "vars": {
+    "SANS_LIMITE_DEBIT": "0",
+    // Rappels par mail (Resend, domaine vérifié santa.morain.fr). La clé est un secret :
+    // `wrangler secret put RESEND_API_KEY`, jamais ici.
+    "MAIL_EXPEDITEUR": "Secret Santa <rappels@santa.morain.fr>",
+    "URL_PUBLIQUE": "https://alexis.morain.fr/secretsanta",
+    // Turnstile : la clé publique du widget (domaine alexis.morain.fr). Le secret et le sel des
+    // adresses sont des secrets du Worker (`wrangler secret put`), jamais ici ; en dev, `--var`.
+    "TURNSTILE_SITEKEY": "0x4AAAAAAGvkF-IiIu-LCe0Z",
+    "TURNSTILE_HOTE": "alexis.morain.fr",
+  },
   // Limitation de débit (fenêtre de 60 s). Création : par adresse ; inscription et message : par groupe et par adresse.
   "ratelimits": [
     { "name": "LIMITE_CREATION", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
@@ -44,6 +56,8 @@
     // Liens courts : publications de tirage et lectures de mission, par adresse.
     { "name": "LIMITE_TIRAGE", "namespace_id": "1004", "simple": { "limit": 10, "period": 60 } },
     { "name": "LIMITE_LECTURE", "namespace_id": "1005", "simple": { "limit": 60, "period": 60 } },
+    // Rappels : changements d'adresse mail, par groupe et par adresse.
+    { "name": "LIMITE_MAIL", "namespace_id": "1006", "simple": { "limit": 5, "period": 60 } },
   ],
   "observability": { "enabled": true },
   // Deux routes précises : seul ce chemin quitte le site vitrine (Vercel).

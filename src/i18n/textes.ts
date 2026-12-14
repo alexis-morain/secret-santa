@@ -30,7 +30,7 @@ export const fr = {
       chapo:
         'Deux façons de faire. Tu écris les prénoms toi-même : le tirage se fait dans ton navigateur, les prénoms ne partent jamais, et chaque lien court ouvre un texte chiffré que le serveur garde sans pouvoir le lire. Ou chacun s’inscrit lui-même : le serveur garde alors des données chiffrées, effacées 30 jours après l’événement.',
       nuance:
-        'Dans les deux cas, le serveur voit la date de l’événement (pour programmer l’effacement), le nombre de participants et les horaires, jamais les prénoms ni les clés. Avec l’inscription, il voit aussi qui offre à qui sous forme d’identifiants anonymes. Le mode soirée n’envoie rien de plus.',
+        'Dans les deux cas, le serveur voit la date de l’événement (pour programmer l’effacement), le nombre de participants et les horaires, jamais les prénoms ni les clés. Avec l’inscription, il voit aussi qui offre à qui sous forme d’identifiants anonymes, et garde en clair l’adresse mail de ceux qui demandent un rappel. Le mode soirée n’envoie rien de plus.',
       nuanceSuite: 'Tous les détails sont sur la page [Confidentialité](#confidentialite).',
       avant: 'Pour toi, qui organises',
       chacun: 'Pour chacun des autres',
@@ -53,7 +53,7 @@ export const fr = {
     apresSoiree:
       '. Le mode soirée n’envoie rien de plus : les prénoms ne quittent jamais ce navigateur. Le ',
     apresInscription:
-      '. Le serveur ne garde que des données chiffrées qu’il ne peut pas lire (prénoms, idées, messages), effacées 30 jours après l’événement. Il voit la date de l’événement, le nombre d’inscrits et les horaires. Le ',
+      '. Le serveur ne garde que des données chiffrées qu’il ne peut pas lire (prénoms, idées, messages), effacées 30 jours après l’événement. Il voit la date de l’événement, le nombre d’inscrits et les horaires. Une adresse mail laissée pour les rappels y est gardée en clair. Le ',
     code: 'code est ouvert',
     fin: '.',
     images: 'Images',
@@ -235,7 +235,7 @@ export const fr = {
       'Chacun retrouve sa cible depuis son lien personnel, et peut écrire à son Santa ou à sa cible sans se dévoiler.',
     ],
     confidentialite:
-      'Prénoms, idées et messages sont chiffrés dans ton navigateur avant d’être envoyés : le serveur ne garde que des données qu’il ne peut pas lire, et les efface 30 jours après l’événement. La clé de chiffrement reste dans le lien d’invitation, que le serveur ne voit jamais. Il voit quand même la date de l’événement, le nombre d’inscrits, les horaires et le graphe de qui offre à qui sous forme d’identifiants anonymes, pas les prénoms.',
+      'Prénoms, idées et messages sont chiffrés dans ton navigateur avant d’être envoyés : le serveur ne garde que des données qu’il ne peut pas lire, et les efface 30 jours après l’événement. La clé de chiffrement reste dans le lien d’invitation, que le serveur ne voit jamais. Il voit quand même la date de l’événement, le nombre d’inscrits, les horaires et le graphe de qui offre à qui sous forme d’identifiants anonymes, pas les prénoms. Si tu laisses une adresse mail pour les rappels, elle est gardée en clair (le serveur doit pouvoir l’envoyer) jusqu’à l’effacement du groupe.',
     creerGarde:
       'Après la création, tu recevras un lien d’organisateur à garder : sans lui, personne ne peut lancer le tirage ni gérer le groupe, et il n’y a aucun moyen de le récupérer.',
     orgaLienTitre: 'Ton lien d’organisateur',
@@ -269,6 +269,22 @@ export const fr = {
       'Tu t’inscris comme les autres, avec ton propre lien personnel. Tu ne verras que ta cible.',
     participeDistinct:
       'Ton lien personnel, celui qui te montrera ta cible, n’est pas ton lien d’organisateur : garde les deux.',
+    mailEtiquette: 'Ton adresse mail pour les rappels (facultatif)',
+    mailAide:
+      'Un mail te demande d’abord de confirmer ton adresse (sinon elle est effacée sous 48 h). Puis un rappel 7 jours et la veille de l’événement, vers 9 h heure de Paris, sans ta cible ni ton lien. Adresse gardée en clair pour l’envoi, effacée après le rappel de la veille, désinscription d’un clic.',
+    mailExemple: 'prenom@exemple.fr',
+    rappelsTitre: 'Rappels par mail',
+    rappelsActifs:
+      'Rappels activés : un mail 7 jours avant et la veille, vers 9 h, sans ta cible ni ton lien.',
+    rappelsActiver: 'Activer les rappels',
+    rappelsArreter: 'Ne plus recevoir de rappels',
+    rappelsSansDate: 'Pas de date pour cet événement : pas de rappel par mail.',
+    rappelsTropProche: 'L’événement est trop proche : plus de rappel par mail.',
+    rappelsEnAttente:
+      'Un mail de confirmation t’a été envoyé. Clique sur son lien pour activer les rappels, sinon ton adresse est effacée sous 48 h.',
+    verificationEnCours: 'Vérification anti-robot en cours…',
+    verificationEchec:
+      'La vérification anti-robot n’a pas pu se charger (réseau, bloqueur ?). Elle est nécessaire pour continuer.',
     prenomEtiquette: 'Ton prénom',
     ideeEtiquette: 'Ton idée de cadeau (facultatif)',
     ideeAide:
@@ -300,10 +316,16 @@ export const fr = {
         'Ce lien ne donne plus accès au groupe. Tu as peut-être été retiré : demande une invitation.',
       termine: 'L’événement est passé : plus de changement possible.',
       tropDeRequetes: 'Trop de demandes d’un coup. Attends une minute et réessaie.',
+      mailDejaUtilise: 'Cette adresse est déjà utilisée par un autre inscrit de ce groupe.',
+      sansRappel: 'Pas de rappel possible (pas de date, ou événement trop proche).',
+      envoiImpossible: 'Le mail de confirmation n’a pas pu partir. Réessaie.',
+      tropDeConfirmations: 'Trop de confirmations pour cette adresse : réessaie dans 24 h.',
+      verification: 'La vérification anti-robot a échoué. Réessaie.',
       interne: 'Le serveur a rencontré un problème. Réessaie dans un instant.',
       tirageImpossible:
         'Le tirage est impossible avec ces exclusions : retires-en une, ou attends d’autres inscrits.',
       tropPeu: 'Il faut au moins 2 inscrits pour tirer.',
+      requeteInvalide: 'Le serveur a refusé cette demande : vérifie l’adresse saisie.',
       navigateur:
         'Ce navigateur ne sait pas chiffrer. Ouvre la page dans un navigateur récent (Safari, Chrome, Firefox).',
     },
@@ -366,7 +388,7 @@ export const en: Textes = {
       chapo:
         'Two ways to do it. You write the names yourself: the draw happens in your browser, names never leave it, and each short link opens an encrypted text the server keeps without being able to read it. Or everyone signs up themselves: the server then keeps encrypted data, deleted 30 days after the event.',
       nuance:
-        'Either way, the server sees the event date (to schedule the deletion), the number of participants and the times, never the names or the keys. With sign-ups it also sees who gives to whom as anonymous identifiers. Party mode sends nothing more.',
+        'Either way, the server sees the event date (to schedule the deletion), the number of participants and the times, never the names or the keys. With sign-ups it also sees who gives to whom as anonymous identifiers, and keeps in clear the email address of those who ask for a reminder. Party mode sends nothing more.',
       nuanceSuite: 'Every detail is on the [Privacy](#confidentialite) page.',
       avant: 'For you, the organiser',
       chacun: 'For everyone else',
@@ -388,7 +410,7 @@ export const en: Textes = {
       '. If you write the names yourself, they never leave your browser: the server only keeps encrypted texts, unreadable without your links. If everyone signs up, it keeps encrypted data, the event date, the number of sign-ups and the times. Deletion 30 days after the event. The ',
     apresSoiree: '. Party mode sends nothing more: names never leave this browser. The ',
     apresInscription:
-      '. The server only keeps encrypted data it cannot read (names, ideas, messages), deleted 30 days after the event. It sees the event date, the number of sign-ups and the times. The ',
+      '. The server only keeps encrypted data it cannot read (names, ideas, messages), deleted 30 days after the event. It sees the event date, the number of sign-ups and the times. An email address left for reminders is kept there in clear. The ',
     code: 'code is open',
     fin: '.',
     images: 'Pictures',
@@ -573,7 +595,7 @@ export const en: Textes = {
       'Everyone finds their target from their personal link, and can write to their Santa or their target without giving themselves away.',
     ],
     confidentialite:
-      'Names, ideas and messages are encrypted in your browser before they are sent: the server only keeps data it cannot read, and deletes it 30 days after the event. The encryption key stays in the invitation link, which the server never sees. It still sees the event date, the number of sign-ups, the times and the graph of who gives to whom as anonymous identifiers, but not the names.',
+      'Names, ideas and messages are encrypted in your browser before they are sent: the server only keeps data it cannot read, and deletes it 30 days after the event. The encryption key stays in the invitation link, which the server never sees. It still sees the event date, the number of sign-ups, the times and the graph of who gives to whom as anonymous identifiers, but not the names. If you leave an email address for reminders, it is kept in clear (the server has to be able to send to it) until the group is deleted.',
     creerGarde:
       'After creating the group you’ll get an organiser link to keep: without it, nobody can run the draw or manage the group, and there is no way to recover it.',
     orgaLienTitre: 'Your organiser link',
@@ -607,6 +629,22 @@ export const en: Textes = {
       'You sign up like everyone else, with your own personal link. You only see your target.',
     participeDistinct:
       'Your personal link, the one that will show you your target, is not your organiser link: keep both.',
+    mailEtiquette: 'Your email address for reminders (optional)',
+    mailAide:
+      'An email first asks you to confirm your address (otherwise it is deleted within 48 hours). Then a reminder 7 days and the day before the event, around 9 am Paris time, with neither your target nor your link. Address kept in clear for sending, deleted after the day-before reminder, one-click unsubscribe.',
+    mailExemple: 'name@example.com',
+    rappelsTitre: 'Email reminders',
+    rappelsActifs:
+      'Reminders on: an email 7 days before and the day before, around 9 am, with neither your target nor your link.',
+    rappelsActiver: 'Turn reminders on',
+    rappelsArreter: 'Stop receiving reminders',
+    rappelsSansDate: 'No date for this event: no email reminders.',
+    rappelsTropProche: 'The event is too close: no more email reminders.',
+    rappelsEnAttente:
+      'A confirmation email was sent. Click its link to turn reminders on, or your address is deleted within 48 hours.',
+    verificationEnCours: 'Bot check in progress…',
+    verificationEchec:
+      'The bot check could not load (network, blocker?). It is needed to continue.',
     prenomEtiquette: 'Your name',
     ideeEtiquette: 'Your gift idea (optional)',
     ideeAide:
@@ -639,10 +677,16 @@ export const en: Textes = {
         'This link no longer gives access to the group. You may have been removed: ask for a new invitation.',
       termine: 'The event is over: nothing can change any more.',
       tropDeRequetes: 'Too many requests at once. Wait a minute and try again.',
+      mailDejaUtilise: 'This address is already used by another member of this group.',
+      sansRappel: 'No reminders possible (no date, or event too close).',
+      envoiImpossible: 'The confirmation email could not be sent. Try again.',
+      tropDeConfirmations: 'Too many confirmations for this address: try again in 24 hours.',
+      verification: 'The bot check failed. Try again.',
       interne: 'The server ran into a problem. Try again in a moment.',
       tirageImpossible:
         'The draw is impossible with these exclusions: remove one, or wait for more people.',
       tropPeu: 'At least 2 people must sign up before the draw.',
+      requeteInvalide: 'The server refused this request: check the address you entered.',
       navigateur:
         'This browser can’t encrypt. Open the page in a recent browser (Safari, Chrome, Firefox).',
     },

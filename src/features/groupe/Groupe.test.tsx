@@ -38,23 +38,30 @@ async function preparer(prenoms: string[]) {
   const s = creerServeurFactice()
   const kg = await genererCleGroupe()
   const kgTexte = await exporterCleGroupe(kg)
-  const cree = await s.client.creer({
-    evenement: await chiffrerEvenement(kg, {
-      date: '2026-12-24',
-      lieu: 'Chez Maman',
-      budget: '20 €',
-      notes: '',
-    }),
-    reglages: { messagerie: true, maxParticipants: 20 },
-  })
+  const cree = await s.client.creer(
+    {
+      evenement: await chiffrerEvenement(kg, {
+        date: '2026-12-24',
+        lieu: 'Chez Maman',
+        budget: '20 €',
+        notes: '',
+      }),
+      reglages: { messagerie: true, maxParticipants: 20 },
+    },
+    'jeton-de-test',
+  )
   const membres = []
   for (const prenom of prenoms) {
     const paire = await genererPaireMessagerie()
-    const r = await s.client.rejoindre(G, {
-      prenom: await chiffrerChamp(kg, 'prenom', prenom),
-      idee: await chiffrerChamp(kg, 'idee', `Idée de ${prenom}`),
-      clePublique: paire.publique,
-    })
+    const r = await s.client.rejoindre(
+      G,
+      {
+        prenom: await chiffrerChamp(kg, 'prenom', prenom),
+        idee: await chiffrerChamp(kg, 'idee', `Idée de ${prenom}`),
+        clePublique: paire.publique,
+      },
+      'jeton-de-test',
+    )
     membres.push({ prenom, id: r.participant, jeton: r.jeton, privee: paire.privee })
   }
   return { s, kg, kgTexte, organisateur: cree.jetonOrganisateur, membres }
@@ -137,7 +144,7 @@ describe('invitation', () => {
     s.groupe.reglages.maxParticipants = 0
     const kg = await exporterCleGroupe(await genererCleGroupe())
     const user = userEvent.setup()
-    s.client.ouverture = async () => ({ tire: false, complet: false })
+    s.client.ouverture = async () => ({ tire: false, complet: false, dateEvenement: null })
     avec(s, <Invitation groupe={G} kg={kg} />)
     await user.type(await screen.findByLabelText('Ton prénom'), 'Zoé')
     await user.click(screen.getByRole('button', { name: 'Je m’inscris' }))
