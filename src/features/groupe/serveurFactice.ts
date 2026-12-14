@@ -32,6 +32,7 @@ export function creerServeurFactice() {
       clePublique: string
       cible: string | null
       mail: string | null
+      confirme: boolean
     }[],
     exclusions: [] as Exclusions,
     fils: new Map<string, { cleSanta: string; messages: MessageBrut[] }>(),
@@ -68,6 +69,7 @@ export function creerServeurFactice() {
         idee: corps.idee ?? null,
         clePublique: corps.clePublique,
         mail: corps.mail ?? null,
+        confirme: false,
         cible: null,
       }
       g.participants.push(p)
@@ -76,6 +78,7 @@ export function creerServeurFactice() {
     ouverture: async () => ({
       tire: g.tire,
       complet: g.participants.length >= g.reglages.maxParticipants,
+      dateEvenement: g.dateEvenement,
     }),
     etat: async (_groupe, jeton) => {
       exigerMembre(jeton)
@@ -96,7 +99,8 @@ export function creerServeurFactice() {
           id: moi?.id ?? null,
           organisateur: jeton === g.organisateur,
           derniers: moi ? { donne: dernier(moi.cible), recu: dernier(moi.id) } : null,
-          rappel: moi?.mail != null,
+          rappel: moi?.mail != null && moi.confirme,
+          rappelEnAttente: moi?.mail != null && !moi.confirme,
         },
       }
       return etat
@@ -106,12 +110,20 @@ export function creerServeurFactice() {
       const p = participant(jeton)
       if (!p) throw new ErreurApi(401, 'jeton')
       p.mail = mail
+      p.confirme = false
       return { ok: true }
     },
     retirerMail: async (_groupe, jeton) => {
       const p = participant(jeton)
       if (!p) throw new ErreurApi(401, 'jeton')
       p.mail = null
+      return null
+    },
+    confirmerRappel: async (_groupe, id, secret) => {
+      note('confirmer', { id, secret })
+      const p = g.participants.find((x) => x.id === id)
+      if (!p || !p.mail) throw new ErreurApi(401, 'jeton')
+      p.confirme = true
       return null
     },
     desabonnerRappel: async (_groupe, id, secret) => {

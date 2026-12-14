@@ -27,7 +27,7 @@ export async function inscrireParticipant(
     prenom: await chiffrerChamp(kg, 'prenom', prenom),
     ...(envie && { idee: await chiffrerChamp(kg, 'idee', envie) }),
     clePublique: paire.publique,
-    ...(mail && { mail, langue: langue ?? 'fr' }),
+    ...(mail && { mail, langue: langue ?? 'fr', prenomMail: prenom }),
   })
   memoriser(localStorage, groupe, {
     ...lireSauvegarde(localStorage)[groupe],

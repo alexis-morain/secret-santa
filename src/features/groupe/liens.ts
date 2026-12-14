@@ -30,6 +30,7 @@ export interface IdentifiantsRappel {
 }
 
 export type LienGroupe =
+  | ({ type: 'confirmation' } & IdentifiantsRappel)
   | ({ type: 'rappel' } & IdentifiantsRappel)
   | ({ type: 'invitation' } & Invitation)
   | ({ type: 'perso' } & IdentifiantsParticipant)
@@ -44,6 +45,8 @@ export const fragmentInvitation = ({ groupe, kg }: Invitation) => `g.${groupe}.$
 export const fragmentPerso = (c: IdentifiantsParticipant) =>
   `p.${c.groupe}.${c.participant}.${c.jeton}.${c.kg}.${c.privee}`
 export const fragmentRappel = (c: IdentifiantsRappel) => `r.${c.groupe}.${c.participant}.${c.jeton}`
+export const fragmentConfirmation = (c: IdentifiantsRappel) =>
+  `c.${c.groupe}.${c.participant}.${c.jeton}`
 export const fragmentOrganisateur = (c: IdentifiantsOrganisateur) =>
   `o.${c.groupe}.${c.jeton}.${c.kg}`
 
@@ -60,10 +63,10 @@ export function lireLienGroupe(hash: string): LienGroupe | null {
     const [, , jeton = '', kg = ''] = morceaux
     return CLE.test(jeton) && CLE.test(kg) ? { type: 'organisateur', groupe, jeton, kg } : null
   }
-  if (type === 'r' && morceaux.length === 4) {
+  if ((type === 'r' || type === 'c') && morceaux.length === 4) {
     const [, , participant = '', jeton = ''] = morceaux
     return PARTICIPANT.test(participant) && CLE.test(jeton)
-      ? { type: 'rappel', groupe, participant, jeton }
+      ? { type: type === 'r' ? 'rappel' : 'confirmation', groupe, participant, jeton }
       : null
   }
   if (type === 'p' && morceaux.length === 6) {

@@ -215,7 +215,9 @@ export function PagePerso(creds: IdentifiantsParticipant) {
             groupe={groupe}
             jeton={jeton}
             actif={vue.moi.rappel}
-            aUneDate={vue.dateEvenement !== null}
+            enAttente={vue.moi.rappelEnAttente}
+            dateEvenement={vue.dateEvenement}
+            prenom={moi?.prenom ?? null}
             onChange={() => void recharger()}
           />
 

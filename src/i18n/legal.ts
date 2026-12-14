@@ -110,9 +110,9 @@ export const legalFr: Legal = {
       {
         titre: 'Rappels par mail',
         blocs: [
-          'Si tu laisses une adresse mail (c’est facultatif, et c’est toi seul qui la saisis), tu reçois un mail 7 jours avant l’événement et la veille. L’adresse est gardée en clair sur le serveur, parce qu’il doit pouvoir l’utiliser : elle ne sert qu’à ces deux envois.',
+          'Si tu laisses une adresse mail (c’est facultatif, et c’est toi seul qui la saisis), un mail de confirmation part d’abord à cette adresse, avec un seul lien. Tant que tu ne confirmes pas, aucun rappel n’est envoyé, et l’adresse est effacée au bout de 48 h. Une fois confirmée, tu reçois un mail 7 jours avant l’événement et la veille, vers 9 h, heure de Paris. L’adresse est gardée en clair sur le serveur, parce qu’il doit pouvoir l’utiliser : elle ne sert qu’à ces envois. Une adresse ne peut servir qu’une fois par groupe, et le serveur limite à 3 le nombre de mails de confirmation par adresse et par 24 h, en ne gardant pour cela qu’une empreinte salée de l’adresse (SHA-256), jamais l’adresse elle-même.',
           'Le mail ne contient ni prénom, ni cible, ni lien personnel. Il donne la date de l’événement et un lien pour te désinscrire en un clic.',
-          'L’adresse est effacée quand tu te désinscris, quand l’organisateur te retire, ou avec le groupe, 30 jours après le jour de l’événement.',
+          'L’adresse est effacée juste après le dernier rappel (celui de la veille), quand tu te désinscris, quand l’organisateur te retire ou supprime la date de l’événement, ou en tout cas avec le groupe.',
         ],
       },
       {
@@ -132,7 +132,7 @@ export const legalFr: Legal = {
       {
         titre: 'Destinataires',
         blocs: [
-          'Cloudflare, Inc. héberge l’appli, garde les textes chiffrés sur son serveur et tient les journaux décrits plus haut. Resend envoie les mails de rappel, seulement si tu as laissé une adresse : il voit cette adresse, l’heure et le texte du mail, et garde des traces d’envoi selon sa propre politique. L’éditeur ne transmet de données à personne d’autre.',
+          'Cloudflare, Inc. héberge l’appli, garde les textes chiffrés sur son serveur et tient les journaux décrits plus haut. Resend envoie les mails de confirmation et de rappel, seulement si tu as laissé une adresse : il voit cette adresse, l’heure et le texte du mail, et garde des traces d’envoi selon sa propre politique. L’éditeur ne transmet de données à personne d’autre.',
         ],
       },
       {
@@ -144,7 +144,7 @@ export const legalFr: Legal = {
       {
         titre: 'Hors de l’Union européenne',
         blocs: [
-          'Cloudflare est une société américaine : les données peuvent être traitées hors de l’Union européenne. Les transferts reposent sur le Data Privacy Framework UE-États-Unis, auquel Cloudflare adhère, et à défaut sur les clauses contractuelles types. Détails dans la [politique de confidentialité de Cloudflare](https://www.cloudflare.com/privacypolicy/). Resend, qui envoie les mails de rappel, est lui aussi une société américaine : ses garanties sont décrites dans sa [politique de confidentialité](https://resend.com/legal/privacy-policy).',
+          'Cloudflare est une société américaine : les données peuvent être traitées hors de l’Union européenne. Les transferts reposent sur le Data Privacy Framework UE-États-Unis, auquel Cloudflare adhère, et à défaut sur les clauses contractuelles types. Détails dans la [politique de confidentialité de Cloudflare](https://www.cloudflare.com/privacypolicy/). Resend, qui envoie les mails de confirmation et de rappel, est une société américaine et stocke ses données aux États-Unis : les transferts reposent sur les clauses contractuelles types de l’UE, intégrées à son accord de sous-traitance, et sur le Data Privacy Framework UE-États-Unis auquel Resend adhère. Les traces d’envoi sont conservées 30 jours. Détails dans sa [politique de confidentialité](https://resend.com/legal/privacy-policy).',
         ],
       },
       {
@@ -233,9 +233,9 @@ export const legalEn: Legal = {
       {
         titre: 'Email reminders',
         blocs: [
-          'If you leave an email address (it is optional, and only you enter it), you get an email 7 days before the event and the day before. The address is kept in clear on the server, because it has to be able to use it: it is only used for these two emails.',
+          'If you leave an email address (it is optional, and only you enter it), a confirmation email is sent to it first, with a single link. Until you confirm, no reminder is sent, and the address is deleted after 48 hours. Once confirmed, you get an email 7 days before the event and the day before, around 9 am Paris time. The address is kept in clear on the server, because it has to be able to use it: it is only used for these emails. An address can only be used once per group, and the server limits confirmation emails to 3 per address per 24 hours, keeping only a salted fingerprint of the address (SHA-256) for that, never the address itself.',
           'The email contains no name, no target and no personal link. It gives the event date and a link to unsubscribe in one click.',
-          'The address is deleted when you unsubscribe, when the organiser removes you, or with the group, 30 days after the day of the event.',
+          'The address is deleted right after the last reminder (the one the day before), when you unsubscribe, when the organiser removes you or removes the event date, or in any case with the group.',
         ],
       },
       {
@@ -255,7 +255,7 @@ export const legalEn: Legal = {
       {
         titre: 'Recipients',
         blocs: [
-          'Cloudflare, Inc. hosts the app, keeps the encrypted texts on its server and holds the logs described above. Resend sends the reminder emails, only if you left an address: it sees that address, the time and the text of the email, and keeps sending records under its own policy. The publisher passes data to no one else.',
+          'Cloudflare, Inc. hosts the app, keeps the encrypted texts on its server and holds the logs described above. Resend sends the confirmation and reminder emails, only if you left an address: it sees that address, the time and the text of the email, and keeps sending records under its own policy. The publisher passes data to no one else.',
         ],
       },
       {
@@ -267,7 +267,7 @@ export const legalEn: Legal = {
       {
         titre: 'Outside the European Union',
         blocs: [
-          'Cloudflare is a US company, so data may be processed outside the European Union. Transfers rely on the EU-US Data Privacy Framework, which Cloudflare has joined, and failing that on standard contractual clauses. Details in [Cloudflare’s privacy policy](https://www.cloudflare.com/privacypolicy/). Resend, which sends the reminder emails, is also a US company: its safeguards are described in its [privacy policy](https://resend.com/legal/privacy-policy).',
+          'Cloudflare is a US company, so data may be processed outside the European Union. Transfers rely on the EU-US Data Privacy Framework, which Cloudflare has joined, and failing that on standard contractual clauses. Details in [Cloudflare’s privacy policy](https://www.cloudflare.com/privacypolicy/). Resend, which sends the confirmation and reminder emails, is a US company and stores its data in the United States: transfers rely on the EU standard contractual clauses built into its data processing agreement, and on the EU-US Data Privacy Framework, which Resend has joined. Sending records are kept for 30 days. Details in its [privacy policy](https://resend.com/legal/privacy-policy).',
         ],
       },
       {

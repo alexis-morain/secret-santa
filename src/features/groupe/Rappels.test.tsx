@@ -29,6 +29,17 @@ function avec(serveur: ServeurFactice, ui: ReactNode) {
   return render(<ContexteApi.Provider value={serveur.client}>{ui}</ContexteApi.Provider>)
 }
 
+/** Un serveur factice dont l'événement a une date lointaine : les rappels sont possibles. */
+async function serveurAvecDate() {
+  const s = creerServeurFactice()
+  await s.client.creer({
+    evenement: '',
+    dateEvenement: '2030-12-24',
+    reglages: { messagerie: true, maxParticipants: 20 },
+  })
+  return s
+}
+
 async function preparer(date?: string) {
   const s = creerServeurFactice()
   const kg = await genererCleGroupe()
@@ -68,7 +79,7 @@ describe('adresse mail à l’inscription', () => {
   })
 
   it('part avec la langue de l’inscrit, en clair, pendant que le prénom reste chiffré', async () => {
-    const s = creerServeurFactice()
+    const s = await serveurAvecDate()
     const kg = await exporterCleGroupe(await genererCleGroupe())
     const user = userEvent.setup()
     avec(s, <Invitation groupe={G} kg={kg} />)
@@ -79,20 +90,22 @@ describe('adresse mail à l’inscription', () => {
     const envoye = s.journal.join()
     expect(envoye).toContain('zoe@exemple.test')
     expect(envoye).toContain('"langue":"fr"')
-    expect(envoye).not.toContain('Zoé')
+    // Le prénom stocké reste chiffré ; le clair ne part que pour le mail de confirmation.
+    expect(envoye).not.toContain('"prenom":"Zoé"')
+    expect(envoye).toContain('"prenomMail":"Zoé"')
   })
 
   it('dit ce qu’il advient de l’adresse : rappels J-7 et J-1, en clair pour l’envoi, effacée avec le groupe', async () => {
-    const s = creerServeurFactice()
+    const s = await serveurAvecDate()
     const kg = await exporterCleGroupe(await genererCleGroupe())
     avec(s, <Invitation groupe={G} kg={kg} />)
     expect(await screen.findByLabelText(/Ton adresse mail/)).toHaveAccessibleDescription(
-      /7 jours et la veille.*en clair.*effacée avec le groupe/,
+      /confirmer ton adresse.*7 jours et la veille.*en clair.*effacée après le rappel de la veille/,
     )
   })
 
   it('en anglais aussi, avec la langue « en » envoyée', async () => {
-    const s = creerServeurFactice()
+    const s = await serveurAvecDate()
     const kg = await exporterCleGroupe(await genererCleGroupe())
     const user = userEvent.setup()
     render(
@@ -130,8 +143,16 @@ describe('rappels sur la page personnelle', () => {
     const bloc = await screen.findByRole('region', { name: 'Rappels par mail' })
     await user.type(within(bloc).getByLabelText(/Ton adresse mail/), 'alice@exemple.test')
     await user.click(within(bloc).getByRole('button', { name: 'Activer les rappels' }))
-    expect(await within(bloc).findByText(/Rappels activés/)).toBeInTheDocument()
+    expect(await within(bloc).findByText(/mail de confirmation/)).toBeInTheDocument()
     expect(s.journal.join()).toContain('alice@exemple.test')
+    // Tant que l'adresse n'est pas confirmée, les rappels ne sont pas activés.
+    expect(within(bloc).queryByText(/Rappels activés/)).not.toBeInTheDocument()
+    await s.client.confirmerRappel(G, alice.id, 'x')
+    await user.click(screen.getByRole('button', { name: 'Ne plus recevoir de rappels' }))
+    await within(bloc).findByRole('button', { name: 'Activer les rappels' })
+    await user.type(within(bloc).getByLabelText(/Ton adresse mail/), 'alice@exemple.test')
+    await user.click(within(bloc).getByRole('button', { name: 'Activer les rappels' }))
+    await s.client.confirmerRappel(G, alice.id, 'x')
     // L'adresse n'est jamais relue du serveur : elle n'est plus affichée.
     expect(within(bloc).queryByText('alice@exemple.test')).not.toBeInTheDocument()
   })
@@ -139,6 +160,7 @@ describe('rappels sur la page personnelle', () => {
   it('permet de les arrêter d’un clic', async () => {
     const { s, kgTexte, alice } = await preparer('2030-12-24')
     await s.client.modifierMail(G, alice.jeton, 'alice@exemple.test', 'fr')
+    await s.client.confirmerRappel(G, alice.id, 'x')
     const user = userEvent.setup()
     avec(s, <PagePerso {...creds(kgTexte, alice)} />)
     const bloc = await screen.findByRole('region', { name: 'Rappels par mail' })

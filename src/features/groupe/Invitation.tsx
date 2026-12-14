@@ -17,7 +17,7 @@ import { lireSauvegarde, purger } from './stockage'
 
 type Etat =
   | { type: 'verification' }
-  | { type: 'formulaire' }
+  | { type: 'formulaire'; dateEvenement: string | null }
   | { type: 'ferme'; raison: 'tire' | 'complet' }
   | { type: 'erreur'; erreur: unknown }
 
@@ -75,7 +75,7 @@ export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
               ? { type: 'ferme', raison: 'tire' }
               : o.complet
                 ? { type: 'ferme', raison: 'complet' }
-                : { type: 'formulaire' },
+                : { type: 'formulaire', dateEvenement: o.dateEvenement },
           )
         }
       } catch (e) {
@@ -164,7 +164,7 @@ export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
                       />
                     )}
                   </Champ>
-                  <ChampMail valeur={mail} onChange={setMail} />
+                  <ChampMail valeur={mail} onChange={setMail} dateEvenement={etat.dateEvenement} />
                   {erreur && (
                     <p className="message-erreur" role="alert">
                       {erreur}

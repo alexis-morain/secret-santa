@@ -27,7 +27,13 @@ export interface EtatBrut {
   tire: boolean
   inscrits: number
   participants: { id: string; prenom: string; idee: string | null; clePublique: string }[]
-  moi: { id: string | null; organisateur: boolean; derniers: Derniers | null; rappel: boolean }
+  moi: {
+    id: string | null
+    organisateur: boolean
+    derniers: Derniers | null
+    rappel: boolean
+    rappelEnAttente: boolean
+  }
 }
 
 export interface MessageBrut {
@@ -94,22 +100,39 @@ export function creerClient(
         clePublique: string
         mail?: string
         langue?: 'fr' | 'en'
+        /** Le prénom en clair, pour le seul mail de confirmation : le serveur ne le garde pas. */
+        prenomMail?: string
       },
     ) =>
       requete<{ participant: string; jeton: string }>('POST', `${g(groupe)}/participants`, {
         corps,
       }),
     /** Adresse des rappels (facultative) : ajoutée ou remplacée, gardée en clair pour l'envoi. */
-    modifierMail: (groupe: string, jeton: string, mail: string, langue: 'fr' | 'en') =>
-      requete<{ ok: true }>('PUT', `${g(groupe)}/moi/mail`, { jeton, corps: { mail, langue } }),
+    modifierMail: (
+      groupe: string,
+      jeton: string,
+      mail: string,
+      langue: 'fr' | 'en',
+      prenomMail?: string,
+    ) =>
+      requete<{ ok: true }>('PUT', `${g(groupe)}/moi/mail`, {
+        jeton,
+        corps: { mail, langue, ...(prenomMail && { prenomMail }) },
+      }),
     retirerMail: (groupe: string, jeton: string) =>
       requete<null>('DELETE', `${g(groupe)}/moi/mail`, { jeton }),
     /** Depuis le mail : le seul secret du mail suffit. */
     desabonnerRappel: (groupe: string, participant: string, secret: string) =>
       requete<null>('POST', `${g(groupe)}/rappels/${participant}/${secret}`),
+    /** Depuis le mail de confirmation : le seul secret du mail suffit. */
+    confirmerRappel: (groupe: string, participant: string, secret: string) =>
+      requete<null>('POST', `${g(groupe)}/confirmations/${participant}/${secret}`),
     /** Sans jeton : le groupe accepte-t-il encore des inscrits ? */
     ouverture: (groupe: string) =>
-      requete<{ tire: boolean; complet: boolean }>('GET', `${g(groupe)}/ouverture`),
+      requete<{ tire: boolean; complet: boolean; dateEvenement: string | null }>(
+        'GET',
+        `${g(groupe)}/ouverture`,
+      ),
     etat: (groupe: string, jeton: string) => requete<EtatBrut>('GET', g(groupe), { jeton }),
     modifierIdee: (groupe: string, jeton: string, idee: string | null) =>
       requete<{ ok: true }>('PUT', `${g(groupe)}/moi/idee`, { jeton, corps: { idee } }),

@@ -273,14 +273,23 @@ export const fr = {
       'Ton lien personnel, celui qui te montrera ta cible, n’est pas ton lien d’organisateur : garde les deux.',
     mailEtiquette: 'Ton adresse mail pour les rappels (facultatif)',
     mailAide:
-      'Un rappel par mail 7 jours et la veille de l’événement, sans ta cible ni ton lien. Ton adresse est gardée en clair pour l’envoi (le serveur doit pouvoir l’utiliser), effacée avec le groupe, et tu peux arrêter les rappels d’un clic.',
+      'Un mail te demande d’abord de confirmer ton adresse (sans confirmation sous 48 h, elle est effacée). Ensuite, un rappel par mail 7 jours et la veille de l’événement, vers 9 h heure de Paris, sans ta cible ni ton lien. Ton adresse est gardée en clair pour l’envoi, effacée après le rappel de la veille, et tu peux arrêter d’un clic. Pas de rappel sans date d’événement, ni si l’événement est dans moins d’un jour.',
     mailExemple: 'prenom@exemple.fr',
     rappelsTitre: 'Rappels par mail',
     rappelsActifs:
-      'Rappels activés : tu recevras un mail 7 jours avant et la veille de l’événement. Il ne contient ni ta cible ni ton lien.',
+      'Rappels activés : tu recevras un mail 7 jours avant et la veille de l’événement, vers 9 h. Il ne contient ni ta cible ni ton lien.',
     rappelsActiver: 'Activer les rappels',
     rappelsArreter: 'Ne plus recevoir de rappels',
     rappelsSansDate: 'Pas de date pour cet événement : pas de rappel par mail.',
+    rappelsTropProche: 'L’événement est trop proche : il n’y aura plus de rappel par mail.',
+    rappelsEnAttente:
+      'Un mail de confirmation t’a été envoyé. Clique sur le lien qu’il contient pour activer les rappels : sans cela, ton adresse est effacée sous 48 h.',
+    rappelsConfirmationTitre: 'Confirmer les rappels',
+    rappelsConfirmationTexte: 'Tu veux recevoir les rappels par mail de ce Secret Santa ?',
+    rappelsConfirmer: 'Oui, je confirme',
+    rappelsConfirme: 'C’est confirmé : tu recevras les rappels 7 jours avant et la veille.',
+    rappelsConfirmationInvalide:
+      'Ce lien de confirmation n’est plus valable : il a plus de 48 h, ou il a déjà servi. Redonne ton adresse sur ta page.',
     rappelsDesinscription: 'Tu ne recevras plus de mails de rappel pour ce Secret Santa.',
     rappelsDesinscrit: 'Tu ne recevras plus de rappels. Ton adresse est effacée.',
     rappelsLienInvalide:
@@ -316,6 +325,10 @@ export const fr = {
         'Ce lien ne donne plus accès au groupe. Tu as peut-être été retiré : demande une invitation.',
       termine: 'L’événement est passé : plus de changement possible.',
       tropDeRequetes: 'Trop de demandes d’un coup. Attends une minute et réessaie.',
+      mailDejaUtilise: 'Cette adresse est déjà utilisée par un autre inscrit de ce groupe.',
+      sansRappel: 'Pas de rappel possible pour cet événement (pas de date, ou trop proche).',
+      envoiImpossible: 'Le mail de confirmation n’a pas pu partir. Réessaie dans un instant.',
+      tropDeConfirmations: 'Trop de mails de confirmation pour cette adresse : réessaie dans 24 h.',
       interne: 'Le serveur a rencontré un problème. Réessaie dans un instant.',
       tirageImpossible:
         'Le tirage est impossible avec ces exclusions : retires-en une, ou attends d’autres inscrits.',
@@ -627,14 +640,23 @@ export const en: Textes = {
       'Your personal link, the one that will show you your target, is not your organiser link: keep both.',
     mailEtiquette: 'Your email address for reminders (optional)',
     mailAide:
-      'An email reminder 7 days and the day before the event, with neither your target nor your link. Your address is kept in clear so the server can use it, deleted with the group, and you can stop reminders in one click.',
+      'An email first asks you to confirm your address (without confirmation within 48 hours, it is deleted). Then one email reminder 7 days and the day before the event, around 9 am Paris time, with neither your target nor your link. Your address is kept in clear so the server can use it, deleted after the day-before reminder, and you can stop in one click. No reminder without an event date, or if the event is less than a day away.',
     mailExemple: 'name@example.com',
     rappelsTitre: 'Email reminders',
     rappelsActifs:
-      'Reminders on: you’ll get an email 7 days before and the day before the event. It contains neither your target nor your link.',
+      'Reminders on: you’ll get an email 7 days before and the day before the event, around 9 am. It contains neither your target nor your link.',
     rappelsActiver: 'Turn reminders on',
     rappelsArreter: 'Stop receiving reminders',
     rappelsSansDate: 'No date for this event: no email reminders.',
+    rappelsTropProche: 'The event is too close: there will be no more email reminders.',
+    rappelsEnAttente:
+      'A confirmation email was sent to you. Click the link in it to turn reminders on: without it, your address is deleted within 48 hours.',
+    rappelsConfirmationTitre: 'Confirm reminders',
+    rappelsConfirmationTexte: 'Do you want to get email reminders for this Secret Santa?',
+    rappelsConfirmer: 'Yes, I confirm',
+    rappelsConfirme: 'Confirmed: you’ll get reminders 7 days before and the day before.',
+    rappelsConfirmationInvalide:
+      'This confirmation link is no longer valid: it is over 48 hours old, or already used. Enter your address again on your page.',
     rappelsDesinscription: 'You will stop getting reminder emails for this Secret Santa.',
     rappelsDesinscrit: 'You won’t get any more reminders. Your address is deleted.',
     rappelsLienInvalide:
@@ -671,6 +693,10 @@ export const en: Textes = {
         'This link no longer gives access to the group. You may have been removed: ask for a new invitation.',
       termine: 'The event is over: nothing can change any more.',
       tropDeRequetes: 'Too many requests at once. Wait a minute and try again.',
+      mailDejaUtilise: 'This address is already used by another member of this group.',
+      sansRappel: 'No reminders possible for this event (no date, or too close).',
+      envoiImpossible: 'The confirmation email could not be sent. Try again in a moment.',
+      tropDeConfirmations: 'Too many confirmation emails for this address: try again in 24 hours.',
       interne: 'The server ran into a problem. Try again in a moment.',
       tirageImpossible:
         'The draw is impossible with these exclusions: remove one, or wait for more people.',

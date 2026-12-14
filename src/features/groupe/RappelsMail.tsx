@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { rappelsPossibles } from '../../domain/rappels'
 import { useTextes } from '../../i18n/contexte'
 import { Bouton } from '../commun/ui'
 import { useApi } from './contexteApi'
@@ -13,18 +14,24 @@ export function RappelsMail({
   groupe,
   jeton,
   actif,
-  aUneDate,
+  enAttente,
+  dateEvenement,
+  prenom,
   onChange,
 }: {
   groupe: string
   jeton: string
   actif: boolean
-  aUneDate: boolean
+  enAttente: boolean
+  dateEvenement: string | null
+  /** Le prénom en clair, pour le seul mail de confirmation. */
+  prenom: string | null
   onChange: () => void
 }) {
   const textes = useTextes()
   const t = textes.groupe
   const api = useApi()
+  const [maintenant] = useState(() => Date.now())
   const [mail, setMail] = useState('')
   const [erreur, setErreur] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
@@ -45,14 +52,28 @@ export function RappelsMail({
   const activer = (e: FormEvent) => {
     e.preventDefault()
     if (mail.trim() === '' || enCours) return
-    void agir(() => api.modifierMail(groupe, jeton, mail.trim(), textes.langue))
+    void agir(() =>
+      api.modifierMail(groupe, jeton, mail.trim(), textes.langue, prenom ?? undefined),
+    )
   }
 
   return (
     <section className="bloc" aria-labelledby="titre-rappels">
       <h2 id="titre-rappels">{t.rappelsTitre}</h2>
-      {!aUneDate ? (
-        <p className="aide">{t.rappelsSansDate}</p>
+      {enAttente && (
+        <>
+          <p role="status">{t.rappelsEnAttente}</p>
+          <Bouton
+            variante="secondaire"
+            onClick={() => void agir(() => api.retirerMail(groupe, jeton))}
+            disabled={enCours}
+          >
+            {t.rappelsArreter}
+          </Bouton>
+        </>
+      )}
+      {enAttente ? null : rappelsPossibles(dateEvenement, maintenant).aucun && !actif ? (
+        <p className="aide">{dateEvenement === null ? t.rappelsSansDate : t.rappelsTropProche}</p>
       ) : actif ? (
         <>
           <p role="status">{t.rappelsActifs}</p>

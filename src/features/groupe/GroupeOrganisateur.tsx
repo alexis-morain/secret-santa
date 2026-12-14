@@ -272,7 +272,7 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
                     />
                   )}
                 </Champ>
-                <ChampMail valeur={mail} onChange={setMail} />
+                <ChampMail valeur={mail} onChange={setMail} dateEvenement={vue.dateEvenement} />
                 <Bouton variante="secondaire" type="submit" disabled={enCours}>
                   {t.jeMInscris}
                 </Bouton>

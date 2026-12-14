@@ -18,6 +18,14 @@ export function texteErreur(t: Textes, erreur: unknown): string {
         return e.jeton
       case 'termine':
         return e.termine
+      case 'mail-deja-utilise':
+        return e.mailDejaUtilise
+      case 'sans-rappel':
+        return e.sansRappel
+      case 'envoi-impossible':
+        return e.envoiImpossible
+      case 'trop-de-confirmations':
+        return e.tropDeConfirmations
       case 'trop-de-requetes':
         return e.tropDeRequetes
       case 'requete-invalide':
