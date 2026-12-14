@@ -18,6 +18,7 @@ const groupe: Groupe = {
   },
   passes: [],
   eviterPasses: false,
+  envies: [],
 }
 
 describe('fichier du groupe (tirages récurrents)', () => {

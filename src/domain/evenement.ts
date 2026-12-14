@@ -10,13 +10,15 @@ export interface Evenement {
 export interface Mission extends Partial<Evenement> {
   de?: string
   pour: string
+  /** Idée de cadeau ou lien de liste pour la cible, saisie par l'organisateur. */
+  envie?: string
 }
 
 export function estMission(valeur: unknown): valeur is Mission {
   if (typeof valeur !== 'object' || valeur === null) return false
   const v = valeur as Record<string, unknown>
   if (typeof v.pour !== 'string') return false
-  return ['de', 'date', 'lieu', 'budget', 'notes'].every(
+  return ['de', 'date', 'lieu', 'budget', 'notes', 'envie'].every(
     (champ) => v[champ] === undefined || typeof v[champ] === 'string',
   )
 }

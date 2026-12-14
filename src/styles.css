@@ -627,3 +627,27 @@ button:disabled {
   color: var(--sapin);
   font-weight: 700;
 }
+
+/* --- Idées de cadeaux --- */
+.idees summary {
+  min-height: var(--cible-tactile);
+  display: flex;
+  align-items: center;
+  font-size: 1.2rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.envie {
+  padding: 1rem 0 0;
+}
+.envie-titre {
+  color: var(--discret);
+}
+.envie-texte {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.envie a {
+  color: var(--sapin);
+  font-weight: 700;
+}

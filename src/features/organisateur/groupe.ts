@@ -30,8 +30,26 @@ export interface Groupe {
   tirage: TirageFait | null
   /** Tirages des années passées, repris d'un fichier (empreintes seulement). */
   passes: TiragePasse[]
-  /** Ne pas retomber sur une paire des années passées. */
+  /** Ne pas retomber sur une paire de l'an dernier. */
   eviterPasses: boolean
+  /** Idées de cadeaux par participant, transmises dans le lien de qui le tire. */
+  envies: Envie[]
+}
+
+export interface Envie {
+  pour: string
+  texte: string
+}
+
+/** L'idée pour un participant, ou chaîne vide. */
+export function envieDe(envies: readonly Envie[], nom: string): string {
+  return envies.find((e) => cleNom(e.pour) === cleNom(nom))?.texte ?? ''
+}
+
+/** Remplace l'idée d'un participant ; une idée vide disparaît. */
+export function avecEnvie(envies: readonly Envie[], pour: string, texte: string): Envie[] {
+  const autres = envies.filter((e) => cleNom(e.pour) !== cleNom(pour))
+  return texte.trim() ? [...autres, { pour, texte }] : autres
 }
 
 export const GROUPE_VIDE: Groupe = {
@@ -41,6 +59,7 @@ export const GROUPE_VIDE: Groupe = {
   tirage: null,
   passes: [],
   eviterPasses: false,
+  envies: [],
 }
 
 export const CLE_GROUPE = 'secret-santa:groupe:v1'
@@ -87,7 +106,7 @@ export function chargerGroupe(stockage: Storage): Groupe {
 /** Champs ajoutés après coup : un groupe sauvé par une version précédente reste lisible. */
 function completer(valeur: unknown): unknown {
   if (!estObjet(valeur)) return valeur
-  const avecPasses = { passes: [], eviterPasses: false, ...valeur }
+  const avecPasses = { passes: [], eviterPasses: false, envies: [], ...valeur }
   if (!estObjet(valeur.tirage)) return avecPasses
   return { ...avecPasses, tirage: { vus: [], soiree: false, ...valeur.tirage } }
 }
@@ -106,6 +125,7 @@ export const sansDoublon = (noms: string[]) => new Set(noms.map(cleNom)).size ==
 export const estEvenement = avecChamps<Evenement>('date', 'lieu', 'budget', 'notes')
 export const estExclusion = avecChamps<Exclusion>('de', 'pour')
 const estPaireLien = avecChamps<PaireLien>('de', 'pour', 'lien')
+const estEnvie = avecChamps<Envie>('pour', 'texte')
 
 export function estTiragePasse(v: unknown): v is TiragePasse {
   return (
@@ -135,6 +155,7 @@ function estGroupe(v: unknown): v is Groupe {
     estListe(v.exclusions, estExclusion) &&
     (v.tirage === null || estTirage(v.tirage)) &&
     estListe(v.passes, estTiragePasse) &&
-    typeof v.eviterPasses === 'boolean'
+    typeof v.eviterPasses === 'boolean' &&
+    estListe(v.envies, estEnvie)
   )
 }
