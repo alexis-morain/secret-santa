@@ -10,6 +10,7 @@ import {
   genererCleGroupe,
   genererPaireMessagerie,
 } from '../src/crypto/groupe'
+import { chiffrerMissionCourte, dechiffrerMissionCourte } from '../src/crypto/lienChiffre'
 import { enTetesDe, lireEnTetes } from './enTetes'
 
 /**
@@ -165,5 +166,26 @@ describe.skipIf(!process.env.PARCOURS_LOCAL)('wrangler dev : site et API', () =>
 
     expect((await appeler('DELETE', `/groupes/${id}`, jetonOrganisateur)).statut).toBe(204)
     expect((await appeler('GET', `/groupes/${id}`, santa.jeton)).statut).toBe(404)
+  })
+
+  it('publie un tirage de liens courts, lit une mission, déchiffre avec la clé, supprime', async () => {
+    const mission = { de: 'Alice', pour: 'Bastien', lieu: 'Chez Maman' }
+    const a = await chiffrerMissionCourte(mission)
+    const b = await chiffrerMissionCourte({ ...mission, de: 'Bastien', pour: 'Alice' })
+    const publie = await appeler('POST', '/tirages', undefined, {
+      missions: [a.donnees, b.donnees],
+    })
+    expect(publie.statut).toBe(201)
+    const { id, jetonSuppression } = publie.json
+    expect(id).toMatch(/^[\w-]{8}$/)
+
+    const lu = await appeler('GET', `/tirages/${id}/1`)
+    expect(lu.statut).toBe(200)
+    expect(await dechiffrerMissionCourte(b.cle, lu.json.mission)).toMatchObject({ de: 'Bastien' })
+    // Le texte du rang 1 ne s'ouvre pas avec la clé du rang 0.
+    expect(await dechiffrerMissionCourte(a.cle, lu.json.mission)).toBeNull()
+
+    expect((await appeler('DELETE', `/tirages/${id}`, jetonSuppression)).statut).toBe(204)
+    expect((await appeler('GET', `/tirages/${id}/1`)).statut).toBe(404)
   })
 })

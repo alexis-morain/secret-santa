@@ -19,7 +19,7 @@ test('6 personnes, 2 couples : chaque lien montre une cible valide, et un rechar
 
   const cibles: string[] = []
   for (const [nom, url] of parNom) {
-    expect(url.startsWith(`${ACCUEIL}#1.`)).toBe(true)
+    expect(url.startsWith(`${ACCUEIL}#2.`)).toBe(true)
     for (const autre of NOMS) expect(url).not.toContain(autre)
 
     const onglet = await context.newPage()

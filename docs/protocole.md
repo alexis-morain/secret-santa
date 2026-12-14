@@ -136,6 +136,51 @@ tirage, poser d'exclusions, retirer un inscrit ni effacer le groupe ; les inscri
 leurs pages. L'interface le dit à la création et sur le tableau de bord. Le groupe est de
 toute façon effacé 30 jours après l'événement.
 
+## Liens courts du mode « J'écris les prénoms »
+
+Le mode sans inscription garde son tirage dans le navigateur de l'organisateur. Ses liens
+étaient longs (217 caractères pour un groupe simple, plus de 400 avec note et idée) parce
+qu'ils contenaient toute la mission chiffrée. Ils deviennent courts : le texte chiffré est gardé
+par le serveur, la clé reste dans le lien.
+
+- **Chiffrement** : inchangé dans son principe. Chaque mission est chiffrée dans le navigateur
+  en AES-GCM 128 bits, avec une clé neuve par lien (`src/crypto/lienChiffre.ts`). Le contexte
+  authentifié est propre aux liens courts (`secret-santa/lien-court/v2`) : un texte de lien
+  « #1. » ne se déchiffre pas comme un lien court, ni l'inverse.
+- **Lien** : `#2.<id, 8 caractères><rang en base 36, 1 à 2 caractères>.<clé, 22 caractères>`, soit
+  environ 75 caractères avec `https://alexis.morain.fr/secretsanta/`. Le fragment ne part jamais
+  au serveur.
+- **Publication** : après le tirage, `POST /secretsanta/api/tirages` envoie en une requête la liste
+  des textes chiffrés (1 à 100 missions de 4 Ko au plus, corps de 600 Ko au plus), et la date
+  d'événement si elle est valable. Réponse : `{ id, jetonSuppression }`. Un Durable Object par
+  tirage (`Tirage`, stockage SQLite) garde `missions(rang, contenu)` et l'empreinte SHA-256 du
+  jeton de suppression. L'id fait 48 bits aléatoires : un texte chiffré sans sa clé est inutile,
+  deviner un id ne donne que des textes illisibles, et les lectures sont limitées par adresse.
+- **Ouverture** : `GET /secretsanta/api/tirages/:id/:rang` rend le texte chiffré, déchiffré dans
+  le navigateur avec la clé du fragment. Un id ou un rang inconnu répond 404 sans rien écrire.
+- **Effacement** : alarme du Durable Object 30 jours après la fin du jour de l'événement, ou
+  90 jours après la création sans date. `DELETE /secretsanta/api/tirages/:id` avec le jeton de
+  suppression (`Authorization: Bearer`) efface tout de suite. Un nouveau tirage, « Refaire le
+  tirage » ou « Effacer ce groupe » supprime l'ancien tirage du serveur ; l'organisateur garde
+  l'id et le jeton dans son navigateur avec le groupe.
+- **Repli sans perte** : si la publication échoue (hors ligne, serveur en panne, limite de
+  débit), l'organisateur garde les liens longs `#1.`, qui contiennent tout et marchent sans
+  serveur, avec un message court. Les liens `#1.` et les anciens liens Base64 restent lisibles
+  pour toujours.
+- **Débit** : 10 publications par minute et par adresse, 60 lectures par minute et par adresse.
+
+**Ce qui part au serveur** : les textes chiffrés (illisibles sans les liens), la date d'effacement,
+et, sans qu'on l'envoie, le nombre de participants et les horaires des requêtes (et les journaux
+d'observabilité de Cloudflare : chemins, id de tirage, rang, horaires). **Ce qui n'y part jamais** :
+les prénoms, les clés, les paires, le lieu, le budget, les notes. Le mode soirée n'envoie rien de plus ;
+le tirage, lui, est publié dès qu'il est fait, même si l'organisateur finit par n'utiliser que le
+mode soirée.
+
+**Limites, dites honnêtement** : l'organisateur détient toutes les clés (il les a produites) et
+peut donc ouvrir tous les liens, comme avant. Le serveur peut refuser ou supprimer un texte,
+ce qui rend un lien « expiré », mais il ne peut ni le lire, ni en fabriquer un, ni échanger deux
+textes (chaque clé n'ouvre que le sien). Sa propre base ne dévoile ni prénom ni paire.
+
 ## Garde-fous de l'API
 
 - Corps JSON limité à 16 Ko (180 Ko pour la seule liste d'exclusions), champs

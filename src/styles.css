@@ -1216,3 +1216,9 @@ button:disabled {
     transition: none !important;
   }
 }
+
+.nuance {
+  max-width: 44ch;
+  font-size: 1rem;
+  color: var(--ivoire);
+}

@@ -27,7 +27,9 @@ export const fr = {
     fonctionnement: {
       titre: 'Comment ça marche',
       chapo:
-        'Le tirage se fait dans ton navigateur. Aucun prénom ne part vers un serveur : chaque lien contient sa propre cible, chiffrée.',
+        'Le tirage se fait dans ton navigateur. Aucun prénom ne part vers un serveur : chaque cible est chiffrée ici, avec une clé qui reste dans son lien, et le serveur ne garde que le papier chiffré qu’elle ouvre.',
+      nuance:
+        'Le serveur voit quand même le nombre de participants, les horaires et la date d’effacement (30 jours après l’événement). Il ne voit ni prénoms, ni clés, ni paires. Le mode soirée ne lui envoie rien de plus.',
       avant: 'Pour toi, qui organises',
       chacun: 'Pour chacun des autres',
       lignes: {
@@ -42,7 +44,8 @@ export const fr = {
   },
   pied: {
     avant: 'Un projet d’',
-    apres: '. Rien n’est envoyé à un serveur, le ',
+    apres:
+      '. Les prénoms ne quittent jamais ton navigateur : le serveur ne garde que des textes chiffrés, illisibles sans tes liens, effacés 30 jours après l’événement. Le ',
     code: 'code est ouvert',
     fin: '.',
     images: 'Images',
@@ -215,7 +218,9 @@ export const en: Textes = {
     fonctionnement: {
       titre: 'How it works',
       chapo:
-        'The draw happens in your browser. No name is sent to a server: each link carries its own target, encrypted.',
+        'The draw happens in your browser. No name is sent to a server: each target is encrypted here, with a key that stays in its link, and the server only keeps the encrypted note that key opens.',
+      nuance:
+        'The server still sees the number of participants, the times and the deletion date (30 days after the event). It sees no names, no keys and no pairs. Party mode sends it nothing more.',
       avant: 'For you, the organiser',
       chacun: 'For everyone else',
       lignes: {
@@ -230,7 +235,8 @@ export const en: Textes = {
   },
   pied: {
     avant: 'A project by ',
-    apres: '. Nothing is sent to a server, and the ',
+    apres:
+      '. Names never leave your browser: the server only keeps encrypted texts, unreadable without your links, deleted 30 days after the event. The ',
     code: 'code is open',
     fin: '.',
     images: 'Pictures',
