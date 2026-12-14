@@ -38,7 +38,9 @@ function vibrer() {
 
 /** Le papier déplié qui montre la cible, avec un éclat de confettis, une seule fois. */
 export function PapierRevele({ children }: { children: ReactNode }) {
-  useEffect(vibrer, [])
+  useEffect(() => {
+    vibrer()
+  }, [])
   return (
     <Papier className="papier-revele">
       {children}
