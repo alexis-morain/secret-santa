@@ -5,6 +5,7 @@ import { exclusionsDepuisEmpreintes } from '../../crypto/empreintes'
 import { creerFichier, lireFichier, TAILLE_MAX } from './fichierGroupe'
 import { retirerExclusionsDe } from '../../domain/exclusions'
 import { ajouterParticipant } from '../../domain/noms'
+import { LONGUEUR_ENVIE, nettoyerDebut, nettoyerEnvie } from '../../domain/envies'
 import { Exclusions } from './Exclusions'
 import { Resultats } from './Resultats'
 import { Bouton, Champ, Papier } from '../commun/ui'
@@ -20,6 +21,8 @@ import {
   effacerGroupe,
   estVide,
   GROUPE_VIDE,
+  avecEnvie,
+  envieDe,
   sauverGroupe,
   type Groupe,
 } from './groupe'
@@ -28,7 +31,7 @@ export function Organisateur() {
   const textes = useTextes()
   const t = textes.organisateur
   const [groupe, setGroupe] = useState<Groupe>(() => chargerGroupe(localStorage))
-  const { evenement, participants, exclusions, tirage, passes, eviterPasses } = groupe
+  const { evenement, participants, exclusions, tirage, passes, eviterPasses, envies } = groupe
   const [nom, setNom] = useState('')
   const [doublon, setDoublon] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
@@ -98,6 +101,7 @@ export function Organisateur() {
     modifier({
       participants: participants.filter((p) => p !== nomRetire),
       exclusions: retirerExclusionsDe(exclusions, nomRetire),
+      envies: avecEnvie(envies, nomRetire, ''),
     })
   }
 
@@ -113,10 +117,16 @@ export function Organisateur() {
       if (!resultat.ok) return
       // Liens chiffrés tout de suite : le partage au clic reste synchrone (exigé par Safari).
       const paires = await Promise.all(
-        resultat.paires.map(async (paire) => ({
-          ...paire,
-          lien: adresseLien(await chiffrerMission({ ...paire, ...evenement }), textes.langue),
-        })),
+        resultat.paires.map(async (paire) => {
+          // L'idée est figée au tirage : le lien et le mode soirée montrent la même.
+          const envie = nettoyerEnvie(envieDe(envies, paire.pour))
+          const mission = { ...paire, ...evenement, ...(envie && { envie }) }
+          return {
+            ...paire,
+            ...(envie && { envie }),
+            lien: adresseLien(await chiffrerMission(mission), textes.langue),
+          }
+        }),
       )
       modifier({ tirage: { paires, envoyes: [], vus: [], soiree: false } })
     } catch {
@@ -337,6 +347,29 @@ export function Organisateur() {
             exclusions={exclusions}
             onChange={(liste) => modifier({ exclusions: liste })}
           />
+
+          {participants.length > 0 && (
+            <details className="bloc idees">
+              <summary>{t.idees}</summary>
+              <p className="aide">{t.ideesAide}</p>
+              {participants.map((p) => (
+                <Champ key={p} etiquette={t.ideePour(p)}>
+                  {(props) => (
+                    <input
+                      {...props}
+                      type="text"
+                      maxLength={LONGUEUR_ENVIE}
+                      placeholder={t.ideeExemple}
+                      value={envieDe(envies, p)}
+                      onChange={(e) =>
+                        modifier({ envies: avecEnvie(envies, p, nettoyerDebut(e.target.value)) })
+                      }
+                    />
+                  )}
+                </Champ>
+              ))}
+            </details>
+          )}
 
           {passes.length > 0 && (
             <div className="bloc">

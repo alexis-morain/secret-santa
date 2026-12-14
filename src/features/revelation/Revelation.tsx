@@ -3,6 +3,7 @@ import type { Mission } from '../../domain/evenement'
 import { decoderBase64 } from '../../crypto/lienBase64'
 import { dechiffrerMission } from '../../crypto/lienChiffre'
 import { InfosEvenement } from '../commun/InfosEvenement'
+import { Envie } from '../commun/Envie'
 import type { Lien } from '../commun/adresses'
 import { cheminLangue } from '../../i18n/langue'
 import { Bouton, Papier } from '../commun/ui'
@@ -81,6 +82,7 @@ export function Revelation({ lien }: { lien: Lien }) {
       <Papier className="papier-revele">
         <div className="nom-cible">{data.pour}</div>
       </Papier>
+      <Envie texte={data.envie} />
       <InfosEvenement evenement={data} />
       <p className="secret">{t.secret}</p>
       <Bouton variante="discret" href={cheminLangue(langue)}>

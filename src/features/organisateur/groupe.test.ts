@@ -16,6 +16,7 @@ const groupe: Groupe = {
   },
   passes: [],
   eviterPasses: false,
+  envies: [{ pour: 'Bob', texte: 'un pull' }],
 }
 
 describe('groupe conservé', () => {

@@ -65,6 +65,11 @@ export const fr = {
       `${paires} paire${paires > 1 ? 's' : ''} du tirage de ${annee} ne ressortir${paires > 1 ? 'ont' : 'a'} pas.`,
     eviterBloque: `C’est l’option «${N}Pas la même personne que l’an dernier${N}» qui bloque${N}: décoche-la ou ajoute quelqu’un.`,
     telecharger: 'Télécharger ce groupe',
+    idees: 'Idées de cadeaux (facultatif)',
+    ideesAide:
+      'Une idée ou le lien d’une liste pour chacun. Seule la personne qui le tire la verra, dans son lien.',
+    ideePour: (nom: string) => `Idée pour ${nom}`,
+    ideeExemple: 'un livre, ou https://… vers sa liste',
   },
   echecs: {
     tropPeu: 'Il faut au moins 2 personnes.',
@@ -145,6 +150,8 @@ export const fr = {
     tuOffres: 'Tu offres un cadeau à',
     secret: 'Garde-le pour toi jusqu’au jour J.',
     organiser: 'Organiser mon propre tirage',
+    envie: 'Son idée de cadeau',
+    voirListe: 'Voir sa liste',
   },
 }
 
@@ -210,6 +217,11 @@ export const en: Textes = {
     eviterBloque:
       'It’s the ‘Not the same person as last year’ option that blocks it: untick it or add someone.',
     telecharger: 'Download this group',
+    idees: 'Gift ideas (optional)',
+    ideesAide:
+      'An idea or a wish list link for each person. Only whoever draws them will see it, in their link.',
+    ideePour: (nom: string) => `Idea for ${nom}`,
+    ideeExemple: 'a book, or https://… to their list',
   },
   echecs: {
     tropPeu: 'You need at least 2 people.',
@@ -287,5 +299,7 @@ export const en: Textes = {
     tuOffres: 'You’re buying a present for',
     secret: 'Keep it to yourself until the big day.',
     organiser: 'Organise my own draw',
+    envie: 'Their gift idea',
+    voirListe: 'See their list',
   },
 }

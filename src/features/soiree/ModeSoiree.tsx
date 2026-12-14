@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Evenement } from '../../domain/evenement'
 import { InfosEvenement } from '../commun/InfosEvenement'
 import { marquerVu, type TirageFait } from '../organisateur/groupe'
+import { Envie } from '../commun/Envie'
 import { Bouton, Papier } from '../commun/ui'
 import { useTextes } from '../../i18n/contexte'
 
@@ -88,6 +89,7 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
             {paire?.pour}
           </div>
         </Papier>
+        <Envie texte={paire?.envie} />
         <InfosEvenement evenement={evenement} />
         <Bouton variante="principal" onClick={vuEtCache}>
           {t.cacher}
