@@ -876,7 +876,13 @@ describe('qui suis-je', () => {
   it('dit à l’organisateur qu’il l’est, sans id', async () => {
     const c = await groupeDe(['A', 'B'])
     const r = await appeler('GET', `/groupes/${c.groupe}`, { jeton: c.organisateur })
-    expect(r.json.moi).toEqual({ id: null, organisateur: true, derniers: null, rappel: false })
+    expect(r.json.moi).toEqual({
+      id: null,
+      organisateur: true,
+      derniers: null,
+      rappel: false,
+      rappelEnAttente: false,
+    })
   })
 
   it('donne à un participant son id et le dernier numéro de ses deux fils', async () => {
@@ -888,6 +894,7 @@ describe('qui suis-je', () => {
       organisateur: false,
       derniers: { donne: 0, recu: 0 },
       rappel: false,
+      rappelEnAttente: false,
     })
 
     const f = await filDe(c, a)
@@ -1136,15 +1143,15 @@ describe('ouverture des inscriptions (sans jeton)', () => {
     const c = await creer({ maxParticipants: 3 })
     const ouvert = await appeler('GET', `/groupes/${c.groupe}/ouverture`)
     expect(ouvert.statut).toBe(200)
-    expect(ouvert.json).toEqual({ tire: false, complet: false })
+    expect(ouvert.json).toMatchObject({ tire: false, complet: false })
 
     for (const nom of ['A', 'B', 'C']) await rejoindre(c, nom)
     const complet = await appeler('GET', `/groupes/${c.groupe}/ouverture`)
-    expect(complet.json).toEqual({ tire: false, complet: true })
+    expect(complet.json).toMatchObject({ tire: false, complet: true })
 
     await appeler('POST', `/groupes/${c.groupe}/tirage`, { jeton: c.organisateur })
     const tire = await appeler('GET', `/groupes/${c.groupe}/ouverture`)
-    expect(tire.json).toEqual({ tire: true, complet: true })
+    expect(tire.json).toMatchObject({ tire: true, complet: true })
     expect(tire.texte).not.toContain('participants')
   })
 

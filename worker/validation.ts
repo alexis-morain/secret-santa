@@ -134,3 +134,9 @@ export function adresseMail(valeur: unknown): string {
 export function langueMail(valeur: unknown): 'fr' | 'en' {
   return valeur === 'fr' || valeur === 'en' ? valeur : refuser()
 }
+
+/** Le prénom de l'inscrit pour le seul mail de confirmation : du texte court, jamais gardé. */
+export function prenomPourMail(valeur: unknown): string {
+  if (typeof valeur !== 'string' || valeur.length > 80) return refuser()
+  return valeur
+}
