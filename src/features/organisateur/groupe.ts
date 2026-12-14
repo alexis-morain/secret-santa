@@ -1,5 +1,6 @@
 import type { Evenement } from '../../domain/evenement'
 import type { Exclusion, Paire } from '../../domain/tirage'
+import { cleNom } from '../../domain/noms'
 
 /** Une paire tirée et le lien chiffré de son donneur. */
 export interface PaireLien extends Paire {
@@ -27,24 +28,32 @@ export const GROUPE_VIDE: Groupe = {
   tirage: null,
 }
 
-const CLE = 'secret-santa:groupe:v1'
+export const CLE_GROUPE = 'secret-santa:groupe:v1'
 
-/** Un groupe vide ne laisse aucune trace dans le navigateur. */
-export function sauverGroupe(stockage: Storage, groupe: Groupe): void {
-  if (JSON.stringify(groupe) === JSON.stringify(GROUPE_VIDE)) {
+export function estVide(groupe: Groupe): boolean {
+  return JSON.stringify(groupe) === JSON.stringify(GROUPE_VIDE)
+}
+
+/**
+ * Un groupe vide ne laisse aucune trace dans le navigateur.
+ * false si le navigateur refuse de garder le groupe (stockage plein ou interdit).
+ */
+export function sauverGroupe(stockage: Storage, groupe: Groupe): boolean {
+  if (estVide(groupe)) {
     effacerGroupe(stockage)
-    return
+    return true
   }
   try {
-    stockage.setItem(CLE, JSON.stringify(groupe))
+    stockage.setItem(CLE_GROUPE, JSON.stringify(groupe))
+    return true
   } catch {
-    // Stockage plein ou interdit (navigation privée) : l'appli marche, sans mémoire.
+    return false
   }
 }
 
 export function effacerGroupe(stockage: Storage): void {
   try {
-    stockage.removeItem(CLE)
+    stockage.removeItem(CLE_GROUPE)
   } catch {
     // Rien à effacer si le stockage est interdit.
   }
@@ -53,7 +62,7 @@ export function effacerGroupe(stockage: Storage): void {
 /** Le groupe sauvé, ou un groupe vide si rien n'est lisible. */
 export function chargerGroupe(stockage: Storage): Groupe {
   try {
-    const valeur: unknown = JSON.parse(stockage.getItem(CLE) ?? 'null')
+    const valeur: unknown = JSON.parse(stockage.getItem(CLE_GROUPE) ?? 'null')
     return estGroupe(valeur) ? valeur : GROUPE_VIDE
   } catch {
     return GROUPE_VIDE
@@ -65,9 +74,10 @@ const estTexte = (v: unknown): v is string => typeof v === 'string'
 const estListe = <T>(v: unknown, estElement: (x: unknown) => x is T): v is T[] =>
   Array.isArray(v) && v.every(estElement)
 const avecChamps =
-  <T>(...champs: string[]) =>
+  <T>(...champs: (keyof T & string)[]) =>
   (v: unknown): v is T =>
     estObjet(v) && champs.every((c) => estTexte(v[c]))
+const sansDoublon = (noms: string[]) => new Set(noms.map(cleNom)).size === noms.length
 
 const estEvenement = avecChamps<Evenement>('date', 'lieu', 'budget', 'notes')
 const estExclusion = avecChamps<Exclusion>('de', 'pour')
@@ -82,6 +92,7 @@ function estGroupe(v: unknown): v is Groupe {
     estObjet(v) &&
     estEvenement(v.evenement) &&
     estListe(v.participants, estTexte) &&
+    sansDoublon(v.participants) &&
     estListe(v.exclusions, estExclusion) &&
     (v.tirage === null || estTirage(v.tirage))
   )

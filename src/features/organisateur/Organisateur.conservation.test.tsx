@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Organisateur } from './Organisateur'
 
@@ -83,5 +83,45 @@ describe('tirage conservé dans le navigateur', () => {
     await user.click(screen.getByRole('button', { name: /Refaire le tirage/ }))
     expect(screen.queryByText(/Tirage prêt/)).not.toBeInTheDocument()
     expect(screen.getByText('Participants (3)', { exact: false })).toBeInTheDocument()
+  })
+
+  it('suit les changements faits dans un autre onglet', async () => {
+    render(<Organisateur />)
+    expect(screen.getByText('Participants (0)', { exact: false })).toBeInTheDocument()
+    const ailleurs = JSON.stringify({
+      evenement: { date: '', lieu: '', budget: '', notes: '' },
+      participants: ['Alice', 'Bob'],
+      exclusions: [],
+      tirage: null,
+    })
+    localStorage.setItem('secret-santa:groupe:v1', ailleurs)
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: 'secret-santa:groupe:v1', newValue: ailleurs }),
+      )
+    })
+    expect(await screen.findByText('Participants (2)', { exact: false })).toBeInTheDocument()
+  })
+
+  it('prévient quand le navigateur ne garde rien (navigation privée)', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('refusé', 'SecurityError')
+    })
+    const user = userEvent.setup()
+    render(<Organisateur />)
+    await user.type(screen.getByPlaceholderText('Nom du participant'), 'Alice{Enter}')
+    expect(screen.getByText(/ne garde pas ce groupe/)).toBeInTheDocument()
+  })
+
+  it('montre « Effacer ce groupe » dès qu’un champ est rempli et vide aussi la saisie en cours', async () => {
+    const user = userEvent.setup()
+    render(<Organisateur />)
+    expect(screen.queryByRole('button', { name: /Effacer ce groupe/ })).not.toBeInTheDocument()
+    await user.type(screen.getByPlaceholderText('Lieu (ex: Chez Maman)'), 'Chez Zoé')
+    await user.type(screen.getByPlaceholderText('Nom du participant'), 'Ali')
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await user.click(screen.getByRole('button', { name: /Effacer ce groupe/ }))
+    expect(screen.getByPlaceholderText('Lieu (ex: Chez Maman)')).toHaveValue('')
+    expect(screen.getByPlaceholderText('Nom du participant')).toHaveValue('')
   })
 })

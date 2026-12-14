@@ -31,6 +31,17 @@ describe('groupe conservé', () => {
     expect(chargerGroupe(localStorage)).toEqual(GROUPE_VIDE)
   })
 
+  it('dit si le navigateur a refusé de garder le groupe', () => {
+    expect(sauverGroupe(localStorage, groupe)).toBe(true)
+    const plein = {
+      ...localStorage,
+      setItem: () => {
+        throw new DOMException('plein', 'QuotaExceededError')
+      },
+    } as unknown as Storage
+    expect(sauverGroupe(plein, groupe)).toBe(false)
+  })
+
   it('ne laisse aucune trace pour un groupe vide', () => {
     sauverGroupe(localStorage, groupe)
     sauverGroupe(localStorage, GROUPE_VIDE)
@@ -44,6 +55,7 @@ describe('groupe conservé', () => {
       'null',
       '{"participants":"Alice"}',
       JSON.stringify({ ...groupe, tirage: { paires: 'x' } }),
+      JSON.stringify({ ...groupe, participants: ['Alice', 'alice '] }),
     ]) {
       localStorage.setItem('secret-santa:groupe:v1', abime)
       expect(chargerGroupe(localStorage)).toEqual(GROUPE_VIDE)

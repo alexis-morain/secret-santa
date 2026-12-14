@@ -10,7 +10,9 @@ import { adresseLien } from '../commun/adresses'
 import { PiedDePage } from '../commun/PiedDePage'
 import {
   chargerGroupe,
+  CLE_GROUPE,
   effacerGroupe,
+  estVide,
   GROUPE_VIDE,
   sauverGroupe,
   type Groupe,
@@ -24,10 +26,21 @@ export function Organisateur() {
   const [enCours, setEnCours] = useState(false)
   const [erreurChiffrement, setErreurChiffrement] = useState(false)
 
+  const [stockageRefuse, setStockageRefuse] = useState(false)
+
   // Chaque changement est gardé dans le navigateur : un rechargement ne perd rien.
   useEffect(() => {
-    sauverGroupe(localStorage, groupe)
+    setStockageRefuse(!sauverGroupe(localStorage, groupe))
   }, [groupe])
+
+  // Un autre onglet a changé le groupe : on le suit au lieu de l'écraser.
+  useEffect(() => {
+    const suivre = (e: StorageEvent) => {
+      if (e.key === CLE_GROUPE || e.key === null) setGroupe(chargerGroupe(localStorage))
+    }
+    window.addEventListener('storage', suivre)
+    return () => window.removeEventListener('storage', suivre)
+  }, [])
 
   const modifier = (changement: Partial<Groupe>) => setGroupe((g) => ({ ...g, ...changement }))
   const modifierEvenement = (champ: keyof Evenement, valeur: string) =>
@@ -80,14 +93,14 @@ export function Organisateur() {
   }
 
   const effacer = () => {
-    if (
-      !window.confirm(
-        'Effacer ce groupe de ce navigateur ? Participants, exclusions et tirage seront perdus.',
-      )
+    const ok = window.confirm(
+      'Effacer ce groupe de ce navigateur ? Participants, exclusions, tirage et liens seront supprimés.',
     )
-      return
+    if (!ok) return
     effacerGroupe(localStorage)
     setGroupe(GROUPE_VIDE)
+    setNom('')
+    setErreurChiffrement(false)
   }
 
   const partager = async (paire: PaireLien) => {
@@ -253,7 +266,14 @@ export function Organisateur() {
         </div>
       )}
 
-      {(participants.length > 0 || tirage) && (
+      {stockageRefuse && (
+        <p className="message-erreur" role="status">
+          Ce navigateur ne garde pas ce groupe (navigation privée ?) : garde la page ouverte jusqu’à
+          ce que tous les liens soient envoyés.
+        </p>
+      )}
+
+      {(!estVide(groupe) || nom !== '') && (
         <button className="btn-reset btn-effacer" onClick={effacer}>
           Effacer ce groupe
         </button>
