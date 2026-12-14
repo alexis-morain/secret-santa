@@ -70,7 +70,7 @@ export function Revelation({ lien }: { lien: Lien }) {
   if (chargement === undefined) {
     return cadre(
       <div className="revelation">
-        <p>{t.ouverture}</p>
+        <h1>{t.ouverture}</h1>
       </div>,
     )
   }
