@@ -123,14 +123,28 @@ test('le dépliage fait jaillir des confettis, sans déborder de l’écran, pui
   const confettis = onglet.locator('.confettis')
   await expect(confettis).toHaveAttribute('aria-hidden', 'true')
   expect(await confettis.locator('span').count()).toBeGreaterThanOrEqual(20)
-  // En plein éclat : des confettis visibles, et aucune barre de défilement horizontale.
-  await onglet.waitForTimeout(700)
-  const enVol = await onglet.evaluate(() => ({
-    visibles: [...document.querySelectorAll('.confettis span')].filter(
-      (e) => Number(getComputedStyle(e).opacity) > 0.2,
-    ).length,
-    deborde: document.documentElement.scrollWidth > window.innerWidth,
-  }))
+  // En plein éclat, mesuré sans dépendre de la vitesse de la machine : on fige
+  // chaque confetti au sommet de sa trajectoire (45 % de l'animation).
+  const enVol = await onglet.evaluate(() => {
+    const eclats = document
+      .getAnimations()
+      .filter((a) => (a as CSSAnimation).animationName === 'eclat')
+    for (const a of eclats) {
+      const t = a.effect?.getComputedTiming()
+      a.pause()
+      a.currentTime = Number(t?.delay ?? 0) + Number(t?.duration ?? 0) * 0.45
+    }
+    const mesure = {
+      eclats: eclats.length,
+      visibles: [...document.querySelectorAll('.confettis span')].filter(
+        (e) => Number(getComputedStyle(e).opacity) > 0.2,
+      ).length,
+      deborde: document.documentElement.scrollWidth > window.innerWidth,
+    }
+    for (const a of eclats) a.finish()
+    return mesure
+  })
+  expect(enVol.eclats).toBeGreaterThanOrEqual(20)
   expect(enVol.visibles).toBeGreaterThan(10)
   expect(enVol.deborde).toBe(false)
   // Une seule fois : à la fin, plus rien ne bouge et tout est retombé.
@@ -166,4 +180,14 @@ test('mode soirée : la cible aussi arrive avec ses confettis', async ({ page })
   await page.getByRole('button', { name: /Oui, c’est moi/ }).click()
   await expect(page.getByTestId('cible')).toBeVisible()
   expect(await page.locator('.confettis span').count()).toBeGreaterThanOrEqual(20)
+  // Le papier bascule en 3D et l'éclat part : rien ne dépasse sur le côté.
+  const deborde = await page.evaluate(() => {
+    for (const a of document.getAnimations()) {
+      const t = a.effect?.getComputedTiming()
+      a.pause()
+      a.currentTime = Number(t?.delay ?? 0) + Number(t?.duration ?? 0) * 0.4
+    }
+    return document.documentElement.scrollWidth > window.innerWidth
+  })
+  expect(deborde).toBe(false)
 })

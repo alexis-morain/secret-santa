@@ -42,24 +42,26 @@ export function PapierRevele({ children }: { children: ReactNode }) {
     vibrer()
   }, [])
   return (
-    <Papier className="papier-revele">
-      {children}
-      <div className="confettis" aria-hidden="true">
-        {TRAJETS.map((e, i) => (
-          <span
-            key={i}
-            className={`confetti teinte-${i % 4}${i % 3 === 0 ? ' rond' : ''}`}
-            style={
-              {
-                '--dx': `${e.dx}px`,
-                '--dy': `${e.dy}px`,
-                '--tour': `${e.tour}deg`,
-                '--delai': `${e.delai}ms`,
-              } as CSSProperties
-            }
-          />
-        ))}
-      </div>
-    </Papier>
+    <div className="glissiere">
+      <Papier className="papier-revele">
+        {children}
+        <div className="confettis" aria-hidden="true">
+          {TRAJETS.map((e, i) => (
+            <span
+              key={i}
+              className={`confetti teinte-${i % 4}${i % 3 === 0 ? ' rond' : ''}`}
+              style={
+                {
+                  '--dx': `${e.dx}px`,
+                  '--dy': `${e.dy}px`,
+                  '--tour': `${e.tour}deg`,
+                  '--delai': `${e.delai}ms`,
+                } as CSSProperties
+              }
+            />
+          ))}
+        </div>
+      </Papier>
+    </div>
   )
 }

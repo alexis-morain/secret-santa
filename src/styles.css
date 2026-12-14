@@ -753,6 +753,10 @@ button:disabled {
 
 .glissiere {
   perspective: 900px;
+  /* Le papier qui bascule en 3D déborde de quelques pixels : sans cette coupe,
+     la page glisse sur le côté pendant le dépliage sur téléphone. Les confettis
+     restent dans la largeur du papier, la coupe ne les touche pas. */
+  overflow-x: clip;
 }
 .papier-revele {
   padding: 2.5rem 1.75rem 2.75rem;
