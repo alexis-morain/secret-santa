@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ACCUEIL, liens, sansDebordement, tirer } from './outils'
+import { ACCUEIL, liens, sansDebordement, tirer, sauterEnLigne } from './outils'
 
 const NOMS = ['Alice', 'Bastien', 'Chloé', 'David', 'Émilie', 'Farid']
 const COUPLES: [string, string][] = [
@@ -13,6 +13,7 @@ test('6 personnes, 2 couples : chaque lien montre une cible valide, et un rechar
   page,
   context,
 }) => {
+  sauterEnLigne(test)
   await tirer(page, { noms: NOMS, couples: COUPLES, lieu: 'Chez Zoé', budget: '20 €' })
   await sansDebordement(page)
   const parNom = await liens(page, NOMS)

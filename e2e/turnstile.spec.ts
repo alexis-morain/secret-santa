@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { ACCUEIL, sansDebordement, tirer } from './outils'
+import { ACCUEIL, EN_LIGNE, liens, sansDebordement, sauterEnLigne, tirer } from './outils'
 
 /**
  * Turnstile, de bout en bout contre wrangler dev (clés de TEST de Cloudflare : le widget valide
@@ -59,6 +59,7 @@ test('rien de Cloudflare sur l’accueil ni sur un lien ouvert (le script n’es
 test('création de groupe : le widget se charge sous la CSP, le bouton attend le jeton, puis le groupe est créé', async ({
   page,
 }) => {
+  sauterEnLigne(test)
   test.setTimeout(60_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const tiers = await observer(page)
@@ -109,6 +110,7 @@ test('si Cloudflare est injoignable : message clair sur la création, et le tira
 test('publication d’un tirage : le jeton Turnstile part avec la requête et les liens sont courts', async ({
   page,
 }) => {
+  sauterEnLigne(test)
   test.setTimeout(60_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const publications: (string | undefined)[] = []
@@ -122,4 +124,26 @@ test('publication d’un tirage : le jeton Turnstile part avec la requête et le
   expect(publications).toHaveLength(1)
   expect(publications[0]).toBeTruthy()
   await capturer(page, 'turnstile-3-tirage')
+})
+
+test('site en ligne : Turnstile réel refuse le navigateur piloté, les liens longs de repli marchent', async ({
+  page,
+  context,
+}) => {
+  test.skip(!EN_LIGNE, 'vérifié en local par le test « Cloudflare injoignable » (clés de test)')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await tirer(page, { noms: ['Alice', 'Bastien', 'Chloé'] })
+  // Le tirage n'est jamais bloqué : à défaut de liens courts, des liens longs, dits comme tels.
+  await expect(page.getByText(/liens courts n’ont pas pu être créés/)).toBeVisible()
+  const urls = await liens(page, ['Alice', 'Bastien', 'Chloé'])
+  for (const [nom, url] of urls) {
+    expect(url).toContain('#1.')
+    const onglet = await context.newPage()
+    await onglet.emulateMedia({ reducedMotion: 'reduce' })
+    await onglet.goto(url)
+    await expect(onglet.getByText(`Ce lien est pour ${nom}.`)).toBeVisible()
+    await onglet.getByRole('button', { name: /Déplier le papier/ }).click({ force: true })
+    await expect(onglet.locator('.nom-cible')).not.toBeEmpty()
+    await onglet.close()
+  }
 })

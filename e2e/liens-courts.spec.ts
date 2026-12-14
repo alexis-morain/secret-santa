@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
-import { ACCUEIL, liens, sansDebordement, tirer } from './outils'
+import { ACCUEIL, liens, sansDebordement, tirer, sauterEnLigne } from './outils'
 
 /**
  * Liens courts du mode « J'écris les prénoms », de bout en bout contre wrangler dev :
@@ -68,6 +68,7 @@ test('tirage de 6 : liens courts, chacun ouvre sa cible, rien de secret ne part 
   page,
   context,
 }) => {
+  sauterEnLigne(test)
   test.setTimeout(120_000)
   const requetes: string[] = []
   await noterViolations(context)
@@ -150,6 +151,7 @@ test('lien court : serveur injoignable, puis réessayer ; lien effacé ou inconn
   browser,
   page,
 }) => {
+  sauterEnLigne(test)
   const requetes: string[] = []
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await tirer(page, { noms: NOMS.slice(0, 3) })
@@ -184,6 +186,7 @@ test('lien court : serveur injoignable, puis réessayer ; lien effacé ou inconn
 })
 
 test('serveur qui refuse le tirage (4xx) : liens longs et message exact', async ({ page }) => {
+  sauterEnLigne(test)
   await page.route('**/secretsanta/api/tirages', (route) =>
     route.fulfill({
       status: 400,
@@ -203,6 +206,7 @@ test('serveur qui refuse le tirage (4xx) : liens longs et message exact', async 
 test('un texte chiffré publié a la même taille pour des prénoms de longueurs différentes', async ({
   page,
 }) => {
+  sauterEnLigne(test)
   const tailles: number[] = []
   page.on('request', (r) => {
     if (r.method() === 'POST' && r.url().endsWith('/secretsanta/api/tirages')) {
