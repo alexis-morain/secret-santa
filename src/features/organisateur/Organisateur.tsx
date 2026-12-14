@@ -4,6 +4,7 @@ import { tirer, verifierFaisable } from '../../domain/tirage'
 import { retirerExclusionsDe } from '../../domain/exclusions'
 import { Exclusions } from './Exclusions'
 import { Resultats } from './Resultats'
+import { ModeSoiree } from '../soiree/ModeSoiree'
 import { hasardCrypto } from '../../domain/hasard'
 import { messageEchec } from './messages'
 import { chiffrerMission } from '../../crypto/lienChiffre'
@@ -77,7 +78,7 @@ export function Organisateur() {
           lien: adresseLien(await chiffrerMission({ ...paire, ...evenement })),
         })),
       )
-      modifier({ tirage: { paires, envoyes: [] } })
+      modifier({ tirage: { paires, envoyes: [], vus: [], soiree: false } })
     } catch {
       setErreurChiffrement(true)
     } finally {
@@ -101,6 +102,19 @@ export function Organisateur() {
     setGroupe(GROUPE_VIDE)
     setNom('')
     setErreurChiffrement(false)
+  }
+
+  if (tirage?.soiree) {
+    return (
+      <div className="card">
+        <ModeSoiree
+          tirage={tirage}
+          evenement={evenement}
+          onChange={(suite) => modifier({ tirage: suite })}
+          onQuitter={() => modifier({ tirage: { ...tirage, soiree: false } })}
+        />
+      </div>
+    )
   }
 
   return (
@@ -232,6 +246,7 @@ export function Organisateur() {
           tirage={tirage}
           onChange={(suite) => modifier({ tirage: suite })}
           onRefaire={refaireTirage}
+          onSoiree={() => modifier({ tirage: { ...tirage, soiree: true } })}
         />
       )}
 

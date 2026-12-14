@@ -6,6 +6,7 @@ interface Props {
   tirage: TirageFait
   onChange: (tirage: TirageFait) => void
   onRefaire: () => void
+  onSoiree: () => void
 }
 
 function compteur(envoyes: number, total: number): string {
@@ -13,7 +14,7 @@ function compteur(envoyes: number, total: number): string {
   return `${envoyes} lien${pluriel} envoyé${pluriel} sur ${total}`
 }
 
-export function Resultats({ tirage, onChange, onRefaire }: Props) {
+export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
   // Retour du bouton « Copier » : copié, ou lien à copier à la main.
   const [copie, setCopie] = useState<{ de: string; ok: boolean } | null>(null)
   const partageNatif = typeof navigator.share === 'function'
@@ -122,6 +123,15 @@ export function Resultats({ tirage, onChange, onRefaire }: Props) {
             </div>
           )
         })}
+      </div>
+
+      <div className="bloc-soiree">
+        <p className="aide">
+          Tout le monde est dans la même pièce ? Pas besoin d’envoyer de liens.
+        </p>
+        <button className="btn-lancer" onClick={onSoiree}>
+          <span className="emoji">🎉</span> Mode soirée (un seul téléphone)
+        </button>
       </div>
 
       <button className="btn-reset" onClick={onRefaire}>

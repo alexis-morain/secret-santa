@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Mission } from '../../domain/evenement'
 import { decoderBase64 } from '../../crypto/lienBase64'
 import { dechiffrerMission } from '../../crypto/lienChiffre'
-import { formaterDateFr } from '../../i18n/dates'
+import { InfosEvenement } from '../commun/InfosEvenement'
 import { PiedDePage } from '../commun/PiedDePage'
 import { adresseAccueil, type Lien } from '../commun/adresses'
 
@@ -81,37 +81,7 @@ export function Revelation({ lien }: { lien: Lien }) {
 
       <div className="nom-cible">{data.pour}</div>
 
-      <div className="infos-event">
-        <p>
-          <strong>
-            <span className="emoji">📅</span> Date :
-          </strong>{' '}
-          {formaterDateFr(data.date)}
-        </p>
-        <p>
-          <strong>
-            <span className="emoji">📍</span> Lieu :
-          </strong>{' '}
-          {data.lieu || 'Surprise'}
-        </p>
-        <p>
-          <strong>
-            <span className="emoji">💰</span> Budget :
-          </strong>{' '}
-          {data.budget || 'Libre'}
-        </p>
-
-        {data.notes && (
-          <div style={{ marginTop: '20px', borderTop: '1px dashed #ccc', paddingTop: '10px' }}>
-            <p>
-              <strong>
-                <span className="emoji">📝</span> Notes :
-              </strong>
-            </p>
-            <p style={{ fontStyle: 'italic', whiteSpace: 'pre-line' }}>{data.notes}</p>
-          </div>
-        )}
-      </div>
+      <InfosEvenement evenement={data} />
 
       <p className="footer-note">
         Chut... c'est un secret ! <span className="emoji">🤫</span>
