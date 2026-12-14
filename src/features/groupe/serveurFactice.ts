@@ -58,6 +58,13 @@ export function creerServeurFactice() {
       g.reglages = corps.reglages
       return { id: g.id, jetonOrganisateur: g.organisateur }
     },
+    modifierEvenement: async (_groupe, jeton, corps) => {
+      exigerOrga(jeton)
+      note('evenement', corps)
+      g.evenement = corps.evenement
+      g.dateEvenement = corps.dateEvenement ?? null
+      return { ok: true }
+    },
     rejoindre: async (_groupe, corps, turnstile) => {
       note('rejoindre', corps)
       note('turnstile', turnstile)

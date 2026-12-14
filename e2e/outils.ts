@@ -55,3 +55,18 @@ export async function sansDebordement(page: Page) {
   }))
   expect(large).toBeLessThanOrEqual(ecran)
 }
+
+/** Sur le site en ligne (E2E_URL), le vrai Turnstile bloque les navigateurs automatisés. */
+export const EN_LIGNE = Boolean(process.env.E2E_URL)
+
+/**
+ * Saute le test sur le site en ligne : il crée un groupe, inscrit, ajoute une adresse ou publie
+ * un tirage, des écritures que Turnstile réel refuse à un navigateur piloté. Le parcours complet
+ * est vérifié en local (clés de test) et la CI ; en ligne, c'est le repli sur liens longs qui l'est.
+ */
+export function sauterEnLigne(
+  test: { skip: (condition: boolean, description: string) => void },
+  raison = 'Turnstile réel : écriture refusée aux navigateurs automatisés',
+) {
+  test.skip(EN_LIGNE, raison)
+}

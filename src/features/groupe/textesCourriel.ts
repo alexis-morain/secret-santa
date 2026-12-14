@@ -12,7 +12,8 @@ export const courrielFr = {
   rappelsConfirmer: 'Oui, je confirme',
   rappelsConfirme: 'Confirmé : tu recevras les rappels 7 jours avant et la veille.',
   rappelsConfirmationInvalide:
-    'Ce lien n’est plus valable (plus de 48 h, ou déjà utilisé). Redonne ton adresse sur ta page.',
+    'Ce lien a déjà servi ou a expiré. Si tu reçois déjà les rappels, rien à faire.',
+  rappelsDejaConfirme: 'Ton adresse est déjà confirmée.',
 }
 
 export const courrielEn: typeof courrielFr = {
@@ -25,7 +26,8 @@ export const courrielEn: typeof courrielFr = {
   rappelsConfirmer: 'Yes, I confirm',
   rappelsConfirme: 'Confirmed: you’ll get reminders 7 days before and the day before.',
   rappelsConfirmationInvalide:
-    'This link is no longer valid (over 48 hours old, or already used). Enter your address again on your page.',
+    'This link has already been used or has expired. If you already get the reminders, there is nothing to do.',
+  rappelsDejaConfirme: 'Your address is already confirmed.',
 }
 
 export const courrielDe = (langue: string) => (langue === 'en' ? courrielEn : courrielFr)

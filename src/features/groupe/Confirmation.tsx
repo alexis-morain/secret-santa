@@ -18,7 +18,7 @@ export function Confirmation({ groupe, participant, jeton }: IdentifiantsRappel)
   const t = textes.groupe
   const c = courrielDe(textes.langue)
   const api = useApi()
-  const [etat, setEtat] = useState<'attente' | 'fait' | 'invalide'>('attente')
+  const [etat, setEtat] = useState<'attente' | 'fait' | 'deja' | 'invalide'>('attente')
   const [erreur, setErreur] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
 
@@ -29,7 +29,8 @@ export function Confirmation({ groupe, participant, jeton }: IdentifiantsRappel)
       await api.confirmerRappel(groupe, participant, jeton)
       setEtat('fait')
     } catch (e) {
-      if (e instanceof ErreurApi && ['jeton', 'introuvable', 'expire'].includes(e.code))
+      if (e instanceof ErreurApi && e.code === 'deja-confirme') setEtat('deja')
+      else if (e instanceof ErreurApi && ['jeton', 'introuvable', 'expire'].includes(e.code))
         setEtat('invalide')
       else setErreur(texteErreur(textes, e))
     } finally {
@@ -53,6 +54,11 @@ export function Confirmation({ groupe, participant, jeton }: IdentifiantsRappel)
           {etat === 'fait' && (
             <p className="chapo" role="status">
               {c.rappelsConfirme}
+            </p>
+          )}
+          {etat === 'deja' && (
+            <p className="chapo" role="status">
+              {c.rappelsDejaConfirme}
             </p>
           )}
           {etat === 'invalide' && (

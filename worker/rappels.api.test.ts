@@ -392,13 +392,38 @@ describe('confirmation de l’adresse', () => {
     ).toBeNull()
   })
 
-  it('ne se rejoue pas : le secret est consommé', async () => {
+  it('ne se rejoue pas : un second clic ne change rien et dit « déjà confirmée » (409), à qui détient le secret seulement', async () => {
     const { envoyes } = fauxClient()
     const c = await creer()
     const mail = adresse('alice')
-    await rejoindre(c, 'Alice', { mail })
+    const a = await rejoindre(c, 'Alice', { mail })
     expect((await confirmer(envoyes, mail)).statut).toBe(204)
-    expect((await confirmer(envoyes, mail)).statut).toBe(401)
+    const encore = await confirmer(envoyes, mail)
+    expect(encore.statut).toBe(409)
+    expect(encore.json).toEqual({ erreur: 'deja-confirme' })
+    // Un faux secret, lui, ne apprend rien : 401 comme avant.
+    expect(
+      (await appeler('POST', `/groupes/${c.groupe}/confirmations/${a.id}/${'x'.repeat(43)}`))
+        .statut,
+    ).toBe(401)
+  })
+
+  it('le lien reste inutile après une désinscription ou un changement d’adresse : 401 neutre', async () => {
+    const { envoyes } = fauxClient()
+    const c = await creer()
+    const mail = adresse('alice')
+    const a = await rejoindre(c, 'Alice', { mail })
+    const ancien = lienConfirmation(envoyes, mail)!
+    expect((await confirmer(envoyes, mail)).statut).toBe(204)
+    await appeler('DELETE', `/groupes/${c.groupe}/moi/mail`, { jeton: a.jeton })
+    expect(
+      (await appeler('POST', `/groupes/${c.groupe}/confirmations/${a.id}/${ancien.jeton}`)).statut,
+    ).toBe(401)
+    const m2 = adresse('alice2')
+    await appeler('PUT', `/groupes/${c.groupe}/moi/mail`, { jeton: a.jeton, corps: { mail: m2 } })
+    expect(
+      (await appeler('POST', `/groupes/${c.groupe}/confirmations/${a.id}/${ancien.jeton}`)).statut,
+    ).toBe(401)
   })
 
   it('est limitée par adresse IP', async () => {

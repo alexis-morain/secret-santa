@@ -15,6 +15,7 @@ import { useApi } from './contexteApi'
 import { EtatChargement } from './EtatChargement'
 import { texteErreur } from './erreurs'
 import { ChampMail } from './ChampMail'
+import { ModifierInfos } from './ModifierInfos'
 import { inscrireParticipant } from './inscrire'
 import { fragmentInvitation, fragmentOrganisateur, fragmentPerso } from './fragments'
 import { type IdentifiantsOrganisateur } from './liens'
@@ -177,6 +178,14 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
 
         <div className="organisateur">
           <div>
+            <ModifierInfos
+              groupe={groupe}
+              jeton={jeton}
+              kg={kgTexte}
+              evenement={vue.evenement}
+              dateEvenement={vue.dateEvenement}
+              onEnregistre={recharger}
+            />
             <section className="bloc" aria-labelledby="titre-lien-orga">
               <h2 id="titre-lien-orga">{t.orgaLienTitre}</h2>
               <p className="aide">{t.orgaLienAide}</p>

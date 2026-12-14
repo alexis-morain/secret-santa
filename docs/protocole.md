@@ -87,8 +87,9 @@ Un mail 7 jours avant et la veille de l'événement, vers 9 h à Paris, pour ceu
   cible, ni lien personnel, ni lien de groupe. Le prénom, en clair, ne sert qu'à ce mail
   (`prenomMail`, nettoyé, jamais stocké). Tant que l'adresse n'est pas confirmée, aucun rappel ne
   part ; non confirmée, elle est effacée au bout de 48 h (alarme). La page `#c.` ne fait rien à
-  l'ouverture, un clic confirme (`POST /groupes/:g/confirmations/:participant/:secret`, secret
-  consommé).
+  l'ouverture, un clic confirme (`POST /groupes/:g/confirmations/:participant/:secret`). Un second clic
+  avec le bon secret ne change rien et répond `409 deja-confirme` (« ton adresse est déjà
+  confirmée ») ; un faux secret, ou une adresse déjà effacée, reste un `401` neutre.
 - **Une adresse par groupe** (index unique sur l'adresse en minuscules) : refus clair `409
 mail-deja-utilise`.
 - **Plafond global par adresse** : au plus 3 mails de confirmation par adresse et par 24 h, tous

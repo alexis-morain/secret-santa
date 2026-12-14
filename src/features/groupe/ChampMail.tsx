@@ -3,7 +3,7 @@ import { Champ } from '../commun/ui'
 import { useTextes } from '../../i18n/contexte'
 import { rappelsPossibles } from '../../domain/rappels'
 
-/** L'adresse mail des rappels : facultative, dite sans détour (en clair pour l'envoi, effacée avec le groupe). */
+/** L'adresse mail des rappels : facultative, dite sans détour (en clair pour l'envoi, effacée après le rappel de la veille). */
 export function ChampMail({
   valeur,
   onChange,

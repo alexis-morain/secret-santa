@@ -54,6 +54,7 @@ const STATUT: Record<CodeEchec, ContentfulStatusCode> = {
   'sans-rappel': 409,
   'envoi-impossible': 502,
   expire: 410,
+  'deja-confirme': 409,
   'messagerie-desactivee': 403,
   'cle-manquante': 400,
   'cle-differente': 409,

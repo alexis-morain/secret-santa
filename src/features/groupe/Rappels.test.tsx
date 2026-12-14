@@ -14,6 +14,7 @@ import { ErreurApi } from './api'
 import { ContexteApi } from './contexteApi'
 import { ContexteVerificateur } from '../commun/contexteVerificateur'
 import type { Verificateur } from '../commun/turnstile'
+import { Confirmation } from './Confirmation'
 import { Desinscription } from './Desinscription'
 import { NouveauGroupe } from './NouveauGroupe'
 import { GroupeOrganisateur } from './GroupeOrganisateur'
@@ -108,7 +109,7 @@ describe('adresse mail à l’inscription', () => {
     expect(envoye).toContain('"prenomMail":"Zoé"')
   })
 
-  it('dit ce qu’il advient de l’adresse : rappels J-7 et J-1, en clair pour l’envoi, effacée avec le groupe', async () => {
+  it('dit ce qu’il advient de l’adresse : rappels J-7 et J-1, en clair pour l’envoi, effacée après le rappel de la veille', async () => {
     const s = await serveurAvecDate()
     const kg = await exporterCleGroupe(await genererCleGroupe())
     avec(s, <Invitation groupe={G} kg={kg} />)
@@ -305,5 +306,65 @@ describe('vérification anti-robot sur les formulaires', () => {
     await waitFor(() => expect(bouton).toBeEnabled())
     await user.click(bouton)
     expect(await screen.findByRole('alert')).toHaveTextContent(/vérification anti-robot a échoué/)
+  })
+})
+
+describe('confirmation depuis le mail', () => {
+  const lien = { groupe: G, participant: '0'.repeat(23) + '1', jeton: 'j'.repeat(43) }
+
+  it('ne confirme pas à l’ouverture, un clic confirme', async () => {
+    const s = creerServeurFactice()
+    s.client.confirmerRappel = async () => null
+    const user = userEvent.setup()
+    avec(s, <Confirmation {...lien} />)
+    expect(s.journal.join()).not.toContain('confirmer')
+    await user.click(screen.getByRole('button', { name: 'Oui, je confirme' }))
+    expect(await screen.findByText(/Confirmé : tu recevras les rappels/)).toBeInTheDocument()
+  })
+
+  it('lien déjà utilisé alors que l’adresse est confirmée : « Ton adresse est déjà confirmée »', async () => {
+    const s = creerServeurFactice()
+    s.client.confirmerRappel = () => Promise.reject(new ErreurApi(409, 'deja-confirme'))
+    const user = userEvent.setup()
+    avec(s, <Confirmation {...lien} />)
+    await user.click(screen.getByRole('button', { name: 'Oui, je confirme' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Ton adresse est déjà confirmée.')
+    expect(screen.queryByText(/Redonne ton adresse/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [401, 'jeton'],
+    [410, 'expire'],
+    [404, 'introuvable'],
+  ])(
+    'lien inconnu ou périmé (%i) : message neutre, sans pousser à redonner l’adresse',
+    async (statut, code) => {
+      const s = creerServeurFactice()
+      s.client.confirmerRappel = () => Promise.reject(new ErreurApi(statut, code))
+      const user = userEvent.setup()
+      avec(s, <Confirmation {...lien} />)
+      await user.click(screen.getByRole('button', { name: 'Oui, je confirme' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Ce lien a déjà servi ou a expiré. Si tu reçois déjà les rappels, rien à faire.',
+      )
+      expect(screen.queryByText(/Redonne ton adresse/)).not.toBeInTheDocument()
+    },
+  )
+
+  it('en anglais aussi', async () => {
+    const s = creerServeurFactice()
+    s.client.confirmerRappel = () => Promise.reject(new ErreurApi(409, 'deja-confirme'))
+    const user = userEvent.setup()
+    render(
+      <ContexteTextes.Provider value={en}>
+        <ContexteApi.Provider value={s.client}>
+          <Confirmation {...lien} />
+        </ContexteApi.Provider>
+      </ContexteTextes.Provider>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Yes, I confirm' }))
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Your address is already confirmed.',
+    )
   })
 })

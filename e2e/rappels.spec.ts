@@ -154,7 +154,7 @@ test('page de confirmation du mail : rien à l’ouverture, un clic, lien périm
   await sansDebordement(page)
   await capturer(page, 'rappels-4-confirmation')
   await page.getByRole('button', { name: 'Oui, je confirme' }).click()
-  await expect(page.getByRole('alert')).toContainText(/n’est plus valable/)
+  await expect(page.getByRole('alert')).toContainText(/a déjà servi ou a expiré/)
   expect(requetes).toEqual(['POST'])
 })
 

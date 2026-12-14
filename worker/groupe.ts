@@ -45,6 +45,7 @@ export type CodeEchec =
   | 'sans-rappel'
   | 'envoi-impossible'
   | 'expire'
+  | 'deja-confirme'
 
 export type Echec = { ok: false; code: CodeEchec; raison?: string }
 
@@ -524,13 +525,17 @@ export class Groupe extends DurableObject<Env> {
     return { ok: true }
   }
 
-  /** Confirmation depuis le mail : le seul secret du mail suffit, il est consommé, et vaut 48 h. */
+  /** Confirmation depuis le mail : le seul secret du mail suffit, il vaut 48 h, et un second clic ne fait rien (409 déjà confirmée). */
   async confirmerMail(participant: string, jeton: string): Promise<Resultat> {
     const g = this.groupe()
     if (!g) return echec('introuvable')
     const ligne = this.sql
-      .exec<{ jeton_confirmation: string | null; mail_demande_le: number | null }>(
-        'SELECT jeton_confirmation, mail_demande_le FROM participants WHERE id = ? AND mail IS NOT NULL',
+      .exec<{
+        jeton_confirmation: string | null
+        mail_demande_le: number | null
+        mail_confirme: number
+      }>(
+        'SELECT jeton_confirmation, mail_demande_le, mail_confirme FROM participants WHERE id = ? AND mail IS NOT NULL',
         participant,
       )
       .toArray()[0]
@@ -540,15 +545,15 @@ export class Groupe extends DurableObject<Env> {
     ) {
       return echec('jeton')
     }
+    // Le secret reste valable (sans effet) tant que l'adresse est gardée : qui le détient apprend
+    // seulement que c'est déjà fait. Un faux secret, lui, reste un 401.
+    if (ligne.mail_confirme === 1) return echec('deja-confirme')
     if ((ligne.mail_demande_le ?? 0) + DELAI_CONFIRMATION <= Date.now()) {
       this.rappels.effacerAdresseDe(participant)
       await this.rappels.reprogrammerAlarme(this.effacementDe(g))
       return echec('expire')
     }
-    this.sql.exec(
-      'UPDATE participants SET mail_confirme = 1, jeton_confirmation = NULL WHERE id = ?',
-      participant,
-    )
+    this.sql.exec('UPDATE participants SET mail_confirme = 1 WHERE id = ?', participant)
     await this.rappels.reprogrammerAlarme(this.effacementDe(g))
     return { ok: true }
   }

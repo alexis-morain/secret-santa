@@ -1447,3 +1447,17 @@ button:disabled {
   display: inline-flex;
   align-items: center;
 }
+
+/* --- « Modifier les infos » : replié par défaut, cible tactile pleine --- */
+.modifier-infos > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--cible-tactile);
+  font-family: var(--titre);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.modifier-infos[open] > summary {
+  margin-bottom: 1rem;
+}
