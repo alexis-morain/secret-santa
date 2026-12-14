@@ -2,6 +2,7 @@ name: Déploiement
 
 # Après une CI verte sur main. Sans le secret CLOUDFLARE_API_TOKEN,
 # le job s'arrête proprement (déploiement manuel : npm run deploy).
+# Gel : variable de dépôt DEPLOIEMENT_GELE=true (V1 gelée du 20/12 au tirage du 21/12).
 on:
   workflow_run:
     workflows: [CI]
@@ -18,7 +19,9 @@ concurrency:
 jobs:
   cloudflare:
     # Seulement un push sur main de ce dépôt, jamais une PR (même nommée main).
+    # DEPLOIEMENT_GELE=true (variable du dépôt) : la version en ligne ne bouge pas.
     if: >-
+      vars.DEPLOIEMENT_GELE != 'true' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository
