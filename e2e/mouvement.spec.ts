@@ -109,3 +109,61 @@ test('écrans de travail : pas de grande photo en pied, focus visible sur fond n
   await page.getByRole('button', { name: /Mode soirée/ }).click()
   await expect(page.locator('.pied-photo')).toHaveCount(0)
 })
+
+test('le dépliage fait jaillir des confettis, sans déborder de l’écran, puis ils s’effacent', async ({
+  page,
+  context,
+}) => {
+  const noms = ['Alice', 'Bastien', 'Chloé']
+  await tirer(page, { noms })
+  const url = (await liens(page, noms)).get('Alice') ?? ''
+  const onglet = await context.newPage()
+  await onglet.goto(url)
+  await onglet.getByRole('button', { name: /Déplier le papier/ }).click()
+  const confettis = onglet.locator('.confettis')
+  await expect(confettis).toHaveAttribute('aria-hidden', 'true')
+  expect(await confettis.locator('span').count()).toBeGreaterThanOrEqual(20)
+  // En plein éclat : des confettis visibles, et aucune barre de défilement horizontale.
+  await onglet.waitForTimeout(700)
+  const enVol = await onglet.evaluate(() => ({
+    visibles: [...document.querySelectorAll('.confettis span')].filter(
+      (e) => Number(getComputedStyle(e).opacity) > 0.2,
+    ).length,
+    deborde: document.documentElement.scrollWidth > window.innerWidth,
+  }))
+  expect(enVol.visibles).toBeGreaterThan(10)
+  expect(enVol.deborde).toBe(false)
+  // Une seule fois : à la fin, plus rien ne bouge et tout est retombé.
+  await onglet.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== 'running'),
+  )
+  const restants = await onglet.evaluate(
+    () =>
+      [...document.querySelectorAll('.confettis span')].filter(
+        (e) => Number(getComputedStyle(e).opacity) > 0,
+      ).length,
+  )
+  expect(restants).toBe(0)
+})
+
+test('mouvement réduit : pas de confettis, le nom est là d’emblée', async ({ page, context }) => {
+  const noms = ['Alice', 'Bastien', 'Chloé']
+  await tirer(page, { noms })
+  const url = (await liens(page, noms)).get('Alice') ?? ''
+  const onglet = await context.newPage()
+  await onglet.emulateMedia({ reducedMotion: 'reduce' })
+  await onglet.goto(url)
+  await onglet.getByRole('button', { name: /Déplier le papier/ }).click()
+  await expect(onglet.locator('.nom-cible')).toBeVisible()
+  await expect(onglet.locator('.confettis')).toBeHidden()
+})
+
+test('mode soirée : la cible aussi arrive avec ses confettis', async ({ page }) => {
+  const noms = ['Alice', 'Bastien', 'Chloé']
+  await tirer(page, { noms })
+  await page.getByRole('button', { name: /Mode soirée/ }).click()
+  await page.getByRole('button', { name: 'Bastien', exact: true }).click()
+  await page.getByRole('button', { name: /Oui, c’est moi/ }).click()
+  await expect(page.getByTestId('cible')).toBeVisible()
+  expect(await page.locator('.confettis span').count()).toBeGreaterThanOrEqual(20)
+})
