@@ -71,12 +71,21 @@ test('le papier déplié finit net : nom visible, sans rotation ni transparence'
     expect(['none', 'matrix(1, 0, 0, 1, 0, 0)']).toContain(e.transform)
     expect(e.largeur ?? 0).toBeGreaterThan(100)
   }
-  // Le papier n'a pas de moitié teintée : le pli est un trait de 2 px.
+  // Le pli se lit sur les bords du papier sans jamais barrer le nom :
+  // deux encoches de 2 px de haut, chacune bien plus courte que le papier.
   const pli = await onglet.evaluate(() => {
-    const s = getComputedStyle(document.querySelector('.papier-revele') as Element, '::after')
-    return s.height
+    const papier = document.querySelector('.papier-revele') as Element
+    const largeur = papier.getBoundingClientRect().width
+    const encoche = (cote: '::before' | '::after') => {
+      const s = getComputedStyle(papier, cote)
+      return { hauteur: s.height, part: parseFloat(s.width) / largeur }
+    }
+    return [encoche('::before'), encoche('::after')]
   })
-  expect(pli).toBe('2px')
+  for (const encoche of pli) {
+    expect(encoche.hauteur).toBe('2px')
+    expect(encoche.part).toBeLessThan(0.08)
+  }
 })
 
 test('écrans de travail : pas de grande photo en pied, focus visible sur fond nuit', async ({
