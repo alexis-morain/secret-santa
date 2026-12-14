@@ -1,0 +1,302 @@
+import { Hono, type Context } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
+import { empreinteJeton, genererJeton } from '../src/crypto/groupe'
+import { versBase64Url } from '../src/crypto/base64url'
+import type { CodeEchec, Echec, Fil, Reglages } from './groupe'
+import {
+  BORNES,
+  ErreurHttp,
+  IDENTIFIANT_GROUPE,
+  IDENTIFIANT_PARTICIPANT,
+  booleen,
+  champChiffre,
+  clePublique,
+  cles,
+  dateEvenement,
+  entier,
+  identifiantParticipant,
+  jetonDe,
+  lireObjet,
+  objet,
+} from './validation'
+
+export { Groupe } from './groupe'
+
+/**
+ * API du mode « groupe », sous /secretsanta/api. Le Worker valide, hache les
+ * jetons et route vers le Durable Object du groupe ; il ne lit aucun contenu
+ * chiffré. Pas de CORS : l'appli et l'API sont sur la même origine, et
+ * l'authentification passe par un en-tête Bearer, jamais par un cookie.
+ */
+
+const STATUT: Record<CodeEchec, ContentfulStatusCode> = {
+  introuvable: 404,
+  jeton: 401,
+  existe: 409,
+  complet: 409,
+  'deja-tire': 409,
+  'pas-tire': 409,
+  termine: 410,
+  'tirage-impossible': 422,
+  'exclusion-inconnue': 422,
+  'trop-d-exclusions': 400,
+  'messagerie-desactivee': 403,
+  'cle-manquante': 400,
+  'cle-differente': 409,
+  'fil-vide': 409,
+  'fil-plein': 409,
+}
+
+const app = new Hono<{ Bindings: Env }>().basePath('/secretsanta/api')
+
+app.use('*', async (c, next) => {
+  await next()
+  c.header('Cache-Control', 'no-store')
+  c.header('X-Content-Type-Options', 'nosniff')
+  c.header('Referrer-Policy', 'no-referrer')
+})
+
+// 16 Ko partout, sauf la liste d'exclusions : jusqu'à 50 × 49 paires de ~68 octets.
+const corpsExclusions = 180 * 1024
+app.use('*', (c, suite) =>
+  bodyLimit({
+    maxSize: c.req.path.endsWith('/exclusions') ? corpsExclusions : BORNES.corpsOctets,
+    onError: (ctx) => ctx.json({ erreur: 'trop-gros' }, 413),
+  })(c, suite),
+)
+
+app.onError((e, c) => {
+  if (e instanceof ErreurHttp) {
+    if (e.statut === 429) c.header('Retry-After', '60')
+    return c.json({ erreur: e.code, ...e.detail }, e.statut)
+  }
+  console.error(JSON.stringify({ message: 'erreur-interne', erreur: String(e) }))
+  return c.json({ erreur: 'interne' }, 500)
+})
+
+// Hors de l'API, le Worker ne répond de rien : le site garde ses propres réponses (404 comprises).
+app.notFound((c) =>
+  c.req.path.startsWith('/secretsanta/api/')
+    ? c.json({ erreur: 'introuvable' }, 404)
+    : c.env.ASSETS.fetch(c.req.raw),
+)
+
+type Contexte = Context<{ Bindings: Env }>
+
+/** Refuse (429) au-delà de la limite du binding pour cette clé ; la fenêtre est de 60 s. */
+async function limiter(limite: RateLimit, cle: string): Promise<void> {
+  const { success } = await limite.limit({ key: cle })
+  if (!success) throw new ErreurHttp(429, 'trop-de-requetes')
+}
+
+const adresseDe = (c: Contexte) => c.req.header('CF-Connecting-IP') ?? 'inconnue'
+
+/** Le groupe nommé dans l'adresse ; un id mal formé est un groupe inconnu. */
+function groupeDe(c: Contexte) {
+  const id = c.req.param('groupe') ?? ''
+  if (!IDENTIFIANT_GROUPE.test(id)) throw new ErreurHttp(404, 'introuvable')
+  return c.env.GROUPES.getByName(id)
+}
+
+/** Empreinte du jeton de la requête ; 401 s'il manque ou n'a pas la forme d'un jeton. */
+async function empreinteDe(c: Contexte): Promise<string> {
+  const jeton = jetonDe(c)
+  if (jeton === null) throw new ErreurHttp(401, 'jeton')
+  return empreinteJeton(jeton)
+}
+
+/** Déballe le résultat d'un appel au groupe : succès, ou l'erreur HTTP qui correspond. */
+function ouvrir<R extends { ok: boolean }>(r: R): Extract<R, { ok: true }> {
+  if (r.ok) return r as Extract<R, { ok: true }>
+  const { code, raison } = r as Extract<R, Echec>
+  throw new ErreurHttp(STATUT[code], code, raison === undefined ? undefined : { raison })
+}
+
+const nouvelIdentifiant = (octets: number, hex: boolean) => {
+  const alea = crypto.getRandomValues(new Uint8Array(octets))
+  return hex ? [...alea].map((o) => o.toString(16).padStart(2, '0')).join('') : versBase64Url(alea)
+}
+
+// ---------- Création et inscription ----------
+
+app.post('/groupes', async (c) => {
+  await limiter(c.env.LIMITE_CREATION, adresseDe(c))
+  const corps = await lireObjet(c)
+  cles(corps, ['evenement', 'reglages'], ['dateEvenement'])
+  const reglagesBruts = objet(corps.reglages)
+  cles(reglagesBruts, ['messagerie', 'maxParticipants'])
+  const reglages: Reglages = {
+    messagerie: booleen(reglagesBruts.messagerie),
+    maxParticipants: entier(reglagesBruts.maxParticipants, 2, BORNES.participantsMax),
+  }
+  const evenement = champChiffre(corps.evenement, BORNES.chaineEvenement)
+  const date =
+    corps.dateEvenement === undefined ? null : dateEvenement(corps.dateEvenement, Date.now())
+
+  const id = nouvelIdentifiant(16, false)
+  const jeton = genererJeton()
+  ouvrir(
+    await c.env.GROUPES.getByName(id).creer({
+      empreinteOrganisateur: await empreinteJeton(jeton),
+      evenement,
+      dateEvenement: date,
+      reglages,
+    }),
+  )
+  return c.json({ id, jetonOrganisateur: jeton }, 201)
+})
+
+app.post('/groupes/:groupe/participants', async (c) => {
+  const groupe = groupeDe(c)
+  await limiter(c.env.LIMITE_INSCRIPTION, `${c.req.param('groupe')}:${adresseDe(c)}`)
+  const corps = await lireObjet(c)
+  cles(corps, ['prenom', 'clePublique'], ['idee'])
+  const prenom = champChiffre(corps.prenom, BORNES.chainePrenom)
+  const idee =
+    corps.idee === undefined || corps.idee === null
+      ? null
+      : champChiffre(corps.idee, BORNES.chaineIdee)
+  const cle = clePublique(corps.clePublique)
+
+  const id = nouvelIdentifiant(12, true)
+  const jeton = genererJeton()
+  ouvrir(
+    await groupe.rejoindre({
+      id,
+      empreinte: await empreinteJeton(jeton),
+      prenom,
+      idee,
+      clePublique: cle,
+    }),
+  )
+  return c.json({ participant: id, jeton }, 201)
+})
+
+// ---------- Lecture et idées ----------
+
+app.get('/groupes/:groupe/ouverture', async (c) => {
+  const r = ouvrir(await groupeDe(c).ouverture())
+  return c.json({ tire: r.tire, complet: r.complet })
+})
+
+app.get('/groupes/:groupe', async (c) => {
+  const groupe = groupeDe(c)
+  const r = ouvrir(await groupe.etat(await empreinteDe(c)))
+  return c.json(r.etat)
+})
+
+app.put('/groupes/:groupe/moi/idee', async (c) => {
+  const groupe = groupeDe(c)
+  const empreinte = await empreinteDe(c)
+  const corps = await lireObjet(c)
+  cles(corps, ['idee'])
+  const idee = corps.idee === null ? null : champChiffre(corps.idee, BORNES.chaineIdee)
+  ouvrir(await groupe.modifierIdee(empreinte, idee))
+  return c.json({ ok: true })
+})
+
+// ---------- Exclusions et tirage ----------
+
+app.get('/groupes/:groupe/exclusions', async (c) => {
+  const groupe = groupeDe(c)
+  const r = ouvrir(await groupe.lireExclusions(await empreinteDe(c)))
+  return c.json({ exclusions: r.exclusions })
+})
+
+app.post('/groupes/:groupe/exclusions', async (c) => {
+  const groupe = groupeDe(c)
+  const empreinte = await empreinteDe(c)
+  const corps = await lireObjet(c)
+  cles(corps, ['exclusions'])
+  if (!Array.isArray(corps.exclusions) || corps.exclusions.length > BORNES.exclusionsMax) {
+    throw new ErreurHttp(400, 'requete-invalide')
+  }
+  const exclusions = corps.exclusions.map((brute: unknown) => {
+    const e = objet(brute)
+    cles(e, ['de', 'pour'])
+    const de = identifiantParticipant(e.de)
+    const pour = identifiantParticipant(e.pour)
+    if (de === pour) throw new ErreurHttp(400, 'requete-invalide')
+    return { de, pour }
+  })
+  ouvrir(await groupe.definirExclusions(empreinte, exclusions))
+  return c.json({ ok: true })
+})
+
+app.post('/groupes/:groupe/tirage', async (c) => {
+  const groupe = groupeDe(c)
+  ouvrir(await groupe.tirer(await empreinteDe(c), false))
+  return c.json({ tire: true })
+})
+
+app.post('/groupes/:groupe/tirage/refaire', async (c) => {
+  const groupe = groupeDe(c)
+  ouvrir(await groupe.tirer(await empreinteDe(c), true))
+  return c.json({ tire: true })
+})
+
+app.get('/groupes/:groupe/moi/cible', async (c) => {
+  const groupe = groupeDe(c)
+  const r = ouvrir(await groupe.maCible(await empreinteDe(c)))
+  return c.json({ cible: r.cible })
+})
+
+// ---------- Retrait d'un inscrit ----------
+
+app.delete('/groupes/:groupe/participants/:id', async (c) => {
+  const groupe = groupeDe(c)
+  const id = c.req.param('id')
+  if (!IDENTIFIANT_PARTICIPANT.test(id)) throw new ErreurHttp(404, 'introuvable')
+  ouvrir(await groupe.retirer(await empreinteDe(c), id))
+  return c.body(null, 204)
+})
+
+app.delete('/groupes/:groupe/moi', async (c) => {
+  const groupe = groupeDe(c)
+  ouvrir(await groupe.retirer(await empreinteDe(c), null))
+  return c.body(null, 204)
+})
+
+// ---------- Messagerie ----------
+
+function fil(valeur: unknown): Fil {
+  if (valeur === 'donne' || valeur === 'recu') return valeur
+  throw new ErreurHttp(400, 'requete-invalide')
+}
+
+app.post('/groupes/:groupe/messages', async (c) => {
+  const groupe = groupeDe(c)
+  await limiter(c.env.LIMITE_MESSAGE, `${c.req.param('groupe')}:${adresseDe(c)}`)
+  const empreinte = await empreinteDe(c)
+  const corps = await lireObjet(c)
+  cles(corps, ['fil', 'contenu'], ['cleSanta'])
+  const choix = fil(corps.fil)
+  // Seul le Santa fournit sa clé éphémère : la cible la lit dans le fil.
+  if (choix === 'recu' && corps.cleSanta !== undefined)
+    throw new ErreurHttp(400, 'requete-invalide')
+  const cleSanta = corps.cleSanta === undefined ? null : clePublique(corps.cleSanta)
+  const contenu = champChiffre(corps.contenu, BORNES.chaineMessage)
+  const r = ouvrir(await groupe.ecrireMessage(empreinte, { fil: choix, cleSanta, contenu }))
+  return c.json({ n: r.n }, 201)
+})
+
+app.get('/groupes/:groupe/messages', async (c) => {
+  const groupe = groupeDe(c)
+  const empreinte = await empreinteDe(c)
+  const choix = fil(c.req.query('fil'))
+  const apresBrut = c.req.query('apres') ?? '0'
+  if (!/^\d{1,9}$/.test(apresBrut)) throw new ErreurHttp(400, 'requete-invalide')
+  const r = ouvrir(await groupe.lireMessages(empreinte, choix, Number(apresBrut)))
+  return c.json({ cleSanta: r.cleSanta, messages: r.messages })
+})
+
+// ---------- Effacement ----------
+
+app.delete('/groupes/:groupe', async (c) => {
+  const groupe = groupeDe(c)
+  ouvrir(await groupe.effacer(await empreinteDe(c)))
+  return c.body(null, 204)
+})
+
+export default app

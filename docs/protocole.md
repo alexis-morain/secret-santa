@@ -1,0 +1,154 @@
+# Protocole du mode « groupe »
+
+Le mode « groupe » ajoute un serveur minimal au Secret Santa. Chacun s'inscrit
+par un lien d'invitation, le tirage se fait sans que l'organisateur voie les
+paires, et un Santa peut écrire à sa cible sans se faire reconnaître. Le mode
+sans serveur (liens chiffrés `#1.…`) reste disponible et inchangé.
+
+Code : `src/crypto/groupe.ts` (navigateur et Worker), `worker/` (API et Durable
+Object), `src/domain/tirage.ts` (moteur de tirage, partagé avec le mode sans
+serveur).
+
+## Les secrets et ceux qui les détiennent
+
+| Secret                                            | Qui le détient                                                                | Ce que le serveur en voit              |
+| ------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------- |
+| `Kg`, clé de groupe (AES-GCM 256)                 | Les membres, dans le fragment du lien d'invitation (après `#`, jamais envoyé) | Rien                                   |
+| Jeton de participant (32 octets)                  | Son porteur, dans son navigateur et son lien personnel                        | Son empreinte SHA-256                  |
+| Jeton d'organisateur (32 octets)                  | L'organisateur                                                                | Son empreinte SHA-256                  |
+| Clé privée de messagerie de la cible (ECDH P-256) | La cible                                                                      | Rien (la clé publique est publique)    |
+| Clé privée éphémère du Santa (ECDH P-256)         | Le Santa, une par fil, gardée dans son navigateur                             | Rien (la clé publique est dans le fil) |
+
+## Qui voit quoi
+
+| Donnée                                            | Serveur                                | Membre du groupe          | Organisateur | Santa et cible                                     |
+| ------------------------------------------------- | -------------------------------------- | ------------------------- | ------------ | -------------------------------------------------- |
+| Prénoms, idées, infos de l'événement              | octets chiffrés                        | lisible (il a `Kg`)       | lisible      | lisible                                            |
+| Id opaque et clé publique de messagerie de chacun | oui                                    | oui                       | oui          | oui                                                |
+| Date de l'événement, réglages                     | clair                                  | clair                     | clair        | clair                                              |
+| Exclusions entre ids                              | clair                                  | non exposées              | il les pose  | non                                                |
+| Qui offre à qui (ids)                             | oui, en base                           | seulement sa propre cible | non, jamais  | le Santa sait sa cible ; la cible ignore son Santa |
+| Messages                                          | octets chiffrés, id de la cible du fil | non                       | non          | lisible par les deux                               |
+| Qui est le Santa d'une cible                      | oui (il sait qui écrit)                | non                       | non          | la cible : non                                     |
+
+## Flux
+
+1. **Création.** Le navigateur génère `Kg`, chiffre les infos de l'événement
+   (`usage = evenement`), envoie le chiffré, la date d'événement en clair (pour
+   l'effacement) et les réglages (`messagerie`, `maxParticipants`). Le serveur
+   rend l'id du groupe et le jeton d'organisateur. Le lien d'invitation est
+   `…/#<id du groupe>.<Kg>`.
+2. **Inscription.** Chaque membre génère une paire ECDH P-256, chiffre son prénom
+   (`prenom`) et son idée facultative (`idee`) avec `Kg`, et envoie ces chiffrés
+   avec sa clé publique. Le serveur rend un id opaque (12 octets aléatoires en
+   hexadécimal) et un jeton. Les inscriptions ferment au tirage.
+3. **Tirage.** L'organisateur (par son jeton) déclenche le tirage. Le serveur
+   tire sur les ids avec `tirer()` du domaine et `crypto.getRandomValues`, en
+   respectant les exclusions, une seule fois. Il ne répond que `{"tire": true}`.
+   Refaire est une route explicite de l'organisateur (`tirage/refaire`) ; elle
+   efface les fils de messages de l'ancien tirage.
+4. **Ma cible.** Un participant lit l'id de sa cible avec son jeton, puis
+   déchiffre son prénom (donné par l'état du groupe) avec `Kg`.
+5. **Messagerie.** Le Santa génère une paire ECDH éphémère et dérive une clé
+   AES-GCM (ECDH avec la clé publique de sa cible, puis HKDF-SHA-256). Il joint
+   sa clé publique éphémère à son premier message. La cible dérive la même clé
+   avec sa clé privée et cette clé publique. Chaque message est chiffré avec des
+   données associées qui portent le sens (`santa` ou `cible`), ce qui empêche de
+   renvoyer un message dans l'autre sens. La clé éphémère évite que le Santa soit
+   reconnu à une clé enregistrée à l'inscription.
+6. **Effacement.** Une alarme du Durable Object efface le groupe 30 jours après
+   la fin du jour de l'événement, ou 90 jours après la création sans date.
+   L'organisateur peut aussi tout effacer (`DELETE`).
+
+## Chiffrement
+
+- Champs : AES-GCM 256, vecteur de 12 octets neuf à chaque chiffrement, données
+  associées `secret-santa/groupe/v1/<usage>`. Un champ chiffré pour un usage ne se
+  déchiffre pas pour un autre.
+- Messages : clé AES-GCM 256 issue de ECDH P-256 puis HKDF-SHA-256 (info
+  `secret-santa/messagerie/v1`), données associées
+  `secret-santa/groupe/v1/message/<emetteur>`.
+- Jetons : 32 octets de `crypto.getRandomValues`, comparés par empreinte SHA-256
+  (le serveur cherche l'empreinte, il ne compare jamais le jeton lui-même).
+- Tout vient de WebCrypto. Aucune primitive maison.
+
+## Stockage (un Durable Object SQLite par groupe)
+
+- `groupe` : événement chiffré, date, réglages, empreinte du jeton organisateur,
+  date de création, drapeau « tiré ».
+- `participants` : id opaque, empreinte du jeton, prénom chiffré, idée chiffrée,
+  clé publique, id de la cible, date d'inscription.
+- `exclusions` : paires d'ids.
+- `fils` : id de la cible, clé publique éphémère du Santa.
+- `messages` : id de la cible du fil, numéro dans le fil (1, 2, 3…, propre à chaque
+  fil), sens, contenu chiffré, date. Le numéro est propre au fil : une cible ne voit
+  pas l'activité des autres fils.
+
+## Limites, dites honnêtement
+
+- **Le serveur connaît le graphe des ids opaques** : « l'id 3 offre à l'id 5 ».
+  Il ne connaît pas les prénoms, mais il garde les paires jusqu'à l'effacement.
+  L'opérateur du serveur (Alexis) peut lire cette base.
+- **Un membre du groupe qui aurait aussi l'accès à la base du serveur** (il a
+  `Kg`, il lirait donc les prénoms) pourrait relier les prénoms aux paires. Ce
+  recoupement demande les deux accès ; aucun des deux seul ne suffit.
+- **Le serveur sait qui écrit dans un fil**, donc il sait qui est le Santa de
+  qui. Il ne le dit à personne, mais il le sait. Les métadonnées (heures, tailles,
+  nombre de messages) sont visibles de lui.
+- **L'organisateur peut forcer des paires** : en posant des exclusions qui ne
+  laissent qu'une cible à quelqu'un (`POST exclusions`), puis en refaisant le
+  tirage (`tirage/refaire`), il choisit les paires qu'il connaîtra. Il ne lit pas
+  les paires existantes. Seul l'organisateur lit les exclusions
+  (`GET exclusions`) ; l'état du groupe n'en montre pas le détail aux autres.
+- **Les données associées ne lient pas un champ à son participant.** Le serveur
+  pourrait échanger deux champs chiffrés (deux prénoms, deux idées) entre des
+  participants : même `Kg`, même usage, et l'id du participant est attribué après
+  le chiffrement. Il ne peut ni les lire ni en fabriquer, mais il pourrait faire
+  croire que Zoé s'appelle Bastien.
+- **Métadonnées visibles de l'opérateur.** Horodatages des messages et des
+  inscriptions, taille des champs chiffrés, nombre de messages par fil, et les
+  journaux d'observabilité de Cloudflare (chemins demandés, ids de groupe et de
+  participant, horaires, codes de réponse). Jamais les contenus, ni les jetons
+  (ils voyagent dans un en-tête que le Worker ne journalise pas).
+- **Perdre son jeton** ou sa clé privée de messagerie, c'est perdre l'accès : le
+  serveur ne sait pas les refaire. Un fil dont le Santa a perdu sa clé éphémère
+  ne se lit plus.
+- **Ce n'est pas anonyme face au réseau** : l'adresse IP d'un visiteur est vue
+  par Cloudflare, comme pour tout site.
+- **Un bot ou un mail de rappel** (étapes suivantes) verrait des prénoms en
+  clair : ce sera dit au moment de les activer.
+
+## Lien perdu
+
+Le serveur ne sait pas refaire un jeton : il n'en garde que l'empreinte. Avant le
+tirage, quelqu'un qui a perdu son lien est retiré par l'organisateur
+(`DELETE /groupes/:g/participants/:id`, avec ses exclusions), puis se réinscrit
+avec le lien d'invitation et reçoit un nouveau jeton. Il peut aussi se
+désinscrire lui-même (`DELETE /groupes/:g/moi`) tant qu'il a son lien. Après le
+tirage, le retrait est refusé (409 `deja-tire`) : il casserait les paires. Il
+faut alors que l'organisateur refasse le tirage (`tirage/refaire`) après avoir
+convenu de la situation avec le groupe.
+
+**Organisateur qui perd son lien.** Il n'y a aucune récupération côté serveur, et c'est
+voulu : le serveur n'a que l'empreinte du jeton d'organisateur, aucun moyen de le prouver
+autrement (pas de compte, pas d'adresse mail). Sans ce lien, personne ne peut lancer le
+tirage, poser d'exclusions, retirer un inscrit ni effacer le groupe ; les inscrits gardent
+leurs pages. L'interface le dit à la création et sur le tableau de bord. Le groupe est de
+toute façon effacé 30 jours après l'événement.
+
+## Garde-fous de l'API
+
+- Corps JSON limité à 16 Ko (180 Ko pour la seule liste d'exclusions), champs
+  vérifiés un par un, clés inconnues refusées.
+- 50 participants au plus, au plus n × (n - 1) exclusions, 200 messages par fil.
+- Exclusions, tirage et nouveau tirage refusés (410) une fois l'événement passé,
+  comme la modification des idées.
+- Limitation de débit (binding Workers, fenêtre de 60 s, réponse 429 avec
+  `Retry-After`) : 10 créations de groupe par adresse, 20 inscriptions et 30
+  messages par groupe et par adresse.
+- Pas de CORS ; jeton dans l'en-tête `Authorization: Bearer`, jamais de cookie.
+- Réponses sans cache (`Cache-Control: no-store`).
+- `GET /groupes/:g/ouverture` répond sans jeton `{tire, complet}` (rien d'autre) : celui qui ouvre
+  une invitation en retard le sait avant de remplir le formulaire. L'id du groupe est de toute façon
+  un secret de 128 bits.
+- Sonder un id de groupe inconnu n'écrit rien dans le stockage.

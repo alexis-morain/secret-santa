@@ -5,3 +5,4 @@ test-results
 .wrangler
 .lighthouseci
 .lighthouseci-rapports
+worker/worker-configuration.d.ts

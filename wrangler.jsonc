@@ -4,13 +4,35 @@
   // Compte MORAIN : wrangler en voit deux, il ne doit pas deviner.
   "account_id": "bc7a2bc9600d0480905605c8c0690309",
   "compatibility_date": "2026-12-01",
-  // Site 100 % statique : le build Vite range tout sous dist/secretsanta/,
-  // ce qui donne les adresses /secretsanta/... servies telles quelles.
+  // API du mode « groupe » : un Worker Hono, seul à répondre sur /secretsanta/api/*.
+  "main": "worker/index.ts",
+  // Le build Vite range tout sous dist/secretsanta/, ce qui donne les adresses
+  // /secretsanta/... servies telles quelles. Le Worker ne passe en premier que
+  // pour l'API : tout le reste reste servi par les assets, comme avant.
   "assets": {
     "directory": "./dist",
+    // Pour rendre aux assets ce qui n'est pas l'API (voir worker/index.ts).
+    "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
+    "run_worker_first": ["/secretsanta/api/*"],
   },
+  // Un Durable Object (stockage SQLite) par groupe : isole les groupes et rend le tirage atomique.
+  "durable_objects": {
+    "bindings": [{ "name": "GROUPES", "class_name": "Groupe" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Groupe"] }],
+  // Limitation de débit (fenêtre de 60 s). Création : par adresse ; inscription et message : par groupe et par adresse.
+  "ratelimits": [
+    { "name": "LIMITE_CREATION", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+    {
+      "name": "LIMITE_INSCRIPTION",
+      "namespace_id": "1002",
+      "simple": { "limit": 20, "period": 60 },
+    },
+    { "name": "LIMITE_MESSAGE", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } },
+  ],
+  "observability": { "enabled": true },
   // Deux routes précises : seul ce chemin quitte le site vitrine (Vercel).
   "routes": [
     { "pattern": "alexis.morain.fr/secretsanta", "zone_name": "morain.fr" },

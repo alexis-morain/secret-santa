@@ -14,6 +14,7 @@ export default defineConfig([
     '.wrangler',
     '.lighthouseci*',
     'lighthouserc.cjs',
+    'worker/worker-configuration.d.ts',
   ]),
   {
     files: ['**/*.{ts,tsx}'],
@@ -28,5 +29,10 @@ export default defineConfig([
       ecmaVersion: 2022,
       globals: globals.browser,
     },
+  },
+  {
+    // Dans un test, une valeur absente doit faire échouer le test : l'assertion suffit.
+    files: ['**/*.test.{ts,tsx}'],
+    rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
   },
 ])

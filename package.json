@@ -6,12 +6,15 @@
   "scripts": {
     "dev": "vite",
     "build": "rm -rf dist && tsc && vite build && cp config/_headers dist/_headers",
-    "typecheck": "tsc",
+    "typecheck": "tsc && npm run types:worker && tsc -p worker",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:worker": "vitest run -c vitest.worker.config.ts",
+    "parcours": "npm run build && PARCOURS_LOCAL=1 vitest run outils/parcoursLocal.test.ts",
+    "types:worker": "wrangler types worker/worker-configuration.d.ts",
     "preview": "vite preview",
     "deploy": "npm run build && wrangler deploy",
     "e2e": "playwright test",
@@ -20,11 +23,13 @@
   "dependencies": {
     "@fontsource-variable/source-serif-4": "^5.3.2",
     "@fontsource/libre-franklin": "^5.3.1",
+    "hono": "^5.0.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@cloudflare/vitest-plugin": "^1.11.3",
     "@eslint/js": "^9.39.1",
     "@lhci/cli": "^0.17.0",
     "@playwright/test": "^1.66.0",
