@@ -157,8 +157,7 @@ h3 {
 
 .input-field:focus,
 .input-group input:focus {
-  outline: none;
-  border-color: #0fb9b1;
+  border-color: #0a7d77;
   box-shadow: 0 0 0 4px rgba(15, 185, 177, 0.2);
 }
 
