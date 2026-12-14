@@ -212,6 +212,21 @@ export class Groupe extends DurableObject<Env> {
   }
 
   /**
+   * Sans jeton : le groupe accepte-t-il encore des inscrits ? Quelqu'un qui ouvre une
+   * invitation en retard l'apprend avant de remplir le formulaire. Rien d'autre n'est dit.
+   */
+  ouverture(): Resultat<{ tire: boolean; complet: boolean }> {
+    const g = this.groupe()
+    if (!g) return echec('introuvable')
+    const reglages = JSON.parse(g.reglages) as Reglages
+    return {
+      ok: true,
+      tire: g.tire === 1,
+      complet: this.nombreParticipants() >= reglages.maxParticipants,
+    }
+  }
+
+  /**
    * Lecture réservée aux porteurs d'un jeton du groupe (organisateur ou participant).
    * `moi` dit qui lit ; pour un participant, `derniers` donne le dernier numéro de
    * chacun de ses deux fils, de quoi savoir si un message attend sans les interroger.

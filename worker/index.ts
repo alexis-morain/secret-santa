@@ -175,6 +175,11 @@ app.post('/groupes/:groupe/participants', async (c) => {
 
 // ---------- Lecture et idées ----------
 
+app.get('/groupes/:groupe/ouverture', async (c) => {
+  const r = ouvrir(await groupeDe(c).ouverture())
+  return c.json({ tire: r.tire, complet: r.complet })
+})
+
 app.get('/groupes/:groupe', async (c) => {
   const groupe = groupeDe(c)
   const r = ouvrir(await groupe.etat(await empreinteDe(c)))
