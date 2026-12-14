@@ -18,7 +18,7 @@ describe('apresInteraction', () => {
     expect(fini).toBe(false)
   })
 
-  it.each(['pointerdown', 'keydown', 'focusin', 'touchstart'])(
+  it.each(['pointerdown', 'pointermove', 'keydown', 'focusin', 'touchstart', 'scroll'])(
     'se résout au premier « %s »',
     async (evenement) => {
       const apresInteraction = await charger()

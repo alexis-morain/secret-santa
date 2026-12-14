@@ -165,6 +165,8 @@ test('sans date d’événement, le champ mail n’est pas offert et le dit', as
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(ACCUEIL)
   await page.getByRole('link', { name: 'Chacun s’inscrit lui-même' }).click()
+  // Le widget anti-robot démarre à la première interaction : comme une vraie personne, on touche le formulaire.
+  await page.getByLabel('Lieu').click()
   await page.getByRole('button', { name: 'Créer le groupe' }).click()
   await expect(page.getByRole('heading', { name: 'Ton groupe' })).toBeVisible()
   const href = await page

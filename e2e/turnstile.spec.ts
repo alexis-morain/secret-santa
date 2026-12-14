@@ -65,6 +65,11 @@ test('création de groupe : le widget se charge sous la CSP, le bouton attend le
   await page.goto(ACCUEIL)
   await page.getByRole('link', { name: 'Chacun s’inscrit lui-même' }).click()
   await expect(page.getByRole('heading', { name: 'Crée ton groupe' })).toBeVisible()
+  // Rien ne part avant la première interaction : le premier affichage reste léger.
+  await page.waitForTimeout(500)
+  // (Sur mobile, le toucher qui a ouvert le formulaire peut encore le suivre : on ne vérifie qu'au bureau.)
+  if (test.info().project.name === 'ordinateur') expect(tiers).toEqual([])
+  await page.getByLabel('Lieu').click()
   // Le script n'arrive qu'avec ce formulaire.
   await expect.poll(() => tiers.some((u) => u.endsWith('/api.js?render=explicit'))).toBe(true)
   // Le widget (un cadre de challenges.cloudflare.com) est monté dans le formulaire.
@@ -88,6 +93,7 @@ test('si Cloudflare est injoignable : message clair sur la création, et le tira
   await page.route(CLOUDFLARE, (r) => r.abort())
   await page.goto(ACCUEIL)
   await page.getByRole('link', { name: 'Chacun s’inscrit lui-même' }).click()
+  await page.getByLabel('Lieu').click()
   await expect(page.getByRole('alert')).toContainText(
     /vérification anti-robot n’a pas pu se charger/,
   )
