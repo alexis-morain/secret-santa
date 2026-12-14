@@ -373,3 +373,10 @@ li {
   transform: translateY(-2px);
   box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
 }
+
+/* --- MESSAGES --- */
+.message-erreur {
+  color: #c0392b;
+  font-weight: 600;
+  margin: 0 0 10px;
+}

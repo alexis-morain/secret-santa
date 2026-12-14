@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { melanger, type Paire } from '../../domain/tirage'
+import { tirer, type Paire } from '../../domain/tirage'
+import { hasardCrypto } from '../../domain/hasard'
+import { messageEchec } from './messages'
 import { encoderBase64 } from '../../crypto/lienBase64'
 import { PiedDePage } from '../commun/PiedDePage'
 
@@ -12,6 +14,7 @@ export function Organisateur() {
   const [nom, setNom] = useState('')
   const [participants, setParticipants] = useState<string[]>([])
   const [resultats, setResultats] = useState<Paire[] | null>(null)
+  const [erreur, setErreur] = useState('')
 
   const ajouterParticipant = () => {
     if (nom !== '' && !participants.includes(nom)) {
@@ -26,12 +29,13 @@ export function Organisateur() {
   }
 
   const lancerTirage = () => {
-    if (participants.length < 2) {
-      alert('Il faut au moins 2 personnes !')
+    const resultat = tirer(participants, [], hasardCrypto)
+    if (!resultat.ok) {
+      setErreur(messageEchec(resultat.echec))
       return
     }
-    const paires = melanger(participants)
-    setResultats(paires)
+    setErreur('')
+    setResultats(resultat.paires)
   }
 
   const partager = async (paire: Paire) => {
@@ -152,6 +156,11 @@ export function Organisateur() {
 
           {/* BLOC 3 : Bouton Lancer */}
           <div className="section-block" style={{ border: 'none' }}>
+            {erreur && (
+              <p className="message-erreur" role="alert">
+                {erreur}
+              </p>
+            )}
             {participants.length > 1 && (
               <button className="btn-lancer" onClick={lancerTirage}>
                 <span className="emoji">🎲</span> Lancer le tirage !
