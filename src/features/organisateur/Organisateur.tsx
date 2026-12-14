@@ -59,7 +59,6 @@ export function Organisateur() {
     }
   }
 
-  // Sinon, on affiche l'interface Admin
   return (
     <div className="card">
       <h1>
