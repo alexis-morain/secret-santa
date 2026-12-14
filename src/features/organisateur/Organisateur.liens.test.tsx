@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Organisateur } from './Organisateur'
 import { dechiffrerMission } from '../../crypto/lienChiffre'
@@ -20,7 +20,11 @@ describe('liens produits par l’écran organisateur', () => {
 
     const cibles: string[] = []
     for (const nom of noms) {
-      await user.click(screen.getByRole('button', { name: new RegExp(`${nom} : lui partager`) }))
+      await user.click(
+        within(screen.getByRole('group', { name: nom })).getByRole('button', {
+          name: 'Copier le lien',
+        }),
+      )
       const url = await navigator.clipboard.readText()
       expect(url.startsWith(`${window.location.origin}/secretsanta/#1.`)).toBe(true)
       for (const autre of noms) expect(url).not.toContain(autre)

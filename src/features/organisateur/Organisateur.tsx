@@ -3,6 +3,7 @@ import type { Evenement } from '../../domain/evenement'
 import { tirer, verifierFaisable } from '../../domain/tirage'
 import { retirerExclusionsDe } from '../../domain/exclusions'
 import { Exclusions } from './Exclusions'
+import { Resultats } from './Resultats'
 import { hasardCrypto } from '../../domain/hasard'
 import { messageEchec } from './messages'
 import { chiffrerMission } from '../../crypto/lienChiffre'
@@ -16,7 +17,6 @@ import {
   GROUPE_VIDE,
   sauverGroupe,
   type Groupe,
-  type PaireLien,
 } from './groupe'
 
 export function Organisateur() {
@@ -101,26 +101,6 @@ export function Organisateur() {
     setGroupe(GROUPE_VIDE)
     setNom('')
     setErreurChiffrement(false)
-  }
-
-  const partager = async (paire: PaireLien) => {
-    const url = paire.lien
-    const message = `🎅 Ho ho ho ${paire.de} !\n\nTa mission Secret Santa t'attend ici :\n${url}`
-
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: 'Secret Santa', text: message })
-      } catch {
-        console.log('Partage annulé')
-      }
-    } else {
-      try {
-        await navigator.clipboard.writeText(url)
-        alert('Lien copié ! Tu peux le coller à ' + paire.de)
-      } catch {
-        window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank')
-      }
-    }
   }
 
   return (
@@ -248,22 +228,11 @@ export function Organisateur() {
           </div>
         </>
       ) : (
-        /* BLOC 4 : Résultats et Partage */
-        <div className="resultats-section">
-          <h2>
-            <span className="emoji">🎁</span> Tirage prêt !
-          </h2>
-          <div className="liste-boutons">
-            {tirage.paires.map((paire) => (
-              <button key={paire.de} className="btn-share" onClick={() => void partager(paire)}>
-                <span className="emoji">📤</span> {paire.de} : lui partager son lien secret
-              </button>
-            ))}
-          </div>
-          <button className="btn-reset" onClick={refaireTirage}>
-            🔄 Refaire le tirage
-          </button>
-        </div>
+        <Resultats
+          tirage={tirage}
+          onChange={(suite) => modifier({ tirage: suite })}
+          onRefaire={refaireTirage}
+        />
       )}
 
       {stockageRefuse && (
