@@ -4,7 +4,10 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { empreinteJeton, genererJeton } from '../src/crypto/groupe'
 import { versBase64Url } from '../src/crypto/base64url'
 import { empreinteAdresse, selDe } from './adresses'
+import { egalEnTempsConstant } from './comparer'
 import { verifierTurnstile } from './turnstile'
+import { InteractionInvalide, signatureValide, traiterDiscord } from './bots/discord'
+import { traiterTelegram } from './bots/telegram'
 import type { CodeEchec, Echec, Fil, Reglages } from './groupe'
 import {
   BORNES,
@@ -30,6 +33,7 @@ import {
 
 export { Groupe } from './groupe'
 export { Adresses } from './adresses'
+export { Partie } from './bots/partie'
 export { Tirage } from './tirage'
 
 /**
@@ -155,6 +159,63 @@ const nouvelIdentifiant = (octets: number, hex: boolean) => {
   const alea = crypto.getRandomValues(new Uint8Array(octets))
   return hex ? [...alea].map((o) => o.toString(16).padStart(2, '0')).join('') : versBase64Url(alea)
 }
+
+// ---------- Bots ----------
+
+/**
+ * Webhook Telegram. L'en-tête secret (posé par `setWebhook`) est comparé en temps constant ; sans
+ * jeton ni secret sur le Worker, 503. Telegram réessaie sur toute erreur : une mise à jour qu'on
+ * ne sait pas traiter reçoit donc quand même 200.
+ */
+app.post('/telegram', async (c) => {
+  const secret = c.env.TELEGRAM_WEBHOOK_SECRET
+  if (!secret || !c.env.TELEGRAM_BOT_TOKEN) return c.json({ erreur: 'bot-non-configure' }, 503)
+  const recu = c.req.header('X-Telegram-Bot-Api-Secret-Token') ?? ''
+  if (!(await egalEnTempsConstant(recu, secret))) throw new ErreurHttp(401, 'signature')
+  let update: unknown = null
+  try {
+    update = await c.req.json()
+  } catch {
+    return c.json({ ok: true })
+  }
+  try {
+    await traiterTelegram(c.env, update)
+  } catch {
+    // Aucun détail : une mise à jour porte des prénoms.
+    console.error(JSON.stringify({ message: 'erreur-bot-telegram' }))
+  }
+  return c.json({ ok: true })
+})
+
+/**
+ * Endpoint d'interactions Discord : signature Ed25519 (en-têtes `X-Signature-Ed25519` et
+ * `X-Signature-Timestamp`, corps brut) vérifiée avant toute lecture ; PING répondu ; sans clé
+ * publique ni jeton sur le Worker, 503.
+ */
+app.post('/discord', async (c) => {
+  const cle: string = c.env.DISCORD_PUBLIC_KEY
+  if (!cle || !c.env.DISCORD_BOT_TOKEN) return c.json({ erreur: 'bot-non-configure' }, 503)
+  const corps = await c.req.text()
+  const ok = await signatureValide(
+    cle,
+    c.req.header('X-Signature-Ed25519') ?? '',
+    c.req.header('X-Signature-Timestamp') ?? '',
+    corps,
+  )
+  if (!ok) throw new ErreurHttp(401, 'signature')
+  let interaction: unknown
+  try {
+    interaction = JSON.parse(corps)
+  } catch {
+    throw new ErreurHttp(400, 'requete-invalide')
+  }
+  try {
+    return c.json(await traiterDiscord(c.env, interaction))
+  } catch (e) {
+    if (e instanceof InteractionInvalide) throw new ErreurHttp(400, 'requete-invalide')
+    throw e
+  }
+})
 
 /** La clé publique du widget Turnstile (une var du Worker : change en dev sans reconstruire le site). */
 app.get('/config', (c) => c.json({ turnstile: c.env.TURNSTILE_SITEKEY }))

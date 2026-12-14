@@ -7,6 +7,10 @@ interface SecretsDuWorker {
   TURNSTILE_HOTE?: string | undefined
   /** Sel des empreintes d'adresses mail (plafond de confirmations). Obligatoire. */
   SEL_ADRESSES?: string | undefined
+  /** Bots (étape 6) : absents tant que les jetons ne sont pas créés, les routes répondent 503. */
+  TELEGRAM_BOT_TOKEN?: string | undefined
+  TELEGRAM_WEBHOOK_SECRET?: string | undefined
+  DISCORD_BOT_TOKEN?: string | undefined
 }
 /* eslint-disable @typescript-eslint/no-empty-object-type -- fusion de déclarations : ces interfaces n'ajoutent que l'héritage */
 declare namespace Cloudflare {
