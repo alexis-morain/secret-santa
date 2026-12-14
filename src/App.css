@@ -380,3 +380,42 @@ li {
   font-weight: 600;
   margin: 0 0 10px;
 }
+
+/* --- EXCLUSIONS --- */
+.aide {
+  color: #636e72;
+  font-size: 0.9rem;
+  margin-top: 0;
+}
+.exclusion-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.exclusion-form .input-field {
+  margin-bottom: 0;
+}
+.exclusion-verbe {
+  font-weight: 600;
+  color: #636e72;
+}
+.exclusion-couple {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.95rem;
+}
+.btn-exclure {
+  background: #0fb9b1;
+  color: white;
+}
+.btn-exclure:disabled {
+  background: #b2bec3;
+  cursor: not-allowed;
+  transform: none;
+}
+.liste-exclusions li {
+  font-weight: 400;
+}
