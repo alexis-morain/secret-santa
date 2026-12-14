@@ -38,8 +38,6 @@ export function Messagerie({ groupe, jeton, privee, cleCible, derniers }: Props)
   const textes = useTextes()
   const t = textes.groupe
   const api = useApi()
-  // Aucun fil ouvert au départ : l'indicateur de message non lu se voit avant d'ouvrir.
-  const [fil, setFil] = useState<Fil | null>(null)
   const [lignes, setLignes] = useState<Ligne[]>([])
   const [cle, setCle] = useState<CryptoKey | null>(null)
   const [illisible, setIllisible] = useState(false)
@@ -49,9 +47,20 @@ export function Messagerie({ groupe, jeton, privee, cleCible, derniers }: Props)
   const [enCours, setEnCours] = useState(false)
 
   const derniersNumeros = derniers ?? { donne: 0, recu: 0 }
-  const lus = lireSauvegarde(localStorage)[groupe]?.lus ?? { donne: 0, recu: 0 }
-  const [lusVus, setLusVus] = useState(lus)
+  // Ce qui était déjà lu à l'ouverture de la page : de quoi savoir quel fil a du nouveau.
+  const [luAvant] = useState(
+    () => lireSauvegarde(localStorage)[groupe]?.lus ?? { donne: 0, recu: 0 },
+  )
+  const [lusVus, setLusVus] = useState(luAvant)
   const nouveaux = (f: Fil) => Math.max(0, derniersNumeros[f] - lusVus[f])
+  // Le fil ouvert d'abord : celui qui a du nouveau, sinon celui de mon Santa.
+  const [filInitial] = useState<Fil>(() =>
+    derniersNumeros.recu <= luAvant.recu && derniersNumeros.donne > luAvant.donne
+      ? 'donne'
+      : 'recu',
+  )
+  const [fil, setFil] = useState<Fil | null>(filInitial)
+  const nonLusAuDepart = Math.max(0, derniersNumeros[filInitial] - luAvant[filInitial])
 
   const majEntree = useCallback(
     (changement: (e: Entree) => Entree) => {
@@ -158,7 +167,9 @@ export function Messagerie({ groupe, jeton, privee, cleCible, derniers }: Props)
         {(['recu', 'donne'] as const).map((f) => (
           <Bouton key={f} variante="secondaire" aria-pressed={fil === f} onClick={() => setFil(f)}>
             {f === 'recu' ? t.filRecu : t.filDonne}
-            {nouveaux(f) > 0 && <span className="badge">{t.nouveaux(nouveaux(f))}</span>}
+            {fil !== f && nouveaux(f) > 0 && (
+              <span className="badge">{t.nouveaux(nouveaux(f))}</span>
+            )}
           </Bouton>
         ))}
       </div>
@@ -167,6 +178,11 @@ export function Messagerie({ groupe, jeton, privee, cleCible, derniers }: Props)
         <p className="aide">{t.messagerieCoupee}</p>
       ) : (
         <>
+          {fil === filInitial && nonLusAuDepart > 0 && (
+            <p className="nouveau" role="status">
+              {t.nouveaux(nonLusAuDepart)}
+            </p>
+          )}
           {illisible ? (
             <p className="message-erreur" role="alert">
               {t.filIllisible}

@@ -90,6 +90,9 @@ export function creerClient(
       requete<{ participant: string; jeton: string }>('POST', `${g(groupe)}/participants`, {
         corps,
       }),
+    /** Sans jeton : le groupe accepte-t-il encore des inscrits ? */
+    ouverture: (groupe: string) =>
+      requete<{ tire: boolean; complet: boolean }>('GET', `${g(groupe)}/ouverture`),
     etat: (groupe: string, jeton: string) => requete<EtatBrut>('GET', g(groupe), { jeton }),
     modifierIdee: (groupe: string, jeton: string, idee: string | null) =>
       requete<{ ok: true }>('PUT', `${g(groupe)}/moi/idee`, { jeton, corps: { idee } }),

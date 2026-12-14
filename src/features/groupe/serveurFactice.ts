@@ -71,6 +71,10 @@ export function creerServeurFactice() {
       g.participants.push(p)
       return { participant: p.id, jeton: p.jeton }
     },
+    ouverture: async () => ({
+      tire: g.tire,
+      complet: g.participants.length >= g.reglages.maxParticipants,
+    }),
     etat: async (_groupe, jeton) => {
       exigerMembre(jeton)
       const moi = participant(jeton)

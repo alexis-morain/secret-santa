@@ -22,6 +22,8 @@ export interface Entree {
   fil?: { privee: string; publique: string }
   /** Dernier numéro lu dans chacun de mes deux fils. */
   lus?: { donne: number; recu: number }
+  /** Date (ms) à laquelle le serveur aura effacé le groupe : ici aussi, on l'oublie. */
+  expire?: number
 }
 
 export type Sauvegarde = Record<string, Entree>
@@ -77,7 +79,20 @@ function entreeValide(v: unknown): Entree | null {
     }
     sortie.lus = { donne: l.donne as number, recu: l.recu as number }
   }
+  if (e.expire !== undefined) {
+    if (typeof e.expire !== 'number' || !Number.isFinite(e.expire)) return null
+    sortie.expire = e.expire
+  }
   return sortie
+}
+
+const JOUR = 86_400_000
+
+/** Quand le serveur effacera le groupe (voir docs/protocole.md), sans date d'événement : 90 jours. */
+export function echeanceLocale(dateEvenement: string | null, maintenant: number): number {
+  return dateEvenement === null
+    ? maintenant + 90 * JOUR
+    : Date.parse(`${dateEvenement}T00:00:00Z`) + 31 * JOUR
 }
 
 export function lireSauvegarde(stockage: Pick<Storage, 'getItem'>): Sauvegarde {
@@ -91,7 +106,8 @@ export function lireSauvegarde(stockage: Pick<Storage, 'getItem'>): Sauvegarde {
     const sortie: Sauvegarde = {}
     for (const [id, e] of Object.entries(groupes)) {
       const entree = GROUPE.test(id) ? entreeValide(e) : null
-      if (entree) sortie[id] = entree
+      // Un groupe que le serveur a déjà effacé n'a plus rien à faire ici.
+      if (entree && (entree.expire === undefined || entree.expire > Date.now())) sortie[id] = entree
     }
     return sortie
   } catch {
@@ -120,4 +136,28 @@ export function memoriser(
 export function oublier(stockage: Pick<Storage, 'getItem' | 'setItem'>, groupe: string): void {
   const reste = Object.entries(lireSauvegarde(stockage)).filter(([id]) => id !== groupe)
   ecrire(stockage, Object.fromEntries(reste))
+}
+
+/**
+ * Le serveur ne reconnaît plus ce navigateur : on oublie ce qui ne sert plus.
+ * `introuvable` : le groupe n'existe plus (effacé), tout part.
+ * `jeton` : un participant a été retiré ; il perd son inscription, mais un organisateur garde son groupe.
+ */
+export function purger(
+  stockage: Pick<Storage, 'getItem' | 'setItem'>,
+  groupe: string,
+  code: 'jeton' | 'introuvable',
+  role: 'organisateur' | 'participant',
+): void {
+  const entree = lireSauvegarde(stockage)[groupe]
+  if (!entree) return
+  if (code === 'jeton' && role === 'participant' && entree.organisateur) {
+    memoriser(stockage, groupe, {
+      kg: entree.kg,
+      organisateur: entree.organisateur,
+      ...(entree.expire !== undefined && { expire: entree.expire }),
+    })
+  } else {
+    oublier(stockage, groupe)
+  }
 }

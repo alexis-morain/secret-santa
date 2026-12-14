@@ -8,8 +8,8 @@ export function PiedDePage({
   mode = 'sans-serveur',
 }: {
   photo?: boolean
-  /** Ce que le serveur garde : rien, ou des données chiffrées (mode inscription). */
-  mode?: 'sans-serveur' | 'inscription'
+  /** Ce que le serveur garde : rien, des données chiffrées, ou les deux modes présentés (accueil). */
+  mode?: 'sans-serveur' | 'inscription' | 'accueil'
 }) {
   const { pied } = useTextes()
   const photo = images.pereNoel
@@ -38,7 +38,11 @@ export function PiedDePage({
           >
             Alexis Morain
           </a>
-          {mode === 'inscription' ? pied.apresInscription : pied.apres}
+          {mode === 'inscription'
+            ? pied.apresInscription
+            : mode === 'accueil'
+              ? pied.apresAccueil
+              : pied.apres}
           <a
             href="https://github.com/alexis-morain/secret-santa"
             target="_blank"

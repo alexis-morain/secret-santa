@@ -49,6 +49,7 @@ async function toutEstVisible(page: Page) {
 
 async function capturer(page: Page, nom: string) {
   if (!DOSSIER_CAPTURES) return
+  const origine = page.viewportSize()
   for (const [largeur, hauteur] of [
     [1440, 900],
     [390, 844],
@@ -57,6 +58,7 @@ async function capturer(page: Page, nom: string) {
     await page.waitForTimeout(150)
     await page.screenshot({ path: `${DOSSIER_CAPTURES}/${largeur}-${nom}.png`, fullPage: true })
   }
+  if (origine) await page.setViewportSize(origine)
 }
 
 /** Un navigateur neuf (autre stockage) qui ressemble à celui du projet en cours. */
@@ -75,7 +77,17 @@ async function nouveauContexte(browser: Browser, modele: Page): Promise<BrowserC
   return contexte
 }
 
-const lienAffiche = (page: Page) => page.locator('.lien-invitation code').first().innerText()
+/** L'invitation en entier, lue dans le bouton WhatsApp (l'affichage est tronqué). */
+async function invitationDe(page: Page): Promise<string> {
+  const href = await page
+    .getByRole('region', { name: 'Lien d’invitation' })
+    .getByRole('link', { name: 'WhatsApp' })
+    .getAttribute('href')
+  const message = decodeURIComponent((href ?? '').split('text=')[1] ?? '')
+  const url = /https?:\/\/\S+/.exec(message)?.[0]
+  if (!url) throw new Error('Pas de lien d’invitation')
+  return url
+}
 
 interface Inscrit {
   nom: string
@@ -117,7 +129,11 @@ test('un organisateur et quatre inscrits : tirage, chacun sa cible, messages ano
   await capturer(page, '2-creation')
   await page.getByRole('button', { name: 'Créer le groupe' }).click()
   await expect(page.getByRole('heading', { name: 'Ton groupe' })).toBeVisible()
-  const invitation = await lienAffiche(page)
+  const invitation = await invitationDe(page)
+  // Les liens secrets ne s'affichent pas sur sept lignes : début et fin, « Copier » donne le reste.
+  for (const code of await page.locator('.lien-invitation code').allInnerTexts()) {
+    expect(code.length).toBeLessThan(80)
+  }
   expect(invitation).toMatch(/#g\.[\w-]{22}\.[\w-]{43}$/)
 
   // « Je participe aussi » : un second jeton, un lien personnel pour l'organisateur.
@@ -132,7 +148,7 @@ test('un organisateur et quatre inscrits : tirage, chacun sa cible, messages ano
     const ctx = await nouveauContexte(browser, page)
     const p = await ctx.newPage()
     await p.goto(invitation)
-    await expect(p.getByRole('heading', { name: 'Tu es invité·e à un Secret Santa' })).toBeVisible()
+    await expect(p.getByRole('heading', { name: 'On t’invite à un Secret Santa' })).toBeVisible()
     if (nom === 'Alice') {
       await toutEstVisible(p)
       await auditer(p, 'invitation')
@@ -143,8 +159,10 @@ test('un organisateur et quatre inscrits : tirage, chacun sa cible, messages ano
     await p.getByLabel(/Ton idée de cadeau/).fill(`Idée de ${nom}`)
     await p.getByRole('button', { name: 'Je m’inscris' }).click()
     await expect(p.getByRole('heading', { name: 'Ton Secret Santa' })).toBeVisible()
-    const lien = await lienAffiche(p)
+    // Le lien personnel est l'adresse de la page elle-même.
+    const lien = p.url()
     expect(lien).toMatch(/#p\./)
+    expect(await p.locator('.lien-invitation code').innerText()).toContain('…')
     if (nom === 'Alice') {
       await toutEstVisible(p)
       await auditer(p, 'page personnelle, avant tirage')
@@ -235,10 +253,9 @@ test('un organisateur et quatre inscrits : tirage, chacun sa cible, messages ano
 
   await cible.page.reload()
   await cible.page.getByRole('button', { name: 'Déplier le papier' }).click()
-  const filSanta = cible.page.getByRole('button', { name: /De mon Santa.*1 nouveau message/ })
-  await expect(filSanta).toBeVisible()
+  // Le fil qui a du nouveau est ouvert d'office, et le dit.
+  await expect(cible.page.getByText('1 nouveau message', { exact: true })).toBeVisible()
   await capturer(cible.page, '8-messagerie-non-lu')
-  await filSanta.click()
   await expect(cible.page.getByText('Quelle taille de gants ?')).toBeVisible()
   await expect(cible.page.getByText('Ton Santa', { exact: true })).toBeVisible()
   // Rien dans la messagerie ne dit qui est le Santa (il peut être la cible de sa cible : le reste de la page peut le nommer).
@@ -252,11 +269,34 @@ test('un organisateur et quatre inscrits : tirage, chacun sa cible, messages ano
 
   await santa.page.reload()
   await santa.page.getByRole('button', { name: 'Déplier le papier' }).click()
-  const filCible = santa.page.getByRole('button', { name: /À ma cible.*1 nouveau message/ })
-  await expect(filCible).toBeVisible()
-  await filCible.click()
+  await expect(santa.page.getByText('1 nouveau message', { exact: true })).toBeVisible()
   await expect(santa.page.getByText('Du M, merci !')).toBeVisible()
   await expect(santa.page.getByText('Quelle taille de gants ?')).toBeVisible()
+
+  // Un retardataire ouvre l'invitation après le tirage : un message clair, pas de formulaire.
+  const retard = await nouveauContexte(browser, page)
+  const pRetard = await retard.newPage()
+  await pRetard.goto(invitation)
+  await expect(
+    pRetard.getByText(/Le tirage est déjà fait, on ne peut plus s’inscrire/),
+  ).toBeVisible()
+  await expect(pRetard.getByLabel('Ton prénom')).toHaveCount(0)
+  await toutEstVisible(pRetard)
+  await auditer(pRetard, 'invitation après le tirage')
+  await sansDebordement(pRetard)
+  await capturer(pRetard, 'invitation-deja-tiree')
+
+  // L'accueil en anglais, et l'en-tête « sans compte ».
+  const accueilEn = await nouveauContexte(browser, page)
+  const pEn = await accueilEn.newPage()
+  await pEn.goto(`${ACCUEIL}en/`)
+  await expect(pEn.locator('.marque-sous-titre')).toHaveText('Draw names with friends, no account')
+  await expect(pEn.getByRole('link', { name: 'Everyone signs up themselves' })).toBeVisible()
+  await capturer(pEn, 'accueil-en')
+  await pEn.goto(ACCUEIL)
+  await expect(pEn.locator('.marque-sous-titre')).toHaveText(
+    'Tirage au sort entre amis, sans compte',
+  )
 
   // Aucune violation de CSP nulle part, y compris sur les appels à l'API (connect-src 'self').
   for (const p of [page, ...inscrits.map((i) => i.page)]) expect(await violations(p)).toEqual([])
@@ -266,8 +306,8 @@ test('un lien d’invitation coupé ou un groupe inconnu est expliqué, pas une 
   page,
 }) => {
   await page.goto(`${ACCUEIL}#g.${'A'.repeat(22)}.${'B'.repeat(43)}`)
-  await page.getByLabel('Ton prénom').fill('Zoé')
-  await page.getByRole('button', { name: 'Je m’inscris' }).click()
+  // L'invitation vérifie le groupe dès l'ouverture : pas de formulaire pour un groupe qui n'existe pas.
+  await expect(page.getByLabel('Ton prénom')).toHaveCount(0)
   await expect(page.getByRole('alert')).toContainText(/n’existe plus|incomplet/)
   await page.goto(`${ACCUEIL}#g.coupé`)
   await expect(page.getByLabel('Nom du participant')).toBeVisible()

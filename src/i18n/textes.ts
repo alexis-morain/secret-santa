@@ -28,7 +28,9 @@ export const fr = {
     fonctionnement: {
       titre: 'Comment ça marche',
       chapo:
-        'Si tu écris les prénoms toi-même, le tirage se fait dans ton navigateur : aucun prénom ne part vers un serveur, et chaque lien contient sa propre cible, chiffrée.',
+        'Deux façons de faire. Tu écris les prénoms toi-même : le tirage se fait dans ton navigateur, rien n’est envoyé à un serveur et chaque lien contient sa propre cible, chiffrée. Ou chacun s’inscrit lui-même : le serveur ne garde alors que des données chiffrées, effacées 30 jours après l’événement.',
+      nuance:
+        'Dans le second cas, le serveur voit quand même la date de l’événement, le nombre d’inscrits, les horaires, et le graphe de qui offre à qui sous forme d’identifiants anonymes. Il ne voit pas les prénoms.',
       avant: 'Pour toi, qui organises',
       chacun: 'Pour chacun des autres',
       lignes: {
@@ -44,6 +46,8 @@ export const fr = {
   pied: {
     avant: 'Un projet d’',
     apres: '. Rien n’est envoyé à un serveur, le ',
+    apresAccueil:
+      '. Si tu écris les prénoms toi-même, rien n’est envoyé à un serveur. Si chacun s’inscrit, seules des données chiffrées le sont, effacées 30 jours après l’événement. Le ',
     apresInscription:
       '. Le serveur ne garde que des données chiffrées qu’il ne peut pas lire, effacées 30 jours après l’événement. Le ',
     code: 'code est ouvert',
@@ -208,7 +212,14 @@ export const fr = {
       'Chacun retrouve sa cible depuis son lien personnel, et peut écrire à son Santa ou à sa cible sans se dévoiler.',
     ],
     confidentialite:
-      'Prénoms, idées et messages sont chiffrés dans ton navigateur avant d’être envoyés : le serveur ne garde que des données qu’il ne peut pas lire, et les efface 30 jours après l’événement. La clé de chiffrement reste dans le lien d’invitation, que le serveur ne voit jamais.',
+      'Prénoms, idées et messages sont chiffrés dans ton navigateur avant d’être envoyés : le serveur ne garde que des données qu’il ne peut pas lire, et les efface 30 jours après l’événement. La clé de chiffrement reste dans le lien d’invitation, que le serveur ne voit jamais. Il voit quand même la date de l’événement, le nombre d’inscrits, les horaires et le graphe de qui offre à qui sous forme d’identifiants anonymes, pas les prénoms.',
+    creerGarde:
+      'Après la création, tu recevras un lien d’organisateur à garder : sans lui, personne ne peut lancer le tirage ni gérer le groupe, et il n’y a aucun moyen de le récupérer.',
+    orgaLienTitre: 'Ton lien d’organisateur',
+    orgaLienAide:
+      'Garde-le : sans lui, personne ne peut lancer le tirage ni gérer le groupe. Aucune récupération n’est possible, le serveur ne le connaît pas.',
+    orgaLienMessage: 'Mon lien d’organisateur Secret Santa, à garder :',
+    persoLienMessage: 'Mon lien personnel Secret Santa, à garder :',
     orgaTitre: 'Ton groupe',
     orgaChapo:
       'Partage le lien d’invitation. Chacun s’inscrit seul, et tu lances le tirage quand tout le monde est là.',
@@ -217,6 +228,7 @@ export const fr = {
       'Ce lien ne permet que de s’inscrire. Envoie-le à tout le monde, par les canaux habituels.',
     messageInvitation: (url: string) =>
       `Je lance un Secret Santa. Inscris ton prénom et ton idée de cadeau ici${N}:\n${url}`,
+    invitationPartage: `Je lance un Secret Santa. Inscris ton prénom et ton idée de cadeau ici${N}:`,
     sujetInvitation: 'Invitation Secret Santa',
     partager: 'Partager',
     mail: 'Mail',
@@ -227,15 +239,17 @@ export const fr = {
     aucunInscrit: 'Personne ne s’est encore inscrit.',
     toi: 'toi',
     retirerInscrit: (nom: string) => `Retirer ${nom}`,
-    retirerAide: `Quelqu’un a perdu son lien personnel${N}? Retire-le, il se réinscrit avec le lien d’invitation.`,
+    retirerAide: `Quelqu’un a perdu son lien personnel${N}? Retire-le, il se réinscrit avec le lien d’invitation. C’est possible seulement avant le tirage, et tu vois qui tu retires.`,
     illisible: 'prénom illisible',
     participeTitre: 'Je participe aussi',
     participeAide:
       'Tu t’inscris comme les autres, avec ton propre lien personnel. Tu ne verras que ta cible.',
+    participeDistinct:
+      'Ton lien personnel, celui de ta cible, n’est pas ton lien d’organisateur : garde les deux.',
     prenomEtiquette: 'Ton prénom',
     ideeEtiquette: 'Ton idée de cadeau (facultatif)',
     ideeAide:
-      'Un livre, ou le lien d’une liste. L’appli ne la montre qu’à la personne qui te tire, mais techniquement tous les inscrits au groupe pourraient la lire.',
+      'Un livre, ou le lien d’une liste. L’appli ne la montre qu’à la personne qui te tire, mais techniquement tous les inscrits au groupe, organisateur compris, pourraient la lire.',
     ideeExemple: 'un livre, ou https://… vers ta liste',
     jeMInscris: 'Je m’inscris',
     inscription: 'Inscription…',
@@ -270,7 +284,10 @@ export const fr = {
       navigateur:
         'Ce navigateur ne sait pas chiffrer. Ouvre la page dans un navigateur récent (Safari, Chrome, Firefox).',
     },
-    invitTitre: 'Tu es invité·e à un Secret Santa',
+    invitTitre: 'On t’invite à un Secret Santa',
+    invitDejaTire: `Le tirage est déjà fait, on ne peut plus s’inscrire. Demande à l’organisateur${N}: il peut créer un nouveau groupe avec toi.`,
+    invitComplet: `Ce groupe est complet, on ne peut plus s’inscrire. Demande à l’organisateur${N}: il peut créer un nouveau groupe avec toi.`,
+    invitVerification: 'Vérification de l’invitation…',
     invitChapo:
       'Écris ton prénom et, si tu veux, une idée de cadeau. Tu recevras ton lien personnel : garde-le, c’est lui qui te montrera ta cible après le tirage.',
     persoTitre: 'Ton Secret Santa',
@@ -278,8 +295,7 @@ export const fr = {
       'Le tirage n’est pas encore fait. Reviens avec ce lien plus tard : ta cible s’affichera ici.',
     persoInscrits: (n: number) => `${n} inscrit${n > 1 ? 's' : ''} pour l’instant`,
     lienPersoTitre: 'Ton lien personnel',
-    lienPersoAide: `Garde-le : il te ramène sur ta page, depuis ce navigateur ou un autre. Ne le partage pas, il donne accès à ta cible. Perdu${N}? L’organisateur te retire et tu te réinscris.`,
-    ideeTitre: 'Mon idée de cadeau',
+    lienPersoAide: `Garde-le : il te ramène sur ta page, depuis ce navigateur ou un autre. Ne le partage pas, il donne accès à ta cible. Perdu${N}? L’organisateur te retire (il voit qui) et tu te réinscris, avant le tirage seulement.`,
     enregistrer: 'Enregistrer mon idée',
     ideeEnregistree: 'Idée enregistrée',
     seDesinscrire: 'Me désinscrire',
@@ -299,7 +315,7 @@ export const fr = {
     envoyer: 'Envoyer',
     santaPasEcrit: 'Ton Santa n’a pas encore écrit. Tu pourras répondre dès son premier message.',
     filIllisible:
-      'Ce fil a été ouvert depuis un autre navigateur, et sa clé n’existe que là-bas. Ouvre cette page dans le navigateur où tu as écrit.',
+      'Tu as écrit à ta cible depuis un autre navigateur : la clé de ce fil n’existe que là-bas, il ne peut donc pas s’afficher ici. Ouvre ta page dans le navigateur où tu as écrit.',
     messagerieCoupee: 'L’organisateur a désactivé la messagerie.',
   },
 }
@@ -325,7 +341,9 @@ export const en: Textes = {
     fonctionnement: {
       titre: 'How it works',
       chapo:
-        'If you write the names yourself, the draw happens in your browser: no name is sent to a server, and each link carries its own target, encrypted.',
+        'Two ways to do it. You write the names yourself: the draw happens in your browser, nothing is sent to a server and each link carries its own target, encrypted. Or everyone signs up themselves: the server then only keeps encrypted data, deleted 30 days after the event.',
+      nuance:
+        'In the second case, the server still sees the event date, the number of sign-ups, the times, and the graph of who gives to whom as anonymous identifiers. It does not see the names.',
       avant: 'For you, the organiser',
       chacun: 'For everyone else',
       lignes: {
@@ -341,6 +359,8 @@ export const en: Textes = {
   pied: {
     avant: 'A project by ',
     apres: '. Nothing is sent to a server, and the ',
+    apresAccueil:
+      '. If you write the names yourself, nothing is sent to a server. If everyone signs up, only encrypted data is, deleted 30 days after the event. The ',
     apresInscription:
       '. The server only keeps encrypted data it cannot read, deleted 30 days after the event. The ',
     code: 'code is open',
@@ -506,7 +526,14 @@ export const en: Textes = {
       'Everyone finds their target from their personal link, and can write to their Santa or their target without giving themselves away.',
     ],
     confidentialite:
-      'Names, ideas and messages are encrypted in your browser before they are sent: the server only keeps data it cannot read, and deletes it 30 days after the event. The encryption key stays in the invitation link, which the server never sees.',
+      'Names, ideas and messages are encrypted in your browser before they are sent: the server only keeps data it cannot read, and deletes it 30 days after the event. The encryption key stays in the invitation link, which the server never sees. It still sees the event date, the number of sign-ups, the times and the graph of who gives to whom as anonymous identifiers, but not the names.',
+    creerGarde:
+      'After creating the group you’ll get an organiser link to keep: without it, nobody can run the draw or manage the group, and there is no way to recover it.',
+    orgaLienTitre: 'Your organiser link',
+    orgaLienAide:
+      'Keep it: without it, nobody can run the draw or manage the group. It can’t be recovered, the server doesn’t know it.',
+    orgaLienMessage: 'My Secret Santa organiser link, to keep:',
+    persoLienMessage: 'My personal Secret Santa link, to keep:',
     orgaTitre: 'Your group',
     orgaChapo:
       'Share the invitation link. Everyone signs up on their own, and you run the draw once everyone is in.',
@@ -514,6 +541,7 @@ export const en: Textes = {
     invitationAide: 'This link only lets people sign up. Send it to everyone, the usual way.',
     messageInvitation: (url: string) =>
       `I’m organising a Secret Santa. Add your name and a gift idea here:\n${url}`,
+    invitationPartage: 'I’m organising a Secret Santa. Add your name and a gift idea here:',
     sujetInvitation: 'Secret Santa invitation',
     partager: 'Share',
     mail: 'Email',
@@ -525,15 +553,17 @@ export const en: Textes = {
     toi: 'you',
     retirerInscrit: (nom: string) => `Remove ${nom}`,
     retirerAide:
-      'Someone lost their personal link? Remove them and they sign up again with the invitation link.',
+      'Someone lost their personal link? Remove them and they sign up again with the invitation link. This only works before the draw, and you can see who you remove.',
     illisible: 'unreadable name',
     participeTitre: 'I’m taking part too',
     participeAide:
       'You sign up like everyone else, with your own personal link. You only see your target.',
+    participeDistinct:
+      'Your personal link, the one for your target, is not your organiser link: keep both.',
     prenomEtiquette: 'Your name',
     ideeEtiquette: 'Your gift idea (optional)',
     ideeAide:
-      'A book, or a link to a list. The app only shows it to the person who draws you, but technically everyone in the group could read it.',
+      'A book, or a link to a list. The app only shows it to the person who draws you, but technically everyone in the group, the organiser included, could read it.',
     ideeExemple: 'a book, or https://… to your list',
     jeMInscris: 'Sign me up',
     inscription: 'Signing up…',
@@ -570,6 +600,11 @@ export const en: Textes = {
         'This browser can’t encrypt. Open the page in a recent browser (Safari, Chrome, Firefox).',
     },
     invitTitre: 'You’re invited to a Secret Santa',
+    invitDejaTire:
+      'The draw is already done, nobody can sign up any more. Ask the organiser: they can create a new group with you.',
+    invitComplet:
+      'This group is full, nobody can sign up any more. Ask the organiser: they can create a new group with you.',
+    invitVerification: 'Checking the invitation…',
     invitChapo:
       'Write your name and, if you like, a gift idea. You’ll get your personal link: keep it, it’s what shows you your target after the draw.',
     persoTitre: 'Your Secret Santa',
@@ -578,8 +613,7 @@ export const en: Textes = {
     persoInscrits: (n: number) => `${n} signed up so far`,
     lienPersoTitre: 'Your personal link',
     lienPersoAide:
-      'Keep it: it brings you back to your page, from this browser or another. Don’t share it, it gives access to your target. Lost it? The organiser removes you and you sign up again.',
-    ideeTitre: 'My gift idea',
+      'Keep it: it brings you back to your page, from this browser or another. Don’t share it, it gives access to your target. Lost it? The organiser removes you (they see who) and you sign up again, before the draw only.',
     enregistrer: 'Save my idea',
     ideeEnregistree: 'Idea saved',
     seDesinscrire: 'Leave the group',
@@ -599,7 +633,7 @@ export const en: Textes = {
     envoyer: 'Send',
     santaPasEcrit: 'Your Santa hasn’t written yet. You’ll be able to answer once they do.',
     filIllisible:
-      'This thread was opened from another browser, and its key only exists there. Open this page in the browser where you wrote.',
+      'You wrote to your target from another browser: the key to this thread only exists there, so it can’t be shown here. Open your page in the browser where you wrote.',
     messagerieCoupee: 'The organiser turned messages off.',
   },
 }

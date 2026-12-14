@@ -12,7 +12,9 @@ import { images } from '../commun/images'
 import { useApi } from './contexteApi'
 import { texteErreur } from './erreurs'
 import { fragmentOrganisateur, fragmentPerso, type IdentifiantsParticipant } from './liens'
-import { LienACopier } from './LienACopier'
+import { LienGarde } from './LienGarde'
+import { aller } from './navigation'
+import { EtatChargement } from './EtatChargement'
 import { Messagerie } from './Messagerie'
 import { lireSauvegarde, memoriser, oublier } from './stockage'
 import { useVueGroupe } from './useVueGroupe'
@@ -27,7 +29,12 @@ export function PagePerso(creds: IdentifiantsParticipant) {
   const t = textes.groupe
   const r = textes.revelation
   const api = useApi()
-  const { vue, erreur: erreurVue, cleIllisible, recharger } = useVueGroupe(groupe, jeton, kgTexte)
+  const {
+    vue,
+    erreur: erreurVue,
+    cleIllisible,
+    recharger,
+  } = useVueGroupe(groupe, jeton, kgTexte, 'participant')
   const [cibleId, setCibleId] = useState<string | null>(null)
   const [ouvert, setOuvert] = useState(false)
   const [idee, setIdee] = useState<string | null>(null)
@@ -84,32 +91,23 @@ export function PagePerso(creds: IdentifiantsParticipant) {
       // L'organisateur garde son groupe ; un simple inscrit l'oublie.
       if (entree?.organisateur) {
         memoriser(localStorage, groupe, { kg: kgTexte, organisateur: entree.organisateur })
-        window.location.hash = fragmentOrganisateur({
-          groupe,
-          jeton: entree.organisateur,
-          kg: kgTexte,
-        })
+        aller(
+          fragmentOrganisateur({
+            groupe,
+            jeton: entree.organisateur,
+            kg: kgTexte,
+          }),
+        )
       } else {
         oublier(localStorage, groupe)
-        window.location.hash = ''
+        aller('')
       }
     } catch (e) {
       setMessage({ erreur: true, texte: texteErreur(textes, e) })
     }
   }
 
-  if (!vue) {
-    return (
-      <>
-        <div className="cadre vue">
-          <p role={erreurVue ? 'alert' : 'status'} className={erreurVue ? 'message-erreur' : ''}>
-            {erreurVue ? texteErreur(textes, erreurVue) : t.chargement}
-          </p>
-        </div>
-        <PiedDePage mode="inscription" />
-      </>
-    )
-  }
+  if (!vue) return <EtatChargement erreur={erreurVue} />
 
   const retourOrga = entree?.organisateur
     ? `#${fragmentOrganisateur({ groupe, jeton: entree.organisateur, kg: kgTexte })}`
@@ -185,21 +183,7 @@ export function PagePerso(creds: IdentifiantsParticipant) {
         )}
 
         <div className="organisateur page-perso">
-          <section className="bloc" aria-labelledby="titre-lien-perso">
-            <h2 id="titre-lien-perso">{t.lienPersoTitre}</h2>
-            <p className="aide">{t.lienPersoAide}</p>
-            <Papier className="lien-invitation">
-              <code>{lien}</code>
-            </Papier>
-            <LienACopier lien={lien} />
-          </section>
-
-          <form
-            className="bloc"
-            aria-labelledby="titre-mon-idee"
-            onSubmit={(e) => void enregistrer(e)}
-          >
-            <h2 id="titre-mon-idee">{t.ideeTitre}</h2>
+          <form className="bloc" onSubmit={(e) => void enregistrer(e)}>
             <Champ etiquette={t.ideeEtiquette} aide={t.ideeAide}>
               {(props) => (
                 <input
@@ -224,6 +208,12 @@ export function PagePerso(creds: IdentifiantsParticipant) {
               </p>
             )}
           </form>
+
+          <section className="bloc" aria-labelledby="titre-lien-perso">
+            <h2 id="titre-lien-perso">{t.lienPersoTitre}</h2>
+            <p className="aide">{t.lienPersoAide}</p>
+            <LienGarde lien={lien} message={t.persoLienMessage} />
+          </section>
         </div>
 
         <div className="pied-actions">

@@ -480,6 +480,9 @@ export function Organisateur() {
               <p className="chapo">{f.chapo}</p>
             </Revele>
             <Revele rang={2}>
+              <p className="nuance">{f.nuance}</p>
+            </Revele>
+            <Revele rang={3}>
               <Planche image={images.gravureHarpers} alt={textes.accueil.imageGravure} />
             </Revele>
           </div>
@@ -504,7 +507,7 @@ export function Organisateur() {
           </Revele>
         </div>
       </section>
-      <PiedDePage photo />
+      <PiedDePage photo mode="accueil" />
     </>
   )
 }

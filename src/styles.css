@@ -758,10 +758,10 @@ button:disabled {
   animation: deplier 780ms var(--sortie) both;
 }
 .papier-revele::after {
-  /* Le pli : un trait fin à mi-hauteur. */
+  /* Le pli : un trait fin tout en haut du papier, au-dessus du nom, qui ne le barre jamais. */
   content: '';
   position: absolute;
-  inset: calc(50% - 1px) 0 auto;
+  inset: 1.1rem 0 auto;
   height: 2px;
   background: color-mix(in srgb, var(--encre) 14%, transparent);
   pointer-events: none;
@@ -1210,4 +1210,32 @@ button:disabled {
 /* Date, lieu, budget sous le chapô d'un tableau de bord ou d'une page personnelle. */
 .vue > .infos-event {
   margin: 1.5rem 0 2.5rem;
+}
+
+.garde {
+  max-width: 60ch;
+  color: var(--ivoire);
+}
+.nuance {
+  max-width: 44ch;
+  font-size: 1rem;
+  color: var(--ivoire);
+}
+.nouveau {
+  display: inline-block;
+  margin: 0 0 0.75rem;
+  padding: 0.1rem 0.6rem;
+  background: var(--ruban);
+  color: var(--ivoire);
+  font-family: var(--titre);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+/* Un bouton sous un texte ne le touche pas. */
+.bloc p + .bouton,
+.bloc p + .actions-partage {
+  margin-top: 0.9rem;
+}
+.messagerie .aide {
+  margin-bottom: 1rem;
 }

@@ -10,6 +10,7 @@ import {
 } from '../../crypto/groupe'
 import { ContexteTextes } from '../../i18n/contexte'
 import { en } from '../../i18n/textes'
+import App from '../../App'
 import { Organisateur } from '../organisateur/Organisateur'
 import { ErreurApi } from './api'
 import { ContexteApi } from './contexteApi'
@@ -19,7 +20,7 @@ import { lireLienGroupe } from './liens'
 import { NouveauGroupe } from './NouveauGroupe'
 import { PagePerso } from './PagePerso'
 import { creerServeurFactice, type ServeurFactice } from './serveurFactice'
-import { lireSauvegarde } from './stockage'
+import { lireSauvegarde, memoriser } from './stockage'
 import { chiffrerEvenement } from './vue'
 
 const G = 'G'.repeat(22)
@@ -121,7 +122,7 @@ describe('invitation', () => {
     const kg = await exporterCleGroupe(await genererCleGroupe())
     const user = userEvent.setup()
     avec(s, <Invitation groupe={G} kg={kg} />)
-    await user.type(screen.getByLabelText('Ton prénom'), 'Zoé')
+    await user.type(await screen.findByLabelText('Ton prénom'), 'Zoé')
     await user.type(screen.getByLabelText(/Ton idée de cadeau/), 'Des gants')
     await user.click(screen.getByRole('button', { name: 'Je m’inscris' }))
     await waitFor(() => expect(window.location.hash).toMatch(/^#p\./))
@@ -136,10 +137,11 @@ describe('invitation', () => {
     s.groupe.reglages.maxParticipants = 0
     const kg = await exporterCleGroupe(await genererCleGroupe())
     const user = userEvent.setup()
+    s.client.ouverture = async () => ({ tire: false, complet: false })
     avec(s, <Invitation groupe={G} kg={kg} />)
-    await user.type(screen.getByLabelText('Ton prénom'), 'Zoé')
+    await user.type(await screen.findByLabelText('Ton prénom'), 'Zoé')
     await user.click(screen.getByRole('button', { name: 'Je m’inscris' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Ce groupe est complet.')
+    expect(await screen.findByText(/Ce groupe est complet/)).toBeInTheDocument()
   })
 })
 
@@ -152,7 +154,10 @@ describe('tableau de bord de l’organisateur', () => {
     for (const nom of ['Alice', 'Bastien', 'Chloé'])
       expect(screen.getByText(nom, { selector: '.prenom' })).toBeInTheDocument()
     expect(screen.getByText(/Chez Maman/)).toBeInTheDocument()
-    expect(screen.getByText(new RegExp(`#g\\.${G}\\.${kgTexte}`))).toBeInTheDocument()
+    // Le lien d'invitation est montré tronqué ; « Copier » donne le lien entier.
+    const invitation = screen.getByRole('region', { name: 'Lien d’invitation' })
+    await user.click(within(invitation).getByRole('button', { name: 'Copier le lien' }))
+    expect(await navigator.clipboard.readText()).toMatch(new RegExp(`#g\\.${G}\\.${kgTexte}$`))
 
     await user.click(screen.getByRole('button', { name: 'Retirer Bastien' }))
     expect(await screen.findByRole('heading', { name: 'Inscrits (2 sur 20)' })).toBeInTheDocument()
@@ -221,7 +226,11 @@ describe('page personnelle', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer mon idée' }))
     expect(await screen.findByText('Idée enregistrée')).toBeInTheDocument()
     expect(s.journal.join()).not.toContain('bonnet')
-    expect(screen.getByText(new RegExp(`#p\\.${G}\\.${alice.id}`))).toBeInTheDocument()
+    // Le lien personnel est tronqué à l'écran, copié en entier.
+    const lienPerso = screen.getByRole('region', { name: 'Ton lien personnel' })
+    expect(within(lienPerso).getByText(/#p\.G+/)).toBeInTheDocument()
+    await user.click(within(lienPerso).getByRole('button', { name: 'Copier le lien' }))
+    expect(await navigator.clipboard.readText()).toContain(`#p.${G}.${alice.id}.`)
   })
 
   it('déplie le papier : la cible, son idée, et rien d’autre', async () => {
@@ -256,22 +265,23 @@ describe('page personnelle', () => {
     expect(s.journal.join()).not.toContain('gants')
     a.unmount()
 
-    // Bastien voit un message non lu, l’ouvre, et répond sans savoir qui écrit.
+    // Autre navigateur : Bastien voit le message non lu, ouvert d'office, et répond sans savoir qui écrit.
+    localStorage.clear()
     avec(s, <PagePerso {...creds(kgTexte, bastien)} />)
     const deplierB = await screen.findByRole('button', { name: 'Déplier le papier' })
     await waitFor(() => expect(deplierB).toBeEnabled())
     await user.click(deplierB)
-    const fil = await screen.findByRole('button', { name: /De mon Santa.*1 nouveau message/ })
-    await user.click(fil)
     expect(await screen.findByText('Quelle taille de gants ?')).toBeInTheDocument()
+    expect(screen.getByText('1 nouveau message')).toBeInTheDocument()
     expect(screen.getByText('Ton Santa')).toBeInTheDocument()
     expect(screen.queryByText('Alice', { selector: '.message *' })).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('Ton message')).toBeEnabled())
     await user.type(screen.getByLabelText('Ton message'), 'Du M, merci')
     await user.click(screen.getByRole('button', { name: 'Envoyer' }))
     expect(await screen.findByText('Du M, merci')).toBeInTheDocument()
+    // Ses propres messages ne comptent pas comme nouveaux.
     expect(screen.getByRole('button', { name: 'De mon Santa' })).toBeInTheDocument()
-  })
+  }, 20_000)
 
   it('ne laisse pas répondre avant que le Santa ait écrit', async () => {
     const { s, kgTexte, organisateur, membres } = await preparer(['Alice', 'Bastien'])
@@ -284,5 +294,145 @@ describe('page personnelle', () => {
     await user.click(await screen.findByRole('button', { name: /De mon Santa/ }))
     expect(await screen.findByText(/Ton Santa n’a pas encore écrit/)).toBeInTheDocument()
     expect(screen.getByLabelText('Ton message')).toBeDisabled()
+  })
+})
+
+describe('corrections de relecture', () => {
+  const creds = (kgTexte: string, m: { id: string; jeton: string; privee: string }) => ({
+    groupe: G,
+    kg: kgTexte,
+    participant: m.id,
+    jeton: m.jeton,
+    privee: m.privee,
+  })
+
+  it('un inscrit retiré rouvre l’invitation : le navigateur oublie et il peut se réinscrire', async () => {
+    const { s, kgTexte, organisateur, membres } = await preparer(['Alice', 'Bastien'])
+    const alice = membres[0]!
+    memoriser(localStorage, G, {
+      kg: kgTexte,
+      moi: { id: alice.id, jeton: alice.jeton, privee: alice.privee },
+    })
+    await s.client.retirer(G, organisateur, alice.id)
+    const user = userEvent.setup()
+    avec(s, <Invitation groupe={G} kg={kgTexte} />)
+    const champ = await screen.findByLabelText('Ton prénom')
+    expect(window.location.hash).not.toMatch(/^#p\./)
+    expect(lireSauvegarde(localStorage)[G]).toBeUndefined()
+    const avant = window.history.length
+    await user.type(champ, 'Alice')
+    await user.click(screen.getByRole('button', { name: 'Je m’inscris' }))
+    await waitFor(() => expect(window.location.hash).toMatch(/^#p\./))
+    // Remplacement d'entrée : « retour » ne ramène pas sur le formulaire.
+    expect(window.history.length).toBe(avant)
+  })
+
+  it('un inscrit que le serveur reconnaît va directement sur sa page', async () => {
+    const { s, kgTexte, membres } = await preparer(['Alice', 'Bastien'])
+    const alice = membres[0]!
+    memoriser(localStorage, G, {
+      kg: kgTexte,
+      moi: { id: alice.id, jeton: alice.jeton, privee: alice.privee },
+    })
+    avec(s, <Invitation groupe={G} kg={kgTexte} />)
+    await waitFor(() => expect(window.location.hash).toMatch(/^#p\./))
+    expect(screen.queryByLabelText('Ton prénom')).not.toBeInTheDocument()
+  })
+
+  it('un retardataire apprend que le tirage est fait, sans formulaire', async () => {
+    const { s, kgTexte, organisateur } = await preparer(['Alice', 'Bastien'])
+    await s.client.tirer(G, organisateur)
+    avec(s, <Invitation groupe={G} kg={kgTexte} />)
+    expect(
+      await screen.findByText(/Le tirage est déjà fait, on ne peut plus s’inscrire/),
+    ).toBeInTheDocument()
+    expect(screen.queryByLabelText('Ton prénom')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'On t’invite à un Secret Santa' }),
+    ).toBeInTheDocument()
+  })
+
+  it('une invitation pour un groupe effacé est expliquée', async () => {
+    const s = creerServeurFactice()
+    s.client.ouverture = () => Promise.reject(new ErreurApi(404, 'introuvable'))
+    const kg = await exporterCleGroupe(await genererCleGroupe())
+    avec(s, <Invitation groupe={G} kg={kg} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/n’existe plus/)
+  })
+
+  it('une page personnelle dont le serveur ne reconnaît plus le jeton est purgée du navigateur', async () => {
+    const { s, kgTexte, organisateur, membres } = await preparer(['Alice', 'Bastien'])
+    const alice = membres[0]!
+    avec(s, <PagePerso {...creds(kgTexte, alice)} />)
+    await screen.findByText(/Le tirage n’est pas encore fait/)
+    expect(lireSauvegarde(localStorage)[G]?.moi?.jeton).toBe(alice.jeton)
+    await s.client.retirer(G, organisateur, alice.id)
+    // L'état est relu au retour sur l'onglet.
+    document.dispatchEvent(new Event('visibilitychange'))
+    await waitFor(() => expect(lireSauvegarde(localStorage)[G]).toBeUndefined())
+  })
+
+  it('met en garde l’organisateur sur son lien, à la création et sur le tableau de bord', async () => {
+    avec(creerServeurFactice(), <NouveauGroupe />)
+    expect(
+      screen.getByText(/sans lui, personne ne peut lancer le tirage ni gérer le groupe/),
+    ).toBeInTheDocument()
+  })
+
+  it('montre le lien d’organisateur tronqué, avec la mise en garde, et distingue le lien personnel', async () => {
+    const { s, kgTexte, organisateur } = await preparer(['Alice'])
+    const user = userEvent.setup()
+    avec(s, <GroupeOrganisateur groupe={G} jeton={organisateur} kg={kgTexte} />)
+    const bloc = await screen.findByRole('region', { name: 'Ton lien d’organisateur' })
+    expect(
+      within(bloc).getByText(/sans lui, personne ne peut lancer le tirage ni gérer le groupe/),
+    ).toBeInTheDocument()
+    expect(within(bloc).getByText(/#o\.G+/)).toBeInTheDocument()
+    await user.click(within(bloc).getByRole('button', { name: 'Copier le lien' }))
+    expect(await navigator.clipboard.readText()).toContain(`#o.${G}.${organisateur}.${kgTexte}`)
+
+    const form = screen.getByRole('form', { name: 'Je participe aussi' })
+    await user.type(within(form).getByLabelText('Ton prénom'), 'Olivier')
+    await user.click(within(form).getByRole('button', { name: 'Je m’inscris' }))
+    expect(await screen.findByText(/n’est pas ton lien d’organisateur/)).toBeInTheDocument()
+  })
+
+  it('dit à celui qui écrit depuis un autre navigateur que le fil ne peut pas s’afficher ici', async () => {
+    const { s, kgTexte, organisateur, membres } = await preparer(['Alice', 'Bastien'])
+    await s.client.tirer(G, organisateur)
+    const alice = membres[0]!
+    // Alice a écrit depuis un autre téléphone : sa clé éphémère n'est pas dans ce navigateur.
+    const autre = await genererPaireMessagerie()
+    await s.client.ecrire(G, alice.jeton, {
+      fil: 'donne',
+      cleSanta: autre.publique,
+      contenu: 'x'.repeat(60),
+    })
+    const user = userEvent.setup()
+    avec(s, <PagePerso {...creds(kgTexte, alice)} />)
+    const deplier = await screen.findByRole('button', { name: 'Déplier le papier' })
+    await waitFor(() => expect(deplier).toBeEnabled())
+    await user.click(deplier)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Tu as écrit à ta cible depuis un autre navigateur/,
+    )
+    expect(screen.queryByLabelText('Ton message')).not.toBeInTheDocument()
+  })
+
+  it('présente les deux modes sur l’accueil, avec ce que le serveur voit', () => {
+    render(<Organisateur />)
+    expect(screen.getByText(/Deux façons de faire/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/le nombre d’inscrits, les horaires, et le graphe de qui offre à qui/),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/Si chacun s’inscrit, seules des données chiffrées le sont/),
+    ).toBeInTheDocument()
+  })
+
+  it('annonce « sans compte » dans l’en-tête', () => {
+    render(<App />)
+    expect(screen.getByText('Tirage au sort entre amis, sans compte')).toBeInTheDocument()
+    expect(screen.queryByText(/sans inscription/)).not.toBeInTheDocument()
   })
 })

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { chiffrerChamp, genererPaireMessagerie, importerCleGroupe } from '../../crypto/groupe'
 import type { Exclusion } from '../../domain/tirage'
-import { nettoyerDebut, nettoyerEnvie, LONGUEUR_ENVIE } from '../../domain/envies'
+import { LONGUEUR_ENVIE, nettoyerDebut } from '../../domain/envies'
 import { nettoyerNom } from '../../domain/noms'
 import { useTextes } from '../../i18n/contexte'
 import { cheminLangue } from '../../i18n/langue'
@@ -12,9 +11,17 @@ import { adresseLien } from '../commun/adresses'
 import { Exclusions } from '../organisateur/Exclusions'
 import { lienSms, lienWhatsApp } from '../organisateur/partage'
 import { useApi } from './contexteApi'
+import { EtatChargement } from './EtatChargement'
 import { texteErreur } from './erreurs'
-import { fragmentInvitation, fragmentPerso, type IdentifiantsOrganisateur } from './liens'
-import { LienACopier } from './LienACopier'
+import { inscrireParticipant } from './inscrire'
+import {
+  fragmentInvitation,
+  fragmentOrganisateur,
+  fragmentPerso,
+  type IdentifiantsOrganisateur,
+} from './liens'
+import { LienGarde } from './LienGarde'
+import { aller } from './navigation'
 import { lireSauvegarde, memoriser, oublier } from './stockage'
 import { useVueGroupe } from './useVueGroupe'
 import { etiquettes } from './vue'
@@ -27,7 +34,12 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
   const textes = useTextes()
   const t = textes.groupe
   const api = useApi()
-  const { vue, erreur: erreurVue, cleIllisible, recharger } = useVueGroupe(groupe, jeton, kgTexte)
+  const {
+    vue,
+    erreur: erreurVue,
+    cleIllisible,
+    recharger,
+  } = useVueGroupe(groupe, jeton, kgTexte, 'organisateur')
   const [exclusionsIds, setExclusionsIds] = useState<Exclusion[]>([])
   const [erreur, setErreur] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
@@ -45,6 +57,10 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
   const entree = lireSauvegarde(localStorage)[groupe]
   const moi = entree?.moi
   const lienInvitation = adresseLien(fragmentInvitation({ groupe, kg: kgTexte }), textes.langue)
+  const lienOrganisateur = adresseLien(
+    fragmentOrganisateur({ groupe, jeton, kg: kgTexte }),
+    textes.langue,
+  )
 
   const noms = useMemo(
     () => etiquettes(vue?.inscrits ?? [], t.illisible),
@@ -94,15 +110,12 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
       setExclusionsIds(ids)
     })
 
-  const retirer = (id: string) => agir(() => api.retirer(groupe, jeton, id))
-  const tirer = () => agir(() => api.tirer(groupe, jeton))
-
   const effacer = () => {
     if (!window.confirm(t.confirmerEffacer)) return
     void agir(async () => {
       await api.effacer(groupe, jeton)
       oublier(localStorage, groupe)
-      window.location.hash = ''
+      aller('')
     })
   }
 
@@ -111,36 +124,13 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
     const nom = nettoyerNom(prenom)
     if (nom === '') return
     await agir(async () => {
-      const kg = await importerCleGroupe(kgTexte)
-      if (!kg) throw new Error('clé')
-      const paire = await genererPaireMessagerie()
-      const envie = nettoyerEnvie(idee)
-      const r = await api.rejoindre(groupe, {
-        prenom: await chiffrerChamp(kg, 'prenom', nom),
-        ...(envie && { idee: await chiffrerChamp(kg, 'idee', envie) }),
-        clePublique: paire.publique,
-      })
-      memoriser(localStorage, groupe, {
-        ...lireSauvegarde(localStorage)[groupe],
-        kg: kgTexte,
-        organisateur: jeton,
-        moi: { id: r.participant, jeton: r.jeton, privee: paire.privee },
-      })
+      await inscrireParticipant(api, groupe, kgTexte, { prenom: nom, idee })
       setPrenom('')
       setIdee('')
     })
   }
 
   const message = t.messageInvitation(lienInvitation)
-  const partageNatif = typeof navigator.share === 'function'
-  const partager = async () => {
-    try {
-      await navigator.share({ title: textes.partage.titre, text: message })
-    } catch {
-      // Partage annulé : rien n'est parti.
-    }
-  }
-
   const lienPerso = moi
     ? `#${fragmentPerso({
         groupe,
@@ -152,23 +142,7 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
     : null
   const dejaMoi = vue?.inscrits.find((i) => i.id === moi?.id)
 
-  if (!vue) {
-    return (
-      <>
-        <div className="cadre vue">
-          <p role={erreurVue ? 'alert' : 'status'} className={erreurVue ? 'message-erreur' : ''}>
-            {erreurVue ? texteErreur(textes, erreurVue) : t.chargement}
-          </p>
-          <div className="pied-actions">
-            <Bouton variante="discret" href={cheminLangue(textes.langue)}>
-              {t.retourAccueil}
-            </Bouton>
-          </div>
-        </div>
-        <PiedDePage mode="inscription" />
-      </>
-    )
-  }
+  if (!vue) return <EtatChargement erreur={erreurVue} />
 
   const tire = vue.tire
   const peutTirer = !tire && vue.inscrits.length >= 2
@@ -192,19 +166,18 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
 
         <div className="organisateur">
           <div>
+            <section className="bloc" aria-labelledby="titre-lien-orga">
+              <h2 id="titre-lien-orga">{t.orgaLienTitre}</h2>
+              <p className="aide">{t.orgaLienAide}</p>
+              <LienGarde lien={lienOrganisateur} message={t.orgaLienMessage} />
+            </section>
+
             {!tire && (
               <section className="bloc" aria-labelledby="titre-invitation">
                 <h2 id="titre-invitation">{t.invitationTitre}</h2>
                 <p className="aide">{t.invitationAide}</p>
-                <Papier className="lien-invitation">
-                  <code>{lienInvitation}</code>
-                </Papier>
+                <LienGarde lien={lienInvitation} message={t.invitationPartage} />
                 <div className="actions-partage">
-                  {partageNatif && (
-                    <Bouton variante="secondaire" onClick={() => void partager()}>
-                      {t.partager}
-                    </Bouton>
-                  )}
                   <Bouton
                     variante="secondaire"
                     href={lienWhatsApp(message)}
@@ -222,7 +195,6 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
                   >
                     {t.mail}
                   </Bouton>
-                  <LienACopier lien={lienInvitation} />
                 </div>
               </section>
             )}
@@ -247,7 +219,7 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
                           <button
                             className="retirer"
                             aria-label={t.retirerInscrit(nom)}
-                            onClick={() => void retirer(i.id)}
+                            onClick={() => void agir(() => api.retirer(groupe, jeton, i.id))}
                           >
                             ×
                           </button>
@@ -302,6 +274,7 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
               <section className="bloc" aria-labelledby="titre-participe">
                 <h2 id="titre-participe">{t.participeTitre}</h2>
                 <p>{t.participes(noms.get(dejaMoi.id) ?? t.illisible)}</p>
+                <p className="aide">{t.participeDistinct}</p>
                 <Bouton variante="secondaire" href={lienPerso}>
                   {t.ouvrirMaPage}
                 </Bouton>
@@ -322,7 +295,7 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
               {!tire && (
                 <Bouton
                   variante="principal"
-                  onClick={() => void tirer()}
+                  onClick={() => void agir(() => api.tirer(groupe, jeton))}
                   disabled={!peutTirer || enCours}
                 >
                   {enCours ? t.tirageEnCours : textes.organisateur.lancer}

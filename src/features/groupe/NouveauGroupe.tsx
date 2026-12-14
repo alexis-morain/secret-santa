@@ -8,7 +8,8 @@ import { useApi } from './contexteApi'
 import { texteErreur } from './erreurs'
 import { Explication } from './Explication'
 import { fragmentOrganisateur, fragmentPerso } from './liens'
-import { lireSauvegarde, memoriser } from './stockage'
+import { aller } from './navigation'
+import { echeanceLocale, lireSauvegarde, memoriser } from './stockage'
 import { chiffrerEvenement } from './vue'
 
 const MAX_PAR_DEFAUT = 20
@@ -42,12 +43,12 @@ export function NouveauGroupe() {
         reglages: { messagerie, maxParticipants: maximum },
       })
       const cle = await exporterCleGroupe(kg)
-      memoriser(localStorage, r.id, { kg: cle, organisateur: r.jetonOrganisateur })
-      window.location.hash = fragmentOrganisateur({
-        groupe: r.id,
-        jeton: r.jetonOrganisateur,
+      memoriser(localStorage, r.id, {
         kg: cle,
+        organisateur: r.jetonOrganisateur,
+        expire: echeanceLocale(date || null, Date.now()),
       })
+      aller(fragmentOrganisateur({ groupe: r.id, jeton: r.jetonOrganisateur, kg: cle }))
     } catch (e) {
       setErreur(texteErreur(textes, e))
       setEnCours(false)
@@ -61,6 +62,7 @@ export function NouveauGroupe() {
           <div>
             <h1>{t.creerTitre}</h1>
             <p className="chapo">{t.creerChapo}</p>
+            <p className="aide garde">{t.creerGarde}</p>
             <Explication />
           </div>
           <form className="bloc" onSubmit={(e) => void creer(e)}>
