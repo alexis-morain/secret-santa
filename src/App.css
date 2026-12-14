@@ -534,6 +534,7 @@ li {
   gap: 10px;
 }
 .soiree-nom {
+  border-radius: 20px; /* le 50px des boutons fait un ovale sur deux lignes */
   background: white;
   color: #2d3436;
   border: 2px solid #0a7d77;
@@ -555,4 +556,14 @@ li {
 .infos-notes-texte {
   font-style: italic;
   white-space: pre-line;
+}
+
+/* Mouvement réduit demandé par le système : neige, tremblement et apparitions s'arrêtent. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

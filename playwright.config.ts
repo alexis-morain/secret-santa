@@ -1,0 +1,28 @@
+import { defineConfig, devices } from '@playwright/test'
+
+// Par défaut : le build local servi par vite preview. E2E_URL=https://… : le site en ligne.
+const enLigne = process.env.E2E_URL
+const adresse = enLigne ?? 'http://localhost:4173/secretsanta/'
+
+export default defineConfig({
+  testDir: 'e2e',
+  fullyParallel: true,
+  forbidOnly: Boolean(process.env.CI),
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? 'github' : 'list',
+  use: { baseURL: adresse, trace: 'retain-on-failure' },
+  projects: [
+    { name: 'ordinateur', use: { ...devices['Desktop Chrome'] } },
+    { name: 'android', use: { ...devices['Pixel 7'] } },
+    { name: 'iphone', use: { ...devices['iPhone 13'] } },
+  ],
+  ...(enLigne
+    ? {}
+    : {
+        webServer: {
+          command: 'npm run build && npx vite preview --port 4173 --strictPort',
+          url: adresse,
+          reuseExistingServer: !process.env.CI,
+        },
+      }),
+})
