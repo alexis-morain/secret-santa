@@ -3,6 +3,7 @@ import type { Evenement } from '../../domain/evenement'
 import { InfosEvenement } from '../commun/InfosEvenement'
 import { marquerVu, type TirageFait } from '../organisateur/groupe'
 import { Envie } from '../commun/Envie'
+import { PapierRevele } from '../commun/PapierRevele'
 import { Bouton, Papier } from '../commun/ui'
 import { useTextes } from '../../i18n/contexte'
 
@@ -84,11 +85,11 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
         <h1 ref={titre} tabIndex={-1} className="soiree-titre">
           {t.tuOffres(etape.nom)}
         </h1>
-        <Papier className="papier-revele">
+        <PapierRevele>
           <div className="nom-cible" data-testid="cible">
             {paire?.pour}
           </div>
-        </Papier>
+        </PapierRevele>
         <Envie texte={paire?.envie} />
         <InfosEvenement evenement={evenement} />
         <Bouton variante="principal" onClick={vuEtCache}>

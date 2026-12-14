@@ -8,6 +8,7 @@ import type { Lien } from '../commun/adresses'
 import { cheminLangue } from '../../i18n/langue'
 import { Bouton, Papier, Planche } from '../commun/ui'
 import { images } from '../commun/images'
+import { PapierRevele } from '../commun/PapierRevele'
 import { PiedDePage } from '../commun/PiedDePage'
 import { useTextes } from '../../i18n/contexte'
 
@@ -107,9 +108,9 @@ export function Revelation({ lien }: { lien: Lien }) {
     <div className="revelation">
       <h1>{t.tuOffres}</h1>
       <div className="glissiere">
-        <Papier className="papier-revele">
+        <PapierRevele>
           <div className="nom-cible">{data.pour}</div>
-        </Papier>
+        </PapierRevele>
       </div>
       <Envie texte={data.envie} />
       <InfosEvenement evenement={data} />

@@ -21,6 +21,9 @@
   --ruban-champ: #a81f33;
   --ruban-fonce: #9a1c2d;
   --alerte: #ffa69a;
+  /* Couleurs des confettis seulement, jamais du texte. */
+  --or: #e3b448;
+  --houx: #2e8a57;
 
   --titre: 'Libre Franklin', system-ui, sans-serif;
   --texte: 'Source Serif 4 Variable', Georgia, serif;
@@ -755,16 +758,25 @@ button:disabled {
   padding: 2.5rem 1.75rem 2.75rem;
   clip-path: none;
   transform-origin: top center;
-  animation: deplier 780ms var(--sortie) both;
+  animation: deplier 900ms var(--sortie) both;
 }
+.papier-revele::before,
 .papier-revele::after {
-  /* Le pli : un trait fin à mi-hauteur. */
+  /* Le pli : deux encoches sur les bords, à mi-hauteur. Un trait sur toute la
+     largeur barrait le nom. */
   content: '';
   position: absolute;
-  inset: calc(50% - 1px) 0 auto;
+  top: calc(50% - 1px);
+  width: 1rem;
   height: 2px;
-  background: color-mix(in srgb, var(--encre) 14%, transparent);
+  background: color-mix(in srgb, var(--encre) 22%, transparent);
   pointer-events: none;
+}
+.papier-revele::before {
+  left: 0;
+}
+.papier-revele::after {
+  right: 0;
 }
 .nom-cible {
   font-family: var(--texte);
@@ -774,28 +786,105 @@ button:disabled {
   line-height: 1;
   color: var(--ruban-fonce);
   overflow-wrap: anywhere;
-  animation: lever 560ms 360ms var(--sortie) both;
+  position: relative;
+  /* Le nom passe devant les confettis : on le lit toujours. */
+  z-index: 1;
+  animation: jaillir 720ms 320ms var(--sortie) both;
 }
-@keyframes deplier {
+
+/* L'éclat : des confettis partent du papier, montent, puis retombent. Une fois. */
+.confettis {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.confetti {
+  position: absolute;
+  left: -0.275rem;
+  top: -0.45rem;
+  width: 0.55rem;
+  height: 0.9rem;
+  border-radius: 1px;
+  opacity: 0;
+  animation: eclat 1500ms calc(360ms + var(--delai, 0ms)) both;
+}
+.confetti.rond {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+}
+.teinte-0 {
+  background: var(--ruban);
+}
+.teinte-1 {
+  background: var(--or);
+}
+.teinte-2 {
+  background: var(--houx);
+}
+.teinte-3 {
+  background: var(--ivoire-2);
+}
+@keyframes eclat {
   0% {
-    transform: rotateX(-86deg);
+    transform: translate(0, 0) rotate(0deg) scale(0.3);
+    opacity: 0;
+    animation-timing-function: var(--sortie);
+  }
+  8% {
+    opacity: 1;
+  }
+  45% {
+    transform: translate(var(--dx), var(--dy)) rotate(var(--tour)) scale(1);
+    /* La chute : la pesanteur accélère. */
+    animation-timing-function: ease-in;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(var(--dx) * 1.12), calc(var(--dy) + 7rem))
+      rotate(calc(var(--tour) * 2)) scale(0.9);
+    opacity: 0;
+  }
+}
+@keyframes jaillir {
+  0% {
+    transform: translateY(18px) scale(0.6) rotate(-6deg);
     opacity: 0;
   }
   55% {
-    transform: rotateX(-12deg);
+    transform: translateY(-4px) scale(1.12) rotate(2deg);
     opacity: 1;
+  }
+  78% {
+    transform: scale(0.97) rotate(-1deg);
   }
   100% {
     transform: none;
     opacity: 1;
   }
 }
-@keyframes lever {
-  from {
-    transform: translateY(14px);
+/* Le papier s'ouvre d'un coup, dépasse un peu et se pose : un ressort amorti. */
+@keyframes deplier {
+  0% {
+    transform: rotateX(-86deg) scale(0.96);
     opacity: 0;
   }
-  to {
+  40% {
+    transform: rotateX(9deg) scale(1.02);
+    opacity: 1;
+  }
+  65% {
+    transform: rotateX(-4deg);
+  }
+  82% {
+    transform: rotateX(1.5deg);
+  }
+  100% {
     transform: none;
     opacity: 1;
   }
@@ -886,6 +975,35 @@ button:disabled {
   margin-top: -0.35rem;
   border-radius: 50%;
   background: var(--nuit);
+}
+/* Une fois entré, le papier plié frétille : il a hâte d'être ouvert. */
+.papier-plie.entree {
+  animation:
+    monter 640ms var(--sortie) calc(var(--rang, 0) * 80ms) both,
+    fretiller 900ms 1500ms ease-in-out both;
+}
+@keyframes fretiller {
+  0%,
+  100% {
+    rotate: -1.6deg;
+    translate: 0 0;
+  }
+  20% {
+    rotate: 2.4deg;
+    translate: 0 -5px;
+  }
+  40% {
+    rotate: -4deg;
+    translate: 0 0;
+  }
+  60% {
+    rotate: 2deg;
+    translate: 0 -3px;
+  }
+  80% {
+    rotate: -2.6deg;
+    translate: 0 0;
+  }
 }
 .papier-plie .prenom {
   font-size: 2.25rem;
@@ -1087,6 +1205,9 @@ button:disabled {
   .revele.attente {
     opacity: 1;
     transform: none;
+  }
+  .confettis {
+    display: none;
   }
   *,
   *::before,
