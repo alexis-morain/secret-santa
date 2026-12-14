@@ -38,16 +38,17 @@ const aad = (contexte: string) => new TextEncoder().encode(`secret-santa/groupe/
 
 // ---------- Clé de groupe ----------
 
-export function genererCleGroupe(): Promise<CryptoKey> {
-  return crypto.subtle.generateKey({ name: ALGO, length: TAILLE_CLE_GROUPE * 8 }, true, [
+export async function genererCleGroupe(): Promise<CryptoKey> {
+  const cle = await crypto.subtle.generateKey({ name: ALGO, length: TAILLE_CLE_GROUPE * 8 }, true, [
     'encrypt',
     'decrypt',
   ])
+  return cle as CryptoKey
 }
 
 /** Fragment du lien d'invitation : 32 octets en base64url. */
 export async function exporterCleGroupe(cle: CryptoKey): Promise<string> {
-  return versBase64Url(new Uint8Array(await crypto.subtle.exportKey('raw', cle)))
+  return versBase64Url(await exporterOctets('raw', cle))
 }
 
 /** null pour tout fragment qui n'est pas une clé de groupe. */
@@ -92,12 +93,12 @@ export async function empreinteJeton(jeton: string): Promise<string> {
 // ---------- Messagerie ----------
 
 export async function genererPaireMessagerie(): Promise<PaireMessagerie> {
-  const paire = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: COURBE }, true, [
+  const paire = (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: COURBE }, true, [
     'deriveBits',
-  ])
+  ])) as CryptoKeyPair
   return {
-    publique: versBase64Url(new Uint8Array(await crypto.subtle.exportKey('raw', paire.publicKey))),
-    privee: versBase64Url(new Uint8Array(await crypto.subtle.exportKey('pkcs8', paire.privateKey))),
+    publique: versBase64Url(await exporterOctets('raw', paire.publicKey)),
+    privee: versBase64Url(await exporterOctets('pkcs8', paire.privateKey)),
   }
 }
 
@@ -126,11 +127,9 @@ export async function deriverCleMessagerie(
     false,
     [],
   )
-  const secret = await crypto.subtle.deriveBits(
-    { name: 'ECDH', public: autrePublique },
-    miennePrivee,
-    256,
-  )
+  // Variable intermédiaire : les types Workers appellent la propriété `$public`, le runtime `public`.
+  const parametres = { name: 'ECDH', public: autrePublique }
+  const secret = await crypto.subtle.deriveBits(parametres, miennePrivee, 256)
   const base = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey'])
   return crypto.subtle.deriveKey(
     { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: CONTEXTE_HKDF },
@@ -141,7 +140,11 @@ export async function deriverCleMessagerie(
   )
 }
 
-export function chiffrerMessage(cle: CryptoKey, emetteur: Emetteur, texte: string): Promise<string> {
+export function chiffrerMessage(
+  cle: CryptoKey,
+  emetteur: Emetteur,
+  texte: string,
+): Promise<string> {
   return chiffrer(cle, aad(`message/${emetteur}`), texte)
 }
 
@@ -155,6 +158,11 @@ export function dechiffrerMessage(
 }
 
 // ---------- Commun ----------
+
+/** Les types Workers rendent `ArrayBuffer | JsonWebKey` : les formats raw et pkcs8 donnent des octets. */
+async function exporterOctets(format: 'raw' | 'pkcs8', cle: CryptoKey): Promise<Uint8Array> {
+  return new Uint8Array((await crypto.subtle.exportKey(format, cle)) as ArrayBuffer)
+}
 
 async function chiffrer(
   cle: CryptoKey,
@@ -192,7 +200,7 @@ async function dechiffrer(
       cle,
       donnees.slice(TAILLE_VECTEUR),
     )
-    return new TextDecoder('utf-8', { fatal: true }).decode(clair)
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(clair)
   } catch {
     return null
   }
