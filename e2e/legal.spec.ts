@@ -26,7 +26,7 @@ for (const { lien, titre, fragment } of PAGES) {
     page,
   }) => {
     await page.goto(ACCUEIL)
-    await page.locator('footer').getByRole('link', { name: lien }).click()
+    await page.getByRole('contentinfo').getByRole('link', { name: lien }).click()
     await expect(page.getByRole('heading', { level: 1, name: titre })).toBeVisible()
     expect(page.url()).toContain(fragment)
     await expect(page.getByLabel('Nom du participant')).toHaveCount(0)
@@ -44,7 +44,7 @@ for (const { lien, titre, fragment } of PAGES) {
     await onglet.emulateMedia({ reducedMotion: 'reduce' })
     await onglet.goto(url)
     await onglet.getByRole('button', { name: /Déplier le papier/ }).waitFor()
-    await onglet.locator('footer').getByRole('link', { name: lien }).click()
+    await onglet.getByRole('contentinfo').getByRole('link', { name: lien }).click()
     await expect(onglet.getByRole('heading', { level: 1, name: titre })).toBeVisible()
     await expect(onglet.getByRole('button', { name: /Déplier le papier/ })).toHaveCount(0)
     await sansDefaut(onglet, `${titre}, depuis un lien`)
@@ -73,7 +73,7 @@ test.describe('en anglais', () => {
     test(`« ${lien} » : du pied, sans défaut, retour à l’accueil anglais`, async ({ page }) => {
       await page.goto(ACCUEIL)
       await expect(page).toHaveURL(/\/en\/$/)
-      await page.locator('footer').getByRole('link', { name: lien }).click()
+      await page.getByRole('contentinfo').getByRole('link', { name: lien }).click()
       await expect(page.getByRole('heading', { level: 1, name: titre })).toBeVisible()
       expect(page.url()).toContain(`/en/${fragment}`)
       await expect(page.locator('html')).toHaveAttribute('lang', 'en')

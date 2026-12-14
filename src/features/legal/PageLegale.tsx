@@ -19,7 +19,7 @@ export function PageLegale({ page }: { page: Page }) {
 
   return (
     <>
-      <div className="cadre vue">
+      <main className="cadre vue">
         <article className="legal" aria-labelledby="titre-legal">
           <a className="legal-retour" href={cheminLangue(langue)}>
             {legal.retour}
@@ -49,7 +49,7 @@ export function PageLegale({ page }: { page: Page }) {
             </section>
           ))}
         </article>
-      </div>
+      </main>
       <PiedDePage />
     </>
   )

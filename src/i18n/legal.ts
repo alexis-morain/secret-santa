@@ -53,7 +53,7 @@ export const legalFr: Legal = {
       {
         titre: 'Hébergeur',
         blocs: [
-          'Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, États-Unis. Site : [cloudflare.com](https://www.cloudflare.com/).',
+          'Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, États-Unis. Téléphone : +1 888 993 5273. Site : [cloudflare.com](https://www.cloudflare.com/).',
         ],
       },
       {
@@ -83,32 +83,39 @@ export const legalFr: Legal = {
       {
         titre: 'En bref',
         blocs: [
-          'Secret Santa n’utilise aucun cookie, aucune mesure d’audience et aucun script tiers.',
+          'Secret Santa n’utilise aucun cookie, aucune mesure d’audience de notre part et aucun script tiers.',
           'Ton groupe et ton tirage restent dans ton navigateur, dans le stockage local de l’appareil. Le choix de la langue y est aussi gardé. « Effacer ce groupe » supprime le groupe et le tirage.',
+          'Ce stockage local est strictement nécessaire au service que tu demandes : il ne demande pas ton accord (article 82 de la loi Informatique et Libertés).',
           'Seuls les liens courts passent par un serveur : voir plus bas.',
         ],
       },
       {
         titre: 'Liens courts',
         blocs: [
-          'Quand tu lances un tirage, chaque mission est chiffrée dans ton navigateur, avec une clé neuve par lien. Les textes sont remplis à taille fixe et publiés dans un ordre mélangé : leur taille et leur rang ne disent rien des prénoms. Le serveur les garde. La clé reste dans la partie du lien après le #, que le navigateur n’envoie jamais.',
+          'Quand tu lances un tirage, chaque mission est chiffrée dans ton navigateur, avec une clé neuve par lien. Les textes sont remplis à taille fixe et publiés dans un ordre mélangé : leur taille et leur rang ne disent rien des prénoms. Le serveur garde ces textes chiffrés. La clé reste dans la partie du lien après le #, que le navigateur n’envoie jamais.',
           'Le serveur ne reçoit jamais les prénoms, les clés ni les paires. Il voit le nombre de liens, l’heure de création et la date d’effacement.',
-          'Le tirage est effacé 30 jours après l’événement, ou 90 jours après sa création si tu n’as pas mis de date. Refaire le tirage ou « Effacer ce groupe » l’efface tout de suite.',
+          'Le tirage est effacé 30 jours après le jour de l’événement, ou 90 jours après sa création si tu n’as pas mis de date. Refaire le tirage ou « Effacer ce groupe » l’efface tout de suite, ou à la date prévue si le serveur ne répond pas.',
           'Si le serveur ne répond pas, l’appli te donne des liens longs à la place.',
         ],
       },
       {
-        titre: 'Mode soirée et liens longs',
+        titre: 'Mode soirée et liens longs de repli',
         blocs: [
-          'Le mode soirée n’envoie rien de plus : le téléphone passe de main en main. Les liens longs (ceux qui commencent par #1.) non plus : ils portent eux-mêmes le texte chiffré, que seul leur lien ouvre.',
-          'Une précision : le tirage est publié sur le serveur dès qu’il est fait, même si tu n’utilises ensuite que le mode soirée.',
+          'Le mode soirée n’ajoute aucun envoi : le téléphone passe de main en main. Mais le tirage chiffré est publié sur le serveur dès qu’il est fait, même si tu n’utilises ensuite que le mode soirée.',
+          'Les liens longs de repli (ceux qui commencent par #1.) n’envoient rien non plus : le texte chiffré est dans le lien lui-même, et seul ce lien l’ouvre.',
         ],
       },
       {
         titre: 'Adresses IP et journaux',
         blocs: [
-          'Cloudflare lit ton adresse IP pour limiter le nombre de requêtes par minute. L’appli ne l’enregistre dans aucune base.',
-          'Cloudflare tient aussi des journaux techniques du service (Workers Logs). Ils contiennent la date, la méthode, le code de réponse et le chemin demandé (l’identifiant du tirage et le rang du lien), plus les en-têtes de la requête, qui peuvent inclure ton adresse IP. Ils ne contiennent jamais la clé, qui reste après le # et n’est pas envoyée, ni le contenu des requêtes. Cloudflare les garde 7 jours au plus.',
+          'L’appli ne garde pas ton adresse IP. Elle sert de clé à un compteur temporaire chez Cloudflare pour limiter le débit.',
+          'Cloudflare tient aussi des journaux techniques du service (Workers Logs). Ils contiennent la date, la méthode, le code de réponse et le chemin demandé (l’identifiant du tirage et le rang du lien), des informations que Cloudflare associe à la requête (request.cf, par exemple le pays, la ville approximative et le réseau), plus les en-têtes de la requête, qui peuvent inclure ton adresse IP. Ils ne contiennent jamais la clé, qui reste après le # et n’est pas envoyée, ni le contenu des requêtes. Cloudflare les garde 7 jours au plus.',
+        ],
+      },
+      {
+        titre: 'Destinataires',
+        blocs: [
+          'Cloudflare, Inc. est le seul sous-traitant : il héberge l’appli, garde les textes chiffrés sur son serveur et tient les journaux décrits plus haut. L’éditeur ne transmet de données à personne d’autre.',
         ],
       },
       {
@@ -126,8 +133,9 @@ export const legalFr: Legal = {
       {
         titre: 'Tes droits',
         blocs: [
-          'Tu peux demander l’accès à tes données, leur rectification, leur effacement ou la limitation de leur traitement, et t’y opposer. Le responsable est Alexis Morain : le contact est indiqué dans les [mentions légales](#mentions-legales).',
-          'Une limite : les textes chiffrés ne permettent d’identifier personne. L’éditeur n’a ni les clés ni les prénoms, et rien ne relie un texte à une personne. Il ne peut donc pas retrouver « tes » données dedans. L’organisateur peut effacer le tirage quand il veut, et l’effacement est de toute façon automatique.',
+          'Tu peux demander l’accès à tes données, leur rectification, leur effacement ou la limitation de leur traitement. Le responsable est Alexis Morain : le contact est indiqué dans les [mentions légales](#mentions-legales).',
+          'Le droit de t’opposer vaut pour la limitation du débit (article 6.1.f). Pour le service lui-même (article 6.1.b), il n’y a pas de droit d’opposition, mais tout peut être effacé : l’organisateur le fait avec « Effacer ce groupe », et l’effacement est de toute façon automatique.',
+          'Une limite : les textes chiffrés ne permettent d’identifier personne. L’éditeur n’a ni les clés ni les prénoms, et rien ne relie un texte à une personne. Il ne peut donc pas retrouver « tes » données dedans.',
           'Tu peux aussi déposer une réclamation auprès de la [CNIL](https://www.cnil.fr/fr/plaintes).',
         ],
       },
@@ -144,14 +152,14 @@ export const legalEn: Legal = {
         titre: 'Publisher',
         blocs: [
           'Secret Santa is published by Alexis Morain, sole trader (entrepreneur individuel), SIRET 878 037 886 00040, based in Fondettes (Indre-et-Loire), France.',
-          'Publication director: Alexis Morain.',
+          'Editorial director: Alexis Morain.',
           'Contact: see the [legal notice of alexis.morain.fr](https://alexis.morain.fr/mentions-legales/) (in French).',
         ],
       },
       {
         titre: 'Host',
         blocs: [
-          'Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, United States. Website: [cloudflare.com](https://www.cloudflare.com/).',
+          'Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, United States. Telephone: +1 888 993 5273. Website: [cloudflare.com](https://www.cloudflare.com/).',
         ],
       },
       {
@@ -181,32 +189,39 @@ export const legalEn: Legal = {
       {
         titre: 'In short',
         blocs: [
-          'Secret Santa uses no cookies, no analytics and no third-party scripts.',
+          'Secret Santa uses no cookies, no analytics of our own and no third-party scripts.',
           'Your group and your draw stay in your browser, in the device’s local storage. Your choice of language is kept there too. ‘Delete this group’ removes the group and the draw.',
+          'This local storage is strictly necessary for the service you ask for, so it doesn’t need your consent (article 82 of the French Data Protection Act).',
           'Only short links go through a server: see below.',
         ],
       },
       {
         titre: 'Short links',
         blocs: [
-          'When you draw names, each assignment is encrypted in your browser, with a new key for each link. The texts are padded to a fixed size and published in a shuffled order, so their size and position say nothing about the names. The server keeps them. The key stays in the part of the link after the #, which the browser never sends.',
+          'When you draw names, each assignment is encrypted in your browser, with a new key for each link. The texts are padded to a fixed size and published in a shuffled order, so their size and position say nothing about the names. The server keeps these encrypted texts. The key stays in the part of the link after the #, which the browser never sends.',
           'The server never receives the names, the keys or the pairs. It can see the number of links, the time they were created and the date they will be deleted.',
-          'The draw is deleted 30 days after the event, or 90 days after it was created if you set no date. Drawing again or ‘Delete this group’ deletes it straight away.',
+          'The draw is deleted 30 days after the day of the event, or 90 days after it was created if you set no date. Drawing again or ‘Delete this group’ deletes it straight away, or on the scheduled date if the server doesn’t answer.',
           'If the server doesn’t answer, the app gives you long links instead.',
         ],
       },
       {
-        titre: 'Party mode and long links',
+        titre: 'Party mode and long fallback links',
         blocs: [
-          'Party mode sends nothing more: the phone is passed from hand to hand. Neither do long links (those starting with #1.): they carry the encrypted text themselves, and only their own link opens it.',
-          'One thing to know: the draw is published to the server as soon as it is made, even if you then only use party mode.',
+          'Party mode adds no sending: the phone is passed from hand to hand. But the encrypted draw is published to the server as soon as it is made, even if you then only use party mode.',
+          'Nor do the long fallback links (those starting with #1.) send anything: the encrypted text is in the link itself, and only that link opens it.',
         ],
       },
       {
         titre: 'IP addresses and logs',
         blocs: [
-          'Cloudflare reads your IP address to limit the number of requests per minute. The app does not store it in any database.',
-          'Cloudflare also keeps technical logs of the service (Workers Logs). They contain the date, the method, the response code and the requested path (the draw’s identifier and the link’s position), plus the request headers, which may include your IP address. They never contain the key, which stays after the # and is not sent, or the content of requests. Cloudflare keeps them for 7 days at most.',
+          'The app does not keep your IP address. It serves as the key of a temporary counter at Cloudflare, to limit the request rate.',
+          'Cloudflare also keeps technical logs of the service (Workers Logs). They contain the date, the method, the response code and the requested path (the draw’s identifier and the link’s position), information Cloudflare attaches to the request (request.cf, for example the country, approximate city and network), plus the request headers, which may include your IP address. They never contain the key, which stays after the # and is not sent, or the content of requests. Cloudflare keeps them for 7 days at most.',
+        ],
+      },
+      {
+        titre: 'Recipients',
+        blocs: [
+          'Cloudflare, Inc. is the only processor: it hosts the app, keeps the encrypted texts on its server and holds the logs described above. The publisher passes data to no one else.',
         ],
       },
       {
@@ -224,8 +239,9 @@ export const legalEn: Legal = {
       {
         titre: 'Your rights',
         blocs: [
-          'You can ask for access to your data, to have it corrected or deleted, or its processing restricted, and you can object to it. The controller is Alexis Morain: the contact is given in the [legal notice](#mentions-legales).',
-          'One limit: encrypted texts don’t identify anyone. The publisher has neither the keys nor the names, and nothing links a text to a person, so there is no way to find ‘your’ data in them. The organiser can delete the draw whenever they like, and it is deleted automatically anyway.',
+          'You can ask for access to your data, to have it corrected or deleted, or its processing restricted. The controller is Alexis Morain: the contact is given in the [legal notice](#mentions-legales).',
+          'The right to object applies to rate limiting (article 6.1.f). For the service itself (article 6.1.b) there is no right to object, but everything can be deleted: the organiser does it with ‘Delete this group’, and deletion is automatic anyway.',
+          'One limit: encrypted texts don’t identify anyone. The publisher has neither the keys nor the names, and nothing links a text to a person, so there is no way to find ‘your’ data in them.',
           'You can also complain to the [CNIL](https://www.cnil.fr/fr/plaintes), the French data protection authority.',
         ],
       },

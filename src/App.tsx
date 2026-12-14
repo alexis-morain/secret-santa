@@ -58,7 +58,7 @@ export default function App() {
           {autre.nom}
         </a>
       </header>
-      <main className="page">
+      <div className="page">
         {pageLegale ? (
           <PageLegale page={pageLegale} />
         ) : lien ? (
@@ -66,7 +66,7 @@ export default function App() {
         ) : (
           <Organisateur />
         )}
-      </main>
+      </div>
     </ContexteTextes.Provider>
   )
 }

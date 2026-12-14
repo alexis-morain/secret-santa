@@ -22,6 +22,7 @@ describe('mentions légales', () => {
     expect(page).toHaveTextContent('Alexis Morain, entrepreneur individuel')
     expect(page).toHaveTextContent('SIRET 878 037 886 00040')
     expect(page).toHaveTextContent('Fondettes (Indre-et-Loire)')
+    expect(page).toHaveTextContent('+1 888 993 5273')
     expect(page).toHaveTextContent('Directeur de la publication')
     expect(page).toHaveTextContent('Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107')
     expect(
@@ -39,6 +40,9 @@ describe('mentions légales', () => {
     ouvrir('/secretsanta/en/#mentions-legales')
     expect(screen.getByRole('heading', { level: 1, name: 'Legal notice' })).toBeInTheDocument()
     expect(screen.getByRole('article')).toHaveTextContent('sole trader')
+    expect(screen.getByRole('article')).toHaveTextContent('Editorial director: Alexis Morain')
+    expect(screen.getByRole('article')).not.toHaveTextContent('Publication director')
+    expect(screen.getByRole('article')).toHaveTextContent('+1 888 993 5273')
     expect(document.title).toBe('Legal notice · Secret Santa')
     expect(document.documentElement.lang).toBe('en')
   })
@@ -50,6 +54,19 @@ describe('confidentialité', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Confidentialité' })).toBeInTheDocument()
     const page = screen.getByRole('article')
     expect(page).toHaveTextContent('Mise à jour le 15 décembre 2026')
+    expect(page).toHaveTextContent('aucune mesure d’audience de notre part')
+    expect(page).toHaveTextContent('strictement nécessaire')
+    expect(page).toHaveTextContent('article 82')
+    expect(page).toHaveTextContent('Cloudflare, Inc. est le seul sous-traitant')
+    expect(page).toHaveTextContent('pays, la ville approximative et le réseau')
+    expect(page).toHaveTextContent('ne garde pas ton adresse IP')
+    expect(page).toHaveTextContent('Le serveur garde ces textes chiffrés')
+    expect(page).toHaveTextContent('30 jours après le jour de l’événement')
+    expect(page).toHaveTextContent('ou à la date prévue si le serveur ne répond pas')
+    expect(page).toHaveTextContent('n’ajoute aucun envoi')
+    expect(page).toHaveTextContent('n’envoient rien non plus')
+    expect(page).toHaveTextContent('Le droit de t’opposer vaut pour la limitation du débit')
+    expect(page).not.toHaveTextContent('rien n’est envoyé')
     expect(page).toHaveTextContent('aucun cookie')
     expect(page).toHaveTextContent('30 jours')
     expect(page).toHaveTextContent('90 jours')
@@ -68,6 +85,14 @@ describe('confidentialité', () => {
     const page = screen.getByRole('article')
     expect(page).toHaveTextContent('Updated 15 December 2026')
     expect(page).toHaveTextContent('no cookies')
+    expect(page).toHaveTextContent('no analytics of our own')
+    expect(page).toHaveTextContent('strictly necessary')
+    expect(page).toHaveTextContent('Cloudflare, Inc. is the only processor')
+    expect(page).toHaveTextContent('country, approximate city and network')
+    expect(page).toHaveTextContent('does not keep your IP address')
+    expect(page).toHaveTextContent('The server keeps these encrypted texts')
+    expect(page).toHaveTextContent('Nor do the long fallback links')
+    expect(page).toHaveTextContent('The right to object applies to rate limiting')
     expect(document.title).toBe('Privacy · Secret Santa')
   })
 
@@ -132,6 +157,25 @@ describe('pied de page', () => {
       'href',
       '#confidentialite',
     )
+  })
+})
+
+describe('structure', () => {
+  it('le pied de page est hors de <main>, sur chaque écran', async () => {
+    const fragment = await chiffrerMission({ de: 'Bob', pour: 'Zoé' })
+    for (const chemin of [
+      '/secretsanta/',
+      '/secretsanta/#confidentialite',
+      `/secretsanta/#${fragment}`,
+    ]) {
+      const { unmount } = ouvrir(chemin)
+      const pied = screen.getByRole('contentinfo')
+      const mains = screen.getAllByRole('main')
+      expect(mains, chemin).toHaveLength(1)
+      expect(mains[0], chemin).not.toContainElement(pied)
+      expect(document.querySelectorAll('footer'), chemin).toHaveLength(1)
+      unmount()
+    }
   })
 })
 
