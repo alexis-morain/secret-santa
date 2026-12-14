@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { tirer, type Paire } from '../../domain/tirage'
+import { tirer, verifierFaisable, type Exclusion, type Paire } from '../../domain/tirage'
+import { retirerExclusionsDe } from '../../domain/exclusions'
+import { Exclusions } from './Exclusions'
 import { hasardCrypto } from '../../domain/hasard'
 import { messageEchec } from './messages'
 import { encoderBase64 } from '../../crypto/lienBase64'
@@ -13,8 +15,11 @@ export function Organisateur() {
 
   const [nom, setNom] = useState('')
   const [participants, setParticipants] = useState<string[]>([])
+  const [exclusions, setExclusions] = useState<Exclusion[]>([])
   const [resultats, setResultats] = useState<Paire[] | null>(null)
-  const [erreur, setErreur] = useState('')
+
+  // Vérifié à chaque changement : on sait que le tirage est impossible avant de cliquer.
+  const echec = participants.length >= 2 ? verifierFaisable(participants, exclusions) : null
 
   const ajouterParticipant = () => {
     if (nom !== '' && !participants.includes(nom)) {
@@ -23,19 +28,15 @@ export function Organisateur() {
     }
   }
 
-  // Fonction pour supprimer un participant
   const supprimerParticipant = (indexToDelete: number) => {
+    const nomRetire = participants[indexToDelete]
     setParticipants(participants.filter((_, index) => index !== indexToDelete))
+    if (nomRetire !== undefined) setExclusions(retirerExclusionsDe(exclusions, nomRetire))
   }
 
   const lancerTirage = () => {
-    const resultat = tirer(participants, [], hasardCrypto)
-    if (!resultat.ok) {
-      setErreur(messageEchec(resultat.echec))
-      return
-    }
-    setErreur('')
-    setResultats(resultat.paires)
+    const resultat = tirer(participants, exclusions, hasardCrypto)
+    if (resultat.ok) setResultats(resultat.paires)
   }
 
   const partager = async (paire: Paire) => {
@@ -154,15 +155,21 @@ export function Organisateur() {
             </ul>
           </div>
 
+          <Exclusions
+            participants={participants}
+            exclusions={exclusions}
+            onChange={setExclusions}
+          />
+
           {/* BLOC 3 : Bouton Lancer */}
           <div className="section-block" style={{ border: 'none' }}>
-            {erreur && (
+            {echec && (
               <p className="message-erreur" role="alert">
-                {erreur}
+                {messageEchec(echec)}
               </p>
             )}
             {participants.length > 1 && (
-              <button className="btn-lancer" onClick={lancerTirage}>
+              <button className="btn-lancer" onClick={lancerTirage} disabled={echec !== null}>
                 <span className="emoji">🎲</span> Lancer le tirage !
               </button>
             )}

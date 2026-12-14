@@ -380,3 +380,50 @@ li {
   font-weight: 600;
   margin: 0 0 10px;
 }
+
+/* --- EXCLUSIONS --- */
+.aide {
+  color: #636e72;
+  font-size: 0.9rem;
+  margin-top: 0;
+}
+.exclusion-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.exclusion-form .input-field {
+  margin-bottom: 0;
+}
+.exclusion-verbe {
+  font-weight: 600;
+  color: #636e72;
+}
+.exclusion-couple {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.95rem;
+}
+.btn-exclure {
+  background: #0a7d77; /* turquoise foncé : texte blanc à 5:1 */
+  color: white;
+}
+.btn-exclure:disabled {
+  background: #dfe6e9;
+  color: #2d3436;
+  cursor: not-allowed;
+  transform: none;
+}
+.liste-exclusions li {
+  font-weight: 400;
+}
+.btn-lancer:disabled {
+  background: #dfe6e9;
+  color: #2d3436;
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
