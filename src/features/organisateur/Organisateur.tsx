@@ -52,7 +52,7 @@ export function Organisateur() {
   // Vérifié à chaque changement : on sait que le tirage est impossible avant de cliquer.
   const echec = participants.length >= 2 ? verifierFaisable(participants, exclusions) : null
 
-  const ajouter = () => {
+  const ajouterSaisie = () => {
     const ajout = ajouterParticipant(participants, nom)
     if (ajout.ok) {
       modifier({ participants: ajout.participants })
@@ -203,9 +203,9 @@ export function Organisateur() {
                   setNom(e.target.value)
                   setDoublon(null)
                 }}
-                onKeyDown={(e) => e.key === 'Enter' && ajouter()}
+                onKeyDown={(e) => e.key === 'Enter' && ajouterSaisie()}
               />
-              <button onClick={ajouter}>Ajouter</button>
+              <button onClick={ajouterSaisie}>Ajouter</button>
             </div>
             {doublon && (
               <p className="message-erreur" role="alert">

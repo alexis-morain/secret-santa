@@ -28,4 +28,14 @@ describe('noms', () => {
       participants: ['Marie Claire'],
     })
   })
+
+  it('voit le doublon malgré un caractère invisible ou des espaces doublés', () => {
+    expect(cleNom('Ali\u200Bce')).toBe(cleNom('alice'))
+    expect(cleNom('Marie  Claire')).toBe(cleNom('Marie Claire'))
+    expect(ajouterParticipant(['Marie Claire'], 'marie\u00a0 claire\uFEFF')).toEqual({
+      ok: false,
+      raison: 'doublon',
+      existant: 'Marie Claire',
+    })
+  })
 })
