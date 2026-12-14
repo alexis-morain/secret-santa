@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { rappelsPossibles } from '../../domain/rappels'
-import { useTextes } from '../../i18n/contexte'
+import { useTextesGroupe } from './textesGroupe'
 import { Bouton } from '../commun/ui'
 import { useApi } from './contexteApi'
+import { Verification } from '../commun/Verification'
 import { ChampMail } from './ChampMail'
 import { texteErreur } from './erreurs'
 
@@ -28,12 +29,14 @@ export function RappelsMail({
   prenom: string | null
   onChange: () => void
 }) {
-  const textes = useTextes()
+  const textes = useTextesGroupe()
   const t = textes.groupe
   const api = useApi()
   const [maintenant] = useState(() => Date.now())
   const [mail, setMail] = useState('')
   const [erreur, setErreur] = useState<string | null>(null)
+  const [jetonVerif, setJetonVerif] = useState<string | null>(null)
+  const [essaiVerif, setEssaiVerif] = useState(0)
   const [enCours, setEnCours] = useState(false)
 
   const agir = async (action: () => Promise<unknown>) => {
@@ -51,9 +54,18 @@ export function RappelsMail({
   }
   const activer = (e: FormEvent) => {
     e.preventDefault()
-    if (mail.trim() === '' || enCours) return
+    if (mail.trim() === '' || enCours || !jetonVerif) return
+    const verif = jetonVerif
+    // Un jeton ne sert qu'une fois : un widget neuf pour la prochaine tentative.
+    setJetonVerif(null)
+    setEssaiVerif((n) => n + 1)
     void agir(() =>
-      api.modifierMail(groupe, jeton, mail.trim(), textes.langue, prenom ?? undefined),
+      api.modifierMail(
+        groupe,
+        jeton,
+        { mail: mail.trim(), langue: textes.langue, ...(prenom && { prenomMail: prenom }) },
+        verif,
+      ),
     )
   }
 
@@ -88,7 +100,8 @@ export function RappelsMail({
       ) : (
         <form onSubmit={activer}>
           <ChampMail valeur={mail} onChange={setMail} />
-          <Bouton variante="secondaire" type="submit" disabled={enCours}>
+          <Verification onJeton={setJetonVerif} essai={essaiVerif} />
+          <Bouton variante="secondaire" type="submit" disabled={enCours || !jetonVerif}>
             {t.rappelsActiver}
           </Bouton>
         </form>

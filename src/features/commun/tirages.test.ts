@@ -150,3 +150,20 @@ describe('délais d’attente', () => {
     await expect(api.lire('AbCdEfGh', 0)).rejects.toMatchObject({ code: 'injoignable' })
   })
 })
+
+describe('jeton Turnstile des liens courts', () => {
+  it('part dans l’en-tête X-Turnstile à la publication', async () => {
+    const appel = vi.fn().mockResolvedValue(reponse(201, { id: 'AbCdEfGh', jetonSuppression: 'j' }))
+    await creerClientTirages(appel, '/api').publier(['aaa'], undefined, 'JETON')
+    expect(
+      new Headers((appel.mock.calls[0] as [string, RequestInit])[1].headers).get('X-Turnstile'),
+    ).toBe('JETON')
+  })
+
+  it('une vérification refusée (403) est un refus : le tirage se replie sur les liens longs', async () => {
+    const appel = vi.fn().mockResolvedValue(reponse(403, { erreur: 'verification-echouee' }))
+    await expect(
+      creerClientTirages(appel, '/api').publier(['aaa'], undefined, 'x'),
+    ).rejects.toMatchObject({ code: 'refuse' })
+  })
+})

@@ -123,6 +123,13 @@ export const legalFr: Legal = {
         ],
       },
       {
+        titre: 'Vérification anti-robots',
+        blocs: [
+          'Quand tu crées un groupe, t’inscris, ajoutes une adresse mail ou publies un tirage en lien court, l’appli demande à Cloudflare Turnstile de vérifier que tu n’es pas un robot. Le script de Turnstile n’est chargé qu’à ce moment-là, jamais sur l’accueil ni quand tu ouvres un lien. Si Turnstile ne se charge pas, un tirage retombe sur les liens longs et rien n’est perdu.',
+          'D’après l’addendum de confidentialité de Turnstile, Cloudflare traite alors des signaux techniques : ton adresse IP, l’empreinte TLS, l’en-tête User-Agent, la clé du site et son origine. Ils servent seulement à détecter et bloquer les robots, jamais à te suivre ni à de la publicité, et aucun cookie publicitaire n’est posé. Le serveur de l’appli envoie ton adresse IP et le jeton de vérification à Cloudflare pour le valider, sans la garder. Détails dans l’[addendum de confidentialité de Turnstile](https://www.cloudflare.com/turnstile-privacy-policy).',
+        ],
+      },
+      {
         titre: 'Adresses IP et journaux',
         blocs: [
           'L’appli ne garde pas ton adresse IP. Elle sert de clé à un compteur temporaire chez Cloudflare pour limiter le débit.',
@@ -138,7 +145,7 @@ export const legalFr: Legal = {
       {
         titre: 'Base légale',
         blocs: [
-          'Garder les liens courts et les groupes répond au service que tu demandes (RGPD, article 6.1.b) : sans cela, ni lien court ni inscription. Les rappels par mail reposent sur ton consentement (article 6.1.a) : tu les demandes en laissant ton adresse, et tu peux les arrêter à tout moment, d’un clic. La limitation du débit repose sur l’intérêt légitime de protéger le service contre les abus (article 6.1.f).',
+          'Garder les liens courts et les groupes répond au service que tu demandes (RGPD, article 6.1.b) : sans cela, ni lien court ni inscription. Les rappels par mail reposent sur ton consentement (article 6.1.a) : tu les demandes en laissant ton adresse, et tu peux les arrêter à tout moment, d’un clic. La limitation du débit et la vérification anti-robots reposent sur l’intérêt légitime de protéger le service contre les abus (article 6.1.f).',
         ],
       },
       {
@@ -246,6 +253,13 @@ export const legalEn: Legal = {
         ],
       },
       {
+        titre: 'Bot check',
+        blocs: [
+          'When you create a group, sign up, add an email address or publish a draw as short links, the app asks Cloudflare Turnstile to check that you are not a robot. Turnstile’s script is only loaded at that moment, never on the home page or when you open a link. If Turnstile does not load, a draw falls back to long links and nothing is lost.',
+          'According to Turnstile’s privacy addendum, Cloudflare then processes technical signals: your IP address, the TLS fingerprint, the User-Agent header, the site key and its origin. They are used only to detect and block robots, never to track you or for advertising, and no advertising cookie is set. The app’s server sends your IP address and the verification token to Cloudflare to validate it, without keeping it. Details in the [Turnstile privacy addendum](https://www.cloudflare.com/turnstile-privacy-policy).',
+        ],
+      },
+      {
         titre: 'IP addresses and logs',
         blocs: [
           'The app does not keep your IP address. It serves as the key of a temporary counter at Cloudflare, to limit the request rate.',
@@ -261,7 +275,7 @@ export const legalEn: Legal = {
       {
         titre: 'Legal basis',
         blocs: [
-          'Keeping short links and groups is part of the service you ask for (GDPR, article 6.1.b): without it, there would be no short link and no sign-up. Email reminders rest on your consent (article 6.1.a): you ask for them by leaving your address, and you can stop them at any time, in one click. Rate limiting rests on the legitimate interest of protecting the service from abuse (article 6.1.f).',
+          'Keeping short links and groups is part of the service you ask for (GDPR, article 6.1.b): without it, there would be no short link and no sign-up. Email reminders rest on your consent (article 6.1.a): you ask for them by leaving your address, and you can stop them at any time, in one click. Rate limiting and the bot check rest on the legitimate interest of protecting the service from abuse (article 6.1.f).',
         ],
       },
       {

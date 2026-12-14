@@ -25,7 +25,8 @@ export default defineConfig({
         webServer: {
           // wrangler dev (local) : mêmes assets et mêmes en-têtes qu'en production, plus l'API des liens courts.
           // La limitation de débit est coupée : toutes les requêtes locales viennent de la même adresse.
-          command: `npm run build && npx wrangler dev --local --ip localhost --port ${PORT} --var SANS_LIMITE_DEBIT:1`,
+          // Turnstile et le sel des adresses : clés de TEST de Cloudflare et sel de test, jamais en production.
+          command: `npm run build && npx wrangler dev --local --ip localhost --port ${PORT} --var SANS_LIMITE_DEBIT:1 --var TURNSTILE_SITEKEY:1x00000000000000000000AA --var TURNSTILE_SECRET:1x0000000000000000000000000000000AA --var SEL_ADRESSES:sel-e2e`,
           url: adresse,
           timeout: 120_000,
           reuseExistingServer: !process.env.CI,

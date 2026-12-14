@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useTextes } from '../../i18n/contexte'
+import { useTextesGroupe } from './textesGroupe'
 import { Bouton, Papier } from '../commun/ui'
 import { tronquer } from './tronquer'
 
@@ -8,7 +8,7 @@ import { tronquer } from './tronquer'
  * échoue, le lien complet est donné à sélectionner. `message` accompagne le partage.
  */
 export function LienGarde({ lien, message }: { lien: string; message: string }) {
-  const textes = useTextes()
+  const textes = useTextesGroupe()
   const t = textes.groupe
   const [etat, setEtat] = useState<'rien' | 'copie' | 'echec'>('rien')
   const partageNatif = typeof navigator.share === 'function'

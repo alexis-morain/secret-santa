@@ -12,7 +12,10 @@ import { ContexteTextes } from '../../i18n/contexte'
 import { en } from '../../i18n/textes'
 import { ErreurApi } from './api'
 import { ContexteApi } from './contexteApi'
+import { ContexteVerificateur } from '../commun/contexteVerificateur'
+import type { Verificateur } from '../commun/turnstile'
 import { Desinscription } from './Desinscription'
+import { NouveauGroupe } from './NouveauGroupe'
 import { GroupeOrganisateur } from './GroupeOrganisateur'
 import { Invitation } from './Invitation'
 import { PagePerso } from './PagePerso'
@@ -32,11 +35,14 @@ function avec(serveur: ServeurFactice, ui: ReactNode) {
 /** Un serveur factice dont l'événement a une date lointaine : les rappels sont possibles. */
 async function serveurAvecDate() {
   const s = creerServeurFactice()
-  await s.client.creer({
-    evenement: '',
-    dateEvenement: '2030-12-24',
-    reglages: { messagerie: true, maxParticipants: 20 },
-  })
+  await s.client.creer(
+    {
+      evenement: '',
+      dateEvenement: '2030-12-24',
+      reglages: { messagerie: true, maxParticipants: 20 },
+    },
+    'jeton-de-test',
+  )
   return s
 }
 
@@ -44,16 +50,23 @@ async function preparer(date?: string) {
   const s = creerServeurFactice()
   const kg = await genererCleGroupe()
   const kgTexte = await exporterCleGroupe(kg)
-  const cree = await s.client.creer({
-    evenement: await chiffrerEvenement(kg, { date: date ?? '', lieu: '', budget: '', notes: '' }),
-    ...(date && { dateEvenement: date }),
-    reglages: { messagerie: true, maxParticipants: 20 },
-  })
+  const cree = await s.client.creer(
+    {
+      evenement: await chiffrerEvenement(kg, { date: date ?? '', lieu: '', budget: '', notes: '' }),
+      ...(date && { dateEvenement: date }),
+      reglages: { messagerie: true, maxParticipants: 20 },
+    },
+    'jeton-de-test',
+  )
   const paire = await genererPaireMessagerie()
-  const r = await s.client.rejoindre(G, {
-    prenom: await chiffrerChamp(kg, 'prenom', 'Alice'),
-    clePublique: paire.publique,
-  })
+  const r = await s.client.rejoindre(
+    G,
+    {
+      prenom: await chiffrerChamp(kg, 'prenom', 'Alice'),
+      clePublique: paire.publique,
+    },
+    'jeton-de-test',
+  )
   const alice = { id: r.participant, jeton: r.jeton, privee: paire.privee }
   return { s, kgTexte, organisateur: cree.jetonOrganisateur, alice }
 }
@@ -159,7 +172,12 @@ describe('rappels sur la page personnelle', () => {
 
   it('permet de les arrêter d’un clic', async () => {
     const { s, kgTexte, alice } = await preparer('2030-12-24')
-    await s.client.modifierMail(G, alice.jeton, 'alice@exemple.test', 'fr')
+    await s.client.modifierMail(
+      G,
+      alice.jeton,
+      { mail: 'alice@exemple.test', langue: 'fr' },
+      'jeton-de-test',
+    )
     await s.client.confirmerRappel(G, alice.id, 'x')
     const user = userEvent.setup()
     avec(s, <PagePerso {...creds(kgTexte, alice)} />)
@@ -217,5 +235,77 @@ describe('désinscription depuis le mail', () => {
     avec(s, <Desinscription {...lien} />)
     await user.click(screen.getByRole('button', { name: 'Ne plus recevoir de rappels' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/plus valable|déjà/)
+  })
+})
+
+describe('vérification anti-robot sur les formulaires', () => {
+  const sansJeton: Verificateur = { monter: () => () => {}, jetonDiscret: async () => null }
+  const casse: Verificateur = {
+    monter: (_el, r) => {
+      const t = setTimeout(() => r.echec(), 0)
+      return () => clearTimeout(t)
+    },
+    jetonDiscret: async () => null,
+  }
+
+  it('le jeton part avec l’inscription, et avec la création du groupe', async () => {
+    const s = await serveurAvecDate()
+    const kg = await exporterCleGroupe(await genererCleGroupe())
+    const user = userEvent.setup()
+    avec(s, <Invitation groupe={G} kg={kg} />)
+    await user.type(await screen.findByLabelText('Ton prénom'), 'Zoé')
+    const bouton = await screen.findByRole('button', { name: 'Je m’inscris' })
+    await waitFor(() => expect(bouton).toBeEnabled())
+    await user.click(bouton)
+    await waitFor(() => expect(window.location.hash).toMatch(/^#p\./))
+    expect(s.journal.join()).toContain('"jeton-de-test"')
+  })
+
+  it('sans jeton, on ne peut pas s’inscrire, créer un groupe ni ajouter une adresse', async () => {
+    const s = await serveurAvecDate()
+    const kg = await exporterCleGroupe(await genererCleGroupe())
+    const sansVerif = (ui: ReactNode) => (
+      <ContexteVerificateur.Provider value={sansJeton}>{ui}</ContexteVerificateur.Provider>
+    )
+    const { unmount } = avec(s, sansVerif(<Invitation groupe={G} kg={kg} />))
+    expect(await screen.findByRole('button', { name: 'Je m’inscris' })).toBeDisabled()
+    unmount()
+    const nouveau = avec(s, sansVerif(<NouveauGroupe />))
+    expect(await screen.findByRole('button', { name: 'Créer le groupe' })).toBeDisabled()
+    nouveau.unmount()
+    const { s: serveurPerso, alice, kgTexte } = await preparer('2030-12-24')
+    avec(serveurPerso, sansVerif(<PagePerso {...creds(kgTexte, alice)} />))
+    const bloc = await screen.findByRole('region', { name: 'Rappels par mail' })
+    expect(within(bloc).getByRole('button', { name: 'Activer les rappels' })).toBeDisabled()
+  })
+
+  it('si le widget ne se charge pas : message clair, formulaire bloqué (hors tirage)', async () => {
+    const s = await serveurAvecDate()
+    const kg = await exporterCleGroupe(await genererCleGroupe())
+    avec(
+      s,
+      <ContexteVerificateur.Provider value={casse}>
+        <Invitation groupe={G} kg={kg} />
+      </ContexteVerificateur.Provider>,
+    )
+    expect(
+      await screen.findByText(/vérification anti-robot n’a pas pu se charger/),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Je m’inscris' })).toBeDisabled()
+  })
+
+  it('un refus du serveur (403) donne un message clair, et un widget neuf', async () => {
+    const s = await serveurAvecDate()
+    s.client.rejoindre = () => Promise.reject(new ErreurApi(403, 'verification-echouee'))
+    const kg = await exporterCleGroupe(await genererCleGroupe())
+    const user = userEvent.setup()
+    avec(s, <Invitation groupe={G} kg={kg} />)
+    await user.type(await screen.findByLabelText('Ton prénom'), 'Zoé')
+    const bouton = await screen.findByRole('button', { name: 'Je m’inscris' })
+    await waitFor(() => expect(bouton).toBeEnabled())
+    await user.click(bouton)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /vérification anti-robot a été refusée/,
+    )
   })
 })

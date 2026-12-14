@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { LONGUEUR_ENVIE, nettoyerDebut } from '../../domain/envies'
 import { nettoyerNom } from '../../domain/noms'
-import { useTextes } from '../../i18n/contexte'
+import { useTextesGroupe } from './textesGroupe'
 import { Bouton, Champ, Planche } from '../commun/ui'
 import { images } from '../commun/images'
 import { PiedDePage } from '../commun/PiedDePage'
 import { cheminLangue } from '../../i18n/langue'
 import { ErreurApi } from './api'
+import { Verification } from '../commun/Verification'
 import { useApi } from './contexteApi'
 import { texteErreur } from './erreurs'
 import { inscrireParticipant } from './inscrire'
@@ -27,13 +28,15 @@ type Etat =
  * apprend que le tirage est fait, et un participant retiré peut se réinscrire.
  */
 export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
-  const textes = useTextes()
+  const textes = useTextesGroupe()
   const t = textes.groupe
   const api = useApi()
   const [etat, setEtat] = useState<Etat>({ type: 'verification' })
   const [prenom, setPrenom] = useState('')
   const [idee, setIdee] = useState('')
   const [mail, setMail] = useState('')
+  const [jetonVerif, setJetonVerif] = useState<string | null>(null)
+  const [essaiVerif, setEssaiVerif] = useState(0)
   const [enCours, setEnCours] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
 
@@ -93,7 +96,7 @@ export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
   const inscrire = async (e: FormEvent) => {
     e.preventDefault()
     const nom = nettoyerNom(prenom)
-    if (enCours || nom === '') return
+    if (enCours || nom === '' || !jetonVerif) return
     setEnCours(true)
     setErreur(null)
     try {
@@ -101,6 +104,7 @@ export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
         prenom: nom,
         idee,
         ...(mail.trim() && { mail: mail.trim(), langue: textes.langue }),
+        turnstile: jetonVerif,
       })
       aller(fragmentPerso({ groupe, kg: kgTexte, ...r, participant: r.participant }))
     } catch (e) {
@@ -110,6 +114,8 @@ export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
         setErreur(texteErreur(textes, e))
       }
       setEnCours(false)
+      setJetonVerif(null)
+      setEssaiVerif((n) => n + 1)
     }
   }
 
@@ -170,7 +176,8 @@ export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
                       {erreur}
                     </p>
                   )}
-                  <Bouton variante="principal" type="submit" disabled={enCours}>
+                  <Verification onJeton={setJetonVerif} essai={essaiVerif} />
+                  <Bouton variante="principal" type="submit" disabled={enCours || !jetonVerif}>
                     {enCours ? t.inscription : t.jeMInscris}
                   </Bouton>
                 </form>

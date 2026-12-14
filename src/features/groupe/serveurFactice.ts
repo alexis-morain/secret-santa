@@ -50,15 +50,17 @@ export function creerServeurFactice() {
     cible ? (g.fils.get(cible)?.messages.at(-1)?.n ?? 0) : 0
 
   const client: Client = {
-    creer: async (corps) => {
+    creer: async (corps, turnstile) => {
       note('creer', corps)
+      note('turnstile', turnstile)
       g.evenement = corps.evenement
       g.dateEvenement = corps.dateEvenement ?? null
       g.reglages = corps.reglages
       return { id: g.id, jetonOrganisateur: g.organisateur }
     },
-    rejoindre: async (_groupe, corps) => {
+    rejoindre: async (_groupe, corps, turnstile) => {
       note('rejoindre', corps)
+      note('turnstile', turnstile)
       if (g.tire) throw new ErreurApi(409, 'deja-tire')
       if (g.participants.length >= g.reglages.maxParticipants) throw new ErreurApi(409, 'complet')
       compteur += 1
@@ -105,8 +107,9 @@ export function creerServeurFactice() {
       }
       return etat
     },
-    modifierMail: async (_groupe, jeton, mail, langue) => {
+    modifierMail: async (_groupe, jeton, { mail, langue }, turnstile) => {
       note('mail', { mail, langue })
+      note('turnstile', turnstile)
       const p = participant(jeton)
       if (!p) throw new ErreurApi(401, 'jeton')
       p.mail = mail

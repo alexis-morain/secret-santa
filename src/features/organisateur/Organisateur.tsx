@@ -20,6 +20,7 @@ import { chiffrerMission, chiffrerMissionCourte } from '../../crypto/lienChiffre
 import { useTirages } from '../commun/contexteTirages'
 import { dateAcceptee, echeanceServeur, fragmentCourt } from '../commun/liensCourts'
 import { ErreurTirages } from '../commun/tirages'
+import { useVerificateur } from '../commun/contexteVerificateur'
 import { adresseLien } from '../commun/adresses'
 import {
   chargerGroupe,
@@ -38,6 +39,7 @@ export function Organisateur() {
   const textes = useTextes()
   const t = textes.organisateur
   const tirages = useTirages()
+  const verificateur = useVerificateur()
   const [groupe, setGroupe] = useState<Groupe>(() => chargerGroupe(localStorage))
   const { evenement, participants, exclusions, tirage, passes, eviterPasses, envies } = groupe
   const [nom, setNom] = useState('')
@@ -143,9 +145,13 @@ export function Organisateur() {
         // Le rang ne suit pas l'ordre de la liste : il ne dit rien de la place de chacun.
         const ordre = melanger(courtes.map((_, i) => i))
         const date = dateAcceptee(evenement.date, Date.now())
+        // Anti-robot : Turnstile ne se charge qu'ici. S'il échoue, le tirage ne s'arrête jamais : liens longs.
+        const jetonVerif = await verificateur.jetonDiscret()
+        if (jetonVerif === null) throw new ErreurTirages('injoignable')
         const publie = await tirages.publier(
           ordre.map((i) => courtes[i]?.donnees ?? ''),
           date,
+          jetonVerif,
         )
         serveur = {
           id: publie.id,
@@ -322,7 +328,7 @@ export function Organisateur() {
               </Bouton>
             </div>
             <p className="aide entree" style={{ '--rang': 4 } as CSSProperties}>
-              {textes.groupe.choixAide}
+              {textes.organisateur.choixAide}
             </p>
           </div>
           <div className="planches entree" style={{ '--rang': 2 } as CSSProperties}>

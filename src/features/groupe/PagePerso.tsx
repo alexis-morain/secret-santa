@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
 import { chiffrerChamp, importerCleGroupe } from '../../crypto/groupe'
 import { LONGUEUR_ENVIE, nettoyerDebut, nettoyerEnvie } from '../../domain/envies'
-import { useTextes } from '../../i18n/contexte'
+import { useTextesGroupe } from './textesGroupe'
 import { cheminLangue } from '../../i18n/langue'
 import { Bouton, Champ, Papier, Planche } from '../commun/ui'
 import { Envie } from '../commun/Envie'
@@ -27,7 +27,7 @@ import { useVueGroupe } from './useVueGroupe'
  */
 export function PagePerso(creds: IdentifiantsParticipant) {
   const { groupe, participant, jeton, kg: kgTexte, privee } = creds
-  const textes = useTextes()
+  const textes = useTextesGroupe()
   const t = textes.groupe
   const r = textes.revelation
   const api = useApi()

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useTextes } from '../../i18n/contexte'
+import { useTextesGroupe } from './textesGroupe'
 import { cheminLangue } from '../../i18n/langue'
 import { Bouton } from '../commun/ui'
 import { PiedDePage } from '../commun/PiedDePage'
@@ -13,7 +13,7 @@ import type { IdentifiantsRappel } from './liens'
  * ne doit rien confirmer) : un clic, et les rappels sont activés.
  */
 export function Confirmation({ groupe, participant, jeton }: IdentifiantsRappel) {
-  const textes = useTextes()
+  const textes = useTextesGroupe()
   const t = textes.groupe
   const api = useApi()
   const [etat, setEtat] = useState<'attente' | 'fait' | 'invalide'>('attente')

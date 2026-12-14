@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useTextes } from '../../i18n/contexte'
+import { useTextesGroupe } from './textesGroupe'
 import { cheminLangue } from '../../i18n/langue'
 import { Bouton } from '../commun/ui'
 import { PiedDePage } from '../commun/PiedDePage'
@@ -13,7 +13,7 @@ import type { IdentifiantsRappel } from './liens'
  * (un aperçu de lien ne doit désinscrire personne) : un clic, et c'est fait.
  */
 export function Desinscription({ groupe, participant, jeton }: IdentifiantsRappel) {
-  const textes = useTextes()
+  const textes = useTextesGroupe()
   const t = textes.groupe
   const api = useApi()
   const [etat, setEtat] = useState<'attente' | 'fait' | 'invalide'>('attente')

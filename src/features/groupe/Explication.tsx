@@ -1,9 +1,9 @@
-import { useTextes } from '../../i18n/contexte'
+import { useTextesGroupe } from './textesGroupe'
 import { Revele } from '../commun/ui'
 
 /** « Comment ça marche » du mode inscription, avec ce que le serveur garde, dit sans détour. */
 export function Explication() {
-  const t = useTextes().groupe
+  const t = useTextesGroupe().groupe
   return (
     <section className="bloc explication" aria-labelledby="titre-explication">
       <h2 id="titre-explication">{t.commentTitre}</h2>

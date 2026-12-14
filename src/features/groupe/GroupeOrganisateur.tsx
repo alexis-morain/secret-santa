@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import type { Exclusion } from '../../domain/tirage'
 import { LONGUEUR_ENVIE, nettoyerDebut } from '../../domain/envies'
 import { nettoyerNom } from '../../domain/noms'
-import { useTextes } from '../../i18n/contexte'
+import { useTextesGroupe } from './textesGroupe'
 import { cheminLangue } from '../../i18n/langue'
 import { Bouton, Champ, Papier } from '../commun/ui'
 import { PiedDePage } from '../commun/PiedDePage'
@@ -10,6 +10,7 @@ import { InfosEvenement } from '../commun/InfosEvenement'
 import { adresseLien } from '../commun/adresses'
 import { Exclusions } from '../organisateur/Exclusions'
 import { lienSms, lienWhatsApp } from '../organisateur/partage'
+import { Verification } from '../commun/Verification'
 import { useApi } from './contexteApi'
 import { EtatChargement } from './EtatChargement'
 import { texteErreur } from './erreurs'
@@ -32,7 +33,7 @@ import { etiquettes } from './vue'
  * jamais les paires : aucune route du serveur ne les lui donne.
  */
 export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsOrganisateur) {
-  const textes = useTextes()
+  const textes = useTextesGroupe()
   const t = textes.groupe
   const api = useApi()
   const {
@@ -42,6 +43,8 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
     recharger,
   } = useVueGroupe(groupe, jeton, kgTexte, 'organisateur')
   const [exclusionsIds, setExclusionsIds] = useState<Exclusion[]>([])
+  const [jetonVerif, setJetonVerif] = useState<string | null>(null)
+  const [essaiVerif, setEssaiVerif] = useState(0)
   const [erreur, setErreur] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
   const [prenom, setPrenom] = useState('')
@@ -124,12 +127,17 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
   const inscrireMoi = async (e: FormEvent) => {
     e.preventDefault()
     const nom = nettoyerNom(prenom)
-    if (nom === '') return
+    if (nom === '' || !jetonVerif) return
+    const verif = jetonVerif
+    // Un jeton ne sert qu'une fois : un widget neuf pour la prochaine inscription.
+    setJetonVerif(null)
+    setEssaiVerif((n) => n + 1)
     await agir(async () => {
       await inscrireParticipant(api, groupe, kgTexte, {
         prenom: nom,
         idee,
         ...(mail.trim() && { mail: mail.trim(), langue: textes.langue }),
+        turnstile: verif,
       })
       setPrenom('')
       setIdee('')
@@ -273,7 +281,8 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
                   )}
                 </Champ>
                 <ChampMail valeur={mail} onChange={setMail} dateEvenement={vue.dateEvenement} />
-                <Bouton variante="secondaire" type="submit" disabled={enCours}>
+                <Verification onJeton={setJetonVerif} essai={essaiVerif} />
+                <Bouton variante="secondaire" type="submit" disabled={enCours || !jetonVerif}>
                   {t.jeMInscris}
                 </Bouton>
               </form>

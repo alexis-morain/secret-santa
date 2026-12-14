@@ -33,12 +33,16 @@ export function creerClientTirages(
     async publier(
       missions: readonly string[],
       dateEvenement?: string,
+      turnstile?: string,
     ): Promise<{ id: string; jetonSuppression: string }> {
       const r = await requete(
         '/tirages',
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(turnstile && { 'X-Turnstile': turnstile }),
+          },
           body: JSON.stringify({ missions, ...(dateEvenement && { dateEvenement }) }),
         },
         delais.publier,

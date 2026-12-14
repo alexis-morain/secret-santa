@@ -55,10 +55,11 @@ export function creerClient(
   async function requete<T>(
     methode: string,
     chemin: string,
-    { jeton, corps }: { jeton?: string; corps?: unknown } = {},
+    { jeton, corps, turnstile }: { jeton?: string; corps?: unknown; turnstile?: string } = {},
   ): Promise<T> {
     const entetes = new Headers()
     if (jeton) entetes.set('Authorization', `Bearer ${jeton}`)
+    if (turnstile) entetes.set('X-Turnstile', turnstile)
     if (corps !== undefined) entetes.set('Content-Type', 'application/json')
     let reponse: Response
     try {
@@ -90,8 +91,12 @@ export function creerClient(
 
   const g = (groupe: string) => `/groupes/${groupe}`
   return {
-    creer: (corps: { evenement: string; dateEvenement?: string; reglages: Reglages }) =>
-      requete<{ id: string; jetonOrganisateur: string }>('POST', '/groupes', { corps }),
+    /** `turnstile` : le jeton de vérification anti-robot (voir features/commun/turnstile.ts). */
+    creer: (
+      corps: { evenement: string; dateEvenement?: string; reglages: Reglages },
+      turnstile: string,
+    ) =>
+      requete<{ id: string; jetonOrganisateur: string }>('POST', '/groupes', { corps, turnstile }),
     rejoindre: (
       groupe: string,
       corps: {
@@ -103,22 +108,19 @@ export function creerClient(
         /** Le prénom en clair, pour le seul mail de confirmation : le serveur ne le garde pas. */
         prenomMail?: string
       },
+      turnstile: string,
     ) =>
       requete<{ participant: string; jeton: string }>('POST', `${g(groupe)}/participants`, {
         corps,
+        turnstile,
       }),
     /** Adresse des rappels (facultative) : ajoutée ou remplacée, gardée en clair pour l'envoi. */
     modifierMail: (
       groupe: string,
       jeton: string,
-      mail: string,
-      langue: 'fr' | 'en',
-      prenomMail?: string,
-    ) =>
-      requete<{ ok: true }>('PUT', `${g(groupe)}/moi/mail`, {
-        jeton,
-        corps: { mail, langue, ...(prenomMail && { prenomMail }) },
-      }),
+      corps: { mail: string; langue: 'fr' | 'en'; prenomMail?: string },
+      turnstile: string,
+    ) => requete<{ ok: true }>('PUT', `${g(groupe)}/moi/mail`, { jeton, corps, turnstile }),
     retirerMail: (groupe: string, jeton: string) =>
       requete<null>('DELETE', `${g(groupe)}/moi/mail`, { jeton }),
     /** Depuis le mail : le seul secret du mail suffit. */

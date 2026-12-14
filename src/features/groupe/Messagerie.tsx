@@ -6,7 +6,7 @@ import {
   genererPaireMessagerie,
   type Emetteur,
 } from '../../crypto/groupe'
-import { useTextes } from '../../i18n/contexte'
+import { useTextesGroupe } from './textesGroupe'
 import { Bouton, Champ } from '../commun/ui'
 import { ErreurApi, type Derniers, type Fil } from './api'
 import { useApi } from './contexteApi'
@@ -35,7 +35,7 @@ interface Ligne {
  * qui je suis. « De mon Santa » : je lis et je réponds avec la clé enregistrée à l'inscription.
  */
 export function Messagerie({ groupe, jeton, privee, cleCible, derniers }: Props) {
-  const textes = useTextes()
+  const textes = useTextesGroupe()
   const t = textes.groupe
   const api = useApi()
   const [lignes, setLignes] = useState<Ligne[]>([])
