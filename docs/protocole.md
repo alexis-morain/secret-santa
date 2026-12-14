@@ -258,6 +258,27 @@ peut donc ouvrir tous les liens, comme avant. Le serveur peut refuser ou supprim
 ce qui rend un lien « expiré », mais il ne peut ni le lire, ni en fabriquer un, ni échanger deux
 textes (chaque clé n'ouvre que le sien). Sa propre base ne dévoile ni prénom ni paire.
 
+## Anti-robots (Turnstile)
+
+- Quatre actions exigent un jeton Turnstile, dans l'en-tête `X-Turnstile` : `POST /groupes`,
+  `POST /groupes/:g/participants`, `PUT /groupes/:g/moi/mail` (qui envoie un mail de confirmation) et
+  `POST /tirages`. Le Worker le valide par siteverify
+  (`https://challenges.cloudflare.com/turnstile/v0/siteverify`) avec le secret `TURNSTILE_SECRET` et
+  l'adresse IP du visiteur (`remoteip`). Jeton absent ou refusé : `403 verification-echouee`.
+  Cloudflare injoignable : `503 verification-indisponible`. Secret absent : 500 générique, jamais un
+  accès libre. La limitation de débit passe avant, la vérification avant toute lecture du corps.
+- Lire, se désinscrire, confirmer, tirer, écrire un message : aucun jeton.
+- Le navigateur obtient la clé publique du widget par `GET /api/config` (une variable du Worker, qui
+  change en dev sans reconstruire le site). Le script `api.js` n'est chargé qu'à l'affichage d'un
+  formulaire qui l'exige, ou au moment de publier un tirage ; jamais à l'accueil ni à l'ouverture d'un
+  lien. Pour un tirage, un échec de Turnstile (script bloqué, délai de 12 s, refus) ne bloque rien :
+  les liens longs `#1.` prennent le relais, comme quand le serveur est injoignable. Les autres actions
+  affichent un message clair et gardent leur bouton inactif.
+- CSP : seules les directives `script-src`, `frame-src` et `connect-src` s'ouvrent, et seulement à
+  `https://challenges.cloudflare.com` (`config/_headers`, vérifié par `outils/enTetes.test.ts`).
+- Le sel des empreintes d'adresses (`SEL_ADRESSES`) est un secret obligatoire, sans valeur de repli.
+- Le journal d'erreur interne ne contient aucun détail de l'erreur.
+
 ## Garde-fous de l'API
 
 - Corps JSON limité à 16 Ko (180 Ko pour la seule liste d'exclusions), champs

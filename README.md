@@ -31,6 +31,7 @@ Tirage au sort Secret Santa en ligne, gratuit et sans compte. L'organisateur sai
 - Le groupe et le tirage restent dans le navigateur de l'organisateur : un rechargement ne perd rien. Un bouton efface tout, serveur compris.
 - D'une année sur l'autre : « Garder ce groupe pour l'an prochain » télécharge un fichier (prénoms, exclusions, paires tirées). L'année suivante, on le reprend et on coche « Pas la même personne que l'an dernier ».
 - Mode « chacun s'inscrit lui-même » : rappels par mail facultatifs avec confirmation de l'adresse, 7 jours et la veille de l'événement, sans cible ni lien dans le mail, désinscription en un clic ; l'adresse est gardée en clair pour l'envoi et effacée après le rappel de la veille.
+- Anti-robots : Cloudflare Turnstile (sans cookie publicitaire) sur la création de groupe, l'inscription, l'ajout d'une adresse mail et la publication d'un tirage en liens courts. Son script n'est chargé qu'à ces moments-là, jamais sur l'accueil ni à l'ouverture d'un lien ; s'il ne se charge pas, un tirage retombe sur les liens longs.
 - En français et en anglais britannique, selon la langue du navigateur ou au choix.
 - Animations coupées quand le système demande moins de mouvement.
 
@@ -88,6 +89,8 @@ npm run lighthouse   # après le build
 ```
 
 Déploiement : Cloudflare Workers (assets statiques), `npm run deploy`. La configuration est dans `wrangler.jsonc`.
+
+Secrets du Worker, posés avec `wrangler secret put` et jamais dans le dépôt : `RESEND_API_KEY` (rappels), `TURNSTILE_SECRET` (siteverify), `SEL_ADRESSES` (empreintes d'adresses, obligatoire : sans lui les routes mail répondent 500). La clé publique du widget (`TURNSTILE_SITEKEY`) est une variable de `wrangler.jsonc`. En local, les e2e et les tests posent les clés de test de Cloudflare (`1x00000000000000000000AA` / `1x0000000000000000000000000000000AA`, toujours valides ; la paire `2x…`, toujours refusée, sert au test d'échec) par `--var` ou par la config de Vitest, jamais en production.
 
 ## Structure
 
