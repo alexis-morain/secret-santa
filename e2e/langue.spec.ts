@@ -28,8 +28,11 @@ test.describe('navigateur en anglais', () => {
     await onglet.emulateMedia({ reducedMotion: 'reduce' })
     await onglet.goto(url)
     await expect(onglet.getByText('This link is for Alice.', { exact: false })).toBeVisible()
-    await onglet.getByRole('button', { name: 'Unfold the slip' }).click()
-    await expect(onglet.getByRole('heading', { name: 'You give a present to' })).toBeVisible()
+    await onglet.getByRole('button', { name: 'Unfold the note' }).click()
+    await expect(onglet.getByRole('heading', { name: 'You’re buying a present for' })).toBeVisible()
+    // Changer de langue sur sa page de révélation garde le papier.
+    await onglet.getByRole('link', { name: 'Français' }).click()
+    await expect(onglet.getByText('Ce lien est pour Alice.', { exact: false })).toBeVisible()
   })
 
   test('le choix du français est retenu', async ({ page }) => {

@@ -1,6 +1,7 @@
 import type { Plugin } from 'vite'
 
-const TITRE_EN = 'Secret Santa: draw names with friends, no sign-up'
+/** Doit rester égal à en.titrePage (test dans pageAnglaise.test.ts). */
+export const TITRE_EN = 'Secret Santa: draw names with friends, no sign-up'
 const DESCRIPTION_EN =
   'Draw names for your Secret Santa online: exclusions for couples, one encrypted link per person, party mode on a single phone. Free, no account, nothing is sent to a server.'
 

@@ -35,10 +35,10 @@ function lire(date: string | undefined) {
   return { annee: parties[1] ?? '', mois, jour: Number(parties[3]) }
 }
 
-/** « 2026-12-24 » → « December 24, 2026 ». */
+/** « 2026-12-24 » → « 24 December 2026 » (anglais britannique, comme le reste). */
 export function formaterDateEn(date: string | undefined): string {
   const d = lire(date)
-  return d ? `${MONTHS[d.mois] ?? ''} ${d.jour}, ${d.annee}` : 'Not set yet'
+  return d ? `${d.jour} ${MONTHS[d.mois] ?? ''} ${d.annee}` : 'Not set yet'
 }
 
 /**

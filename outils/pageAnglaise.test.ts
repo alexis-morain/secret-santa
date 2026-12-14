@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { traduireHtml } from './pageAnglaise'
+import { TITRE_EN, traduireHtml } from './pageAnglaise'
+import { en } from '../src/i18n/textes'
 
 const html = `<!doctype html>
 <html lang="fr">
@@ -14,6 +15,10 @@ const html = `<!doctype html>
 </html>`
 
 describe('traduireHtml', () => {
+  it('reprend le titre de l’application anglaise', () => {
+    expect(TITRE_EN).toBe(en.titrePage)
+  })
+
   it('passe la page en anglais sans toucher aux scripts', () => {
     const en = traduireHtml(html)
     expect(en).toContain('<html lang="en">')

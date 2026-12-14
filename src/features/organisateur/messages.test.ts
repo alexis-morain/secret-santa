@@ -18,7 +18,7 @@ describe('messageEchec', () => {
       'A et B ne peuvent offrir qu’à D\u00a0: il manque une personne. Retire une exclusion.',
     )
     expect(messageEchec({ type: 'blocage', donneurs: ['A', 'B'], cibles: ['D'] }, en)).toBe(
-      'A and B can only give to D: one person short. Remove an exclusion.',
+      'A and B can only give to D, so someone would be left out. Remove an exclusion.',
     )
   })
 })

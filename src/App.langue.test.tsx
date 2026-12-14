@@ -25,7 +25,7 @@ describe('langue de l’appli', () => {
     expect(window.location.pathname).toBe('/secretsanta/en/')
     expect(window.location.hash).toBe(`#${fragment}`)
     expect(
-      await screen.findByText('This link is for Bob. If you are not Bob, do not open it.'),
+      await screen.findByText('This link is for Bob. If you’re not Bob, don’t open it.'),
     ).toBeInTheDocument()
   })
 

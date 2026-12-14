@@ -29,7 +29,7 @@ describe('formaterDateFr', () => {
   })
 
   it('écrit la date à l’anglaise', () => {
-    expect(formaterDateEn('2026-12-24')).toBe('December 24, 2026')
+    expect(formaterDateEn('2026-12-24')).toBe('24 December 2026')
     expect(formaterDateEn('')).toBe('Not set yet')
   })
 })

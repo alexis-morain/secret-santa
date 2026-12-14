@@ -8,11 +8,6 @@ import { cheminLangue, choisirLangue, langueDeLUrl, retenirLangue } from './i18n
 import { en, fr } from './i18n/textes'
 import './styles.css'
 
-const TITRES = {
-  fr: 'Secret Santa : tirage au sort entre amis, sans inscription',
-  en: 'Secret Santa: draw names with friends, no sign-up',
-}
-
 export default function App() {
   const [lien] = useState(() => lireLien(new URL(window.location.href)))
   const [langue] = useState(() => choisirLangue(window.location.pathname, navigator.languages))
@@ -25,8 +20,8 @@ export default function App() {
       window.history.replaceState(null, '', `${cheminLangue(langue)}${search}${hash}`)
     }
     document.documentElement.lang = langue
-    document.title = TITRES[langue]
-  }, [langue])
+    document.title = textes.titrePage
+  }, [langue, textes.titrePage])
 
   const autre = textes.autreLangue
   return (
@@ -38,7 +33,8 @@ export default function App() {
         <span className="marque-sous-titre">{textes.sousTitre}</span>
         <a
           className="autre-langue"
-          href={cheminLangue(autre.code)}
+          // Garde le lien ouvert (?data= ou #1.…) : changer de langue ne fait pas perdre son papier.
+          href={`${cheminLangue(autre.code)}${window.location.search}${window.location.hash}`}
           hrefLang={autre.code}
           lang={autre.code}
           onClick={() => retenirLangue(autre.code)}

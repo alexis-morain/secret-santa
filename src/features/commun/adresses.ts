@@ -9,7 +9,7 @@ export function adresseAccueil(): string {
  * Lien d'un participant, sur le site où tourne l'appli, dans la langue de
  * l'organisateur. Le fragment ne part jamais au serveur.
  */
-export function adresseLien(fragment: string, langue: Langue = 'fr'): string {
+export function adresseLien(fragment: string, langue: Langue): string {
   return `${window.location.origin}${cheminLangue(langue)}#${fragment}`
 }
 
