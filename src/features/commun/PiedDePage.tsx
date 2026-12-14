@@ -1,7 +1,7 @@
 export function PiedDePage() {
   return (
-    <footer className="footer-credits">
-      Site créé avec ❤️ par{' '}
+    <footer className="pied">
+      Un projet d’
       <a
         href="https://www.linkedin.com/in/alexis-morain/"
         target="_blank"
@@ -9,6 +9,15 @@ export function PiedDePage() {
       >
         Alexis Morain
       </a>
+      . Rien n’est envoyé à un serveur, le{' '}
+      <a
+        href="https://github.com/alexis-morain/secret-santa"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        code est ouvert
+      </a>
+      .
     </footer>
   )
 }

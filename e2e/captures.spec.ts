@@ -16,10 +16,11 @@ test('captures', async ({ page, context }, info) => {
     'Marie-Charlotte Delacroix-Beaumont',
   ]
   await page.goto('./')
-  await page.getByPlaceholder('Nom du participant').fill('Alice')
-  await page.getByPlaceholder('Nom du participant').press('Enter')
-  await page.getByPlaceholder('Nom du participant').fill('alice')
-  await page.getByPlaceholder('Nom du participant').press('Enter')
+  await page.screenshot({ path: nom('0-vide'), fullPage: true })
+  await page.getByLabel('Nom du participant').fill('Alice')
+  await page.getByLabel('Nom du participant').press('Enter')
+  await page.getByLabel('Nom du participant').fill('alice')
+  await page.getByLabel('Nom du participant').press('Enter')
   await page.screenshot({ path: nom('1-doublon'), fullPage: true })
   await tirer(page, {
     noms,
@@ -39,6 +40,7 @@ test('captures', async ({ page, context }, info) => {
   await onglet.emulateMedia({ reducedMotion: 'reduce' })
   await onglet.goto(url)
   await onglet.screenshot({ path: nom('5-lien-ferme'), fullPage: true })
-  await onglet.getByRole('button', { name: /OUVRIR VITE/ }).click()
+  await onglet.getByRole('button', { name: /Déplier le papier/ }).click()
+  await onglet.waitForTimeout(700)
   await onglet.screenshot({ path: nom('6-lien-ouvert'), fullPage: true })
 })

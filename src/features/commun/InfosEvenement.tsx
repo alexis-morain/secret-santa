@@ -4,48 +4,19 @@ import { formaterDateFr } from '../../i18n/dates'
 /** Date, lieu, budget et notes, tels que chaque participant les voit avec sa cible. */
 export function InfosEvenement({ evenement }: { evenement: Partial<Evenement> }) {
   return (
-    <div className="infos-event">
-      <p>
-        <strong>
-          <span className="emoji" aria-hidden="true">
-            📅
-          </span>{' '}
-          Date :
-        </strong>{' '}
-        {formaterDateFr(evenement.date)}
-      </p>
-      <p>
-        <strong>
-          <span className="emoji" aria-hidden="true">
-            📍
-          </span>{' '}
-          Lieu :
-        </strong>{' '}
-        {evenement.lieu || 'Surprise'}
-      </p>
-      <p>
-        <strong>
-          <span className="emoji" aria-hidden="true">
-            💰
-          </span>{' '}
-          Budget :
-        </strong>{' '}
-        {evenement.budget || 'Libre'}
-      </p>
-
+    <dl className="infos-event">
+      <dt>Date</dt>
+      <dd>{formaterDateFr(evenement.date)}</dd>
+      <dt>Lieu</dt>
+      <dd>{evenement.lieu || 'Surprise'}</dd>
+      <dt>Budget</dt>
+      <dd>{evenement.budget || 'Libre'}</dd>
       {evenement.notes && (
-        <div className="infos-notes">
-          <p>
-            <strong>
-              <span className="emoji" aria-hidden="true">
-                📝
-              </span>{' '}
-              Notes :
-            </strong>
-          </p>
-          <p className="infos-notes-texte">{evenement.notes}</p>
-        </div>
+        <>
+          <dt>Notes</dt>
+          <dd className="infos-notes-texte">{evenement.notes}</dd>
+        </>
       )}
-    </div>
+    </dl>
   )
 }

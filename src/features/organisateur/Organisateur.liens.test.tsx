@@ -9,9 +9,9 @@ describe('liens produits par l’écran organisateur', () => {
     const noms = ['Alice', 'Bob', 'Chloé', 'David']
     const user = userEvent.setup()
     render(<Organisateur />)
-    const champ = screen.getByPlaceholderText('Nom du participant')
+    const champ = screen.getByLabelText('Nom du participant')
     for (const nom of noms) await user.type(champ, `${nom}{Enter}`)
-    await user.type(screen.getByPlaceholderText('Lieu (ex. : chez Maman)'), 'Chez Zoé')
+    await user.type(screen.getByLabelText('Lieu'), 'Chez Zoé')
     await user.selectOptions(screen.getByLabelText('Qui'), 'Alice')
     await user.selectOptions(screen.getByLabelText('Personne à ne pas tirer'), 'Bob')
     await user.click(screen.getByRole('button', { name: 'Ajouter l’exclusion' }))

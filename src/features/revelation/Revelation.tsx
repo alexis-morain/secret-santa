@@ -3,8 +3,8 @@ import type { Mission } from '../../domain/evenement'
 import { decoderBase64 } from '../../crypto/lienBase64'
 import { dechiffrerMission } from '../../crypto/lienChiffre'
 import { InfosEvenement } from '../commun/InfosEvenement'
-import { PiedDePage } from '../commun/PiedDePage'
 import { adresseAccueil, type Lien } from '../commun/adresses'
+import { Bouton, Papier } from '../commun/ui'
 
 type Chargement = Mission | 'illisible' | 'navigateur'
 
@@ -31,86 +31,64 @@ export function Revelation({ lien }: { lien: Lien }) {
     }
   }, [lien])
 
-  const allerAccueil = () => {
-    window.location.href = adresseAccueil()
+  if (chargement === undefined) {
+    return (
+      <div className="revelation">
+        <p>Ouverture du lien…</p>
+      </div>
+    )
   }
-
-  if (chargement === undefined) return <div className="card">Ouverture du lien…</div>
-  if (chargement === 'illisible') return <div className="card">❌ Lien invalide ou cassé.</div>
+  if (chargement === 'illisible') {
+    return (
+      <div className="revelation">
+        <h1>Ce lien est illisible</h1>
+        <p className="chapo">
+          Il a sans doute été coupé en le copiant. Demande-le à nouveau à la personne qui organise.
+        </p>
+      </div>
+    )
+  }
   if (chargement === 'navigateur') {
     return (
-      <div className="card">
-        Ce navigateur ne sait pas ouvrir ce lien. Ouvre-le dans un navigateur récent (Safari,
-        Chrome, Firefox).
+      <div className="revelation">
+        <h1>Ce navigateur ne sait pas ouvrir ce lien</h1>
+        <p className="chapo">Ouvre-le dans un navigateur récent (Safari, Chrome, Firefox).</p>
       </div>
     )
   }
   const data = chargement
 
-  // CADEAU FERMÉ
   if (!ouvert) {
     return (
-      <div className="card reveal-card-closed">
-        <h1>
-          <span className="emoji" aria-hidden="true">
-            🎄
-          </span>{' '}
-          Tu as reçu une mission !
-        </h1>
-        <p style={{ fontSize: '1.2rem', marginBottom: '30px' }}>
-          Quelqu’un t’a désigné pour le Secret Santa…
-        </p>
+      <div className="revelation">
+        <h1>Ton papier est arrivé</h1>
+        <p className="chapo">Le tirage est fait. Ce papier dit à qui tu offres un cadeau.</p>
         {data.de && (
           <p className="pour-qui">
             Ce lien est pour {data.de}. Si ce n’est pas toi, ne l’ouvre pas.
           </p>
         )}
-
-        <button className="btn-cadeau" onClick={() => setOuvert(true)}>
-          <span className="emoji" aria-hidden="true">
-            🎁
-          </span>{' '}
-          OUVRIR VITE !{' '}
-          <span className="emoji" aria-hidden="true">
-            🎁
-          </span>
-        </button>
-
-        <PiedDePage />
+        <Papier className="papier-plie" aria-hidden="true">
+          <span className="prenom">{data.de ? `Pour ${data.de}` : 'Secret Santa'}</span>
+        </Papier>
+        <Bouton variante="principal" onClick={() => setOuvert(true)}>
+          Déplier le papier
+        </Bouton>
       </div>
     )
   }
 
-  // CADEAU OUVERT
   return (
-    <div className="card reveal-card-open">
-      <h1 className="reveal-subtitle">
-        <span className="emoji" aria-hidden="true">
-          🎅
-        </span>{' '}
-        Ta cible est…
-      </h1>
-
-      <div className="nom-cible">{data.pour}</div>
-
+    <div className="revelation">
+      <h1>Tu offres un cadeau à</h1>
+      <Papier className="papier-revele">
+        <div className="nom-cible">{data.pour}</div>
+      </Papier>
       <InfosEvenement evenement={data} />
-
-      <p className="footer-note">
-        Chut… c’est un secret&nbsp;!{' '}
-        <span className="emoji" aria-hidden="true">
-          🤫
-        </span>
-      </p>
-
-      {/* --- NOUVEAU BOUTON ICI --- */}
-      <button className="btn-create-own" onClick={allerAccueil}>
-        <span className="emoji" aria-hidden="true">
-          ✨
-        </span>{' '}
-        Organiser mon Secret Santa
-      </button>
-
-      <PiedDePage />
+      <p className="secret">Garde-le pour toi jusqu’au jour J.</p>
+      <Bouton variante="discret" href={adresseAccueil()}>
+        Organiser mon propre tirage
+      </Bouton>
     </div>
   )
 }

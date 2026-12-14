@@ -7,7 +7,7 @@ describe('saisie des participants', () => {
   it('nettoie les espaces et refuse un doublon en le disant', async () => {
     const user = userEvent.setup()
     render(<Organisateur />)
-    const champ = screen.getByPlaceholderText('Nom du participant')
+    const champ = screen.getByLabelText('Nom du participant')
     await user.type(champ, '  Alice  {Enter}')
     expect(screen.getByText('Alice')).toBeInTheDocument()
     await user.type(champ, 'ALICE{Enter}')
@@ -23,7 +23,7 @@ describe('saisie des participants', () => {
   it('ignore un nom vide', async () => {
     const user = userEvent.setup()
     render(<Organisateur />)
-    await user.type(screen.getByPlaceholderText('Nom du participant'), '   {Enter}')
+    await user.type(screen.getByLabelText('Nom du participant'), '   {Enter}')
     expect(screen.getByText('Participants (0)', { exact: false })).toBeInTheDocument()
   })
 })

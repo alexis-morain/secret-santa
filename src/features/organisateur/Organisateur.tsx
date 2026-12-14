@@ -5,12 +5,12 @@ import { retirerExclusionsDe } from '../../domain/exclusions'
 import { ajouterParticipant } from '../../domain/noms'
 import { Exclusions } from './Exclusions'
 import { Resultats } from './Resultats'
+import { Bouton, Champ, Papier } from '../commun/ui'
 import { ModeSoiree } from '../soiree/ModeSoiree'
 import { hasardCrypto } from '../../domain/hasard'
 import { messageEchec } from './messages'
 import { chiffrerMission } from '../../crypto/lienChiffre'
 import { adresseLien } from '../commun/adresses'
-import { PiedDePage } from '../commun/PiedDePage'
 import {
   chargerGroupe,
   CLE_GROUPE,
@@ -113,134 +113,149 @@ export function Organisateur() {
 
   if (tirage?.soiree) {
     return (
-      <div className="card">
-        <ModeSoiree
+      <ModeSoiree
+        tirage={tirage}
+        evenement={evenement}
+        onChange={(suite) => modifier({ tirage: suite })}
+        onQuitter={() => modifier({ tirage: { ...tirage, soiree: false } })}
+      />
+    )
+  }
+
+  const piedDeGroupe = (
+    <>
+      {stockageRefuse && (
+        <p className="message-erreur" role="status">
+          Ce navigateur ne garde pas ce groupe (navigation privée ?) : garde la page ouverte jusqu’à
+          ce que tous les liens soient envoyés.
+        </p>
+      )}
+      {(!estVide(groupe) || nom !== '') && (
+        <div className="pied-actions">
+          <Bouton variante="danger" onClick={effacer}>
+            Effacer ce groupe
+          </Bouton>
+        </div>
+      )}
+    </>
+  )
+
+  if (tirage) {
+    return (
+      <>
+        <Resultats
           tirage={tirage}
-          evenement={evenement}
           onChange={(suite) => modifier({ tirage: suite })}
-          onQuitter={() => modifier({ tirage: { ...tirage, soiree: false } })}
+          onRefaire={refaireTirage}
+          onSoiree={() => modifier({ tirage: { ...tirage, soiree: true } })}
         />
-      </div>
+        {piedDeGroupe}
+      </>
     )
   }
 
   return (
-    <div className="card">
-      <h1>
-        <span className="emoji" aria-hidden="true">
-          🎅
-        </span>{' '}
-        Organise ton Secret Santa
-      </h1>
+    <>
+      <h1>Prépare le tirage</h1>
+      <p className="chapo">
+        Écris les prénoms, ajoute les couples qui ne doivent pas se tirer, puis lance le tirage.
+        Chacun reçoit un lien qui ne montre que sa cible.
+      </p>
 
-      {!tirage ? (
-        <>
-          {/* BLOC 1 : Détails de l’événement */}
-          <div className="section-block">
-            <h2>
-              <span className="emoji" aria-hidden="true">
-                📅
-              </span>{' '}
-              Détails de l’événement
-            </h2>
-
-            {/* CHAMP DATE STABLE (Input natif) */}
-            <div style={{ width: '100%', marginBottom: '20px', textAlign: 'left' }}>
-              <label
-                htmlFor="date-evenement"
-                style={{
-                  color: '#636e72',
-                  fontSize: '0.9rem',
-                  fontWeight: '600',
-                  marginLeft: '15px',
-                  marginBottom: '5px',
-                  display: 'block',
-                }}
-              >
-                Date de l’événement&nbsp;:
-              </label>
+      <div className="organisateur">
+        <section className="bloc" aria-labelledby="titre-echange">
+          <h2 id="titre-echange">L’échange</h2>
+          <Champ etiquette="Date">
+            {(props) => (
               <input
-                id="date-evenement"
+                {...props}
                 type="date"
-                lang="fr-FR"
                 value={evenement.date}
                 onChange={(e) => modifierEvenement('date', e.target.value)}
-                className="input-field"
-                style={{ marginBottom: '0' }}
               />
-            </div>
-
-            <input
-              type="text"
-              placeholder="Lieu (ex. : chez Maman)"
-              aria-label="Lieu"
-              value={evenement.lieu}
-              onChange={(e) => modifierEvenement('lieu', e.target.value)}
-              className="input-field"
-            />
-            <input
-              type="text"
-              placeholder="Budget (ex. : 10 €)"
-              aria-label="Budget"
-              value={evenement.budget}
-              onChange={(e) => modifierEvenement('budget', e.target.value)}
-              className="input-field"
-            />
-
-            <textarea
-              placeholder="Notes supplémentaires"
-              aria-label="Notes"
-              value={evenement.notes}
-              onChange={(e) => modifierEvenement('notes', e.target.value)}
-              className="input-field"
-            />
-          </div>
-
-          {/* BLOC 2 : Participants */}
-          <div className="section-block participants-section">
-            <h2>
-              <span className="emoji" aria-hidden="true">
-                👥
-              </span>{' '}
-              Participants ({participants.length})
-            </h2>
-
-            <div className="input-group">
-              <input
-                type="text"
-                placeholder="Nom du participant"
-                aria-label="Nom du participant"
-                value={nom}
-                maxLength={40}
-                onChange={(e) => {
-                  setNom(e.target.value)
-                  setDoublon(null)
-                }}
-                onKeyDown={(e) => e.key === 'Enter' && ajouterSaisie()}
-              />
-              <button onClick={ajouterSaisie}>Ajouter</button>
-            </div>
-            {doublon && (
-              <p className="message-erreur" role="alert">
-                «&nbsp;{doublon}&nbsp;» est déjà dans la liste.
-              </p>
             )}
+          </Champ>
+          <Champ etiquette="Lieu">
+            {(props) => (
+              <input
+                {...props}
+                type="text"
+                placeholder="chez Maman"
+                value={evenement.lieu}
+                onChange={(e) => modifierEvenement('lieu', e.target.value)}
+              />
+            )}
+          </Champ>
+          <Champ etiquette="Budget">
+            {(props) => (
+              <input
+                {...props}
+                type="text"
+                placeholder="20 €"
+                value={evenement.budget}
+                onChange={(e) => modifierEvenement('budget', e.target.value)}
+              />
+            )}
+          </Champ>
+          <Champ etiquette="Notes pour tout le monde">
+            {(props) => (
+              <textarea
+                {...props}
+                placeholder="Pas de chocolat, on ouvre les cadeaux après le dessert."
+                value={evenement.notes}
+                onChange={(e) => modifierEvenement('notes', e.target.value)}
+              />
+            )}
+          </Champ>
+        </section>
 
-            <ul>
-              {participants.map((p) => (
-                <li key={p}>
-                  {p}
-                  <button
-                    className="btn-remove"
-                    aria-label={`Retirer ${p}`}
-                    onClick={() => supprimerParticipant(p)}
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
+        <div>
+          <section className="bloc" aria-labelledby="titre-participants">
+            <h2 id="titre-participants">Participants ({participants.length})</h2>
+            <Champ
+              etiquette="Nom du participant"
+              erreur={doublon && <>«&nbsp;{doublon}&nbsp;» est déjà dans la liste.</>}
+            >
+              {(props) => (
+                <div className="saisie-nom">
+                  <input
+                    {...props}
+                    type="text"
+                    autoComplete="off"
+                    value={nom}
+                    maxLength={40}
+                    onChange={(e) => {
+                      setNom(e.target.value)
+                      setDoublon(null)
+                    }}
+                    onKeyDown={(e) => e.key === 'Enter' && ajouterSaisie()}
+                  />
+                  <Bouton variante="secondaire" onClick={ajouterSaisie}>
+                    Ajouter
+                  </Bouton>
+                </div>
+              )}
+            </Champ>
+
+            {participants.length === 0 ? (
+              <p className="chapeau-vide">Le chapeau est vide. Ajoute au moins deux prénoms.</p>
+            ) : (
+              <ul className="chapeau">
+                {participants.map((p) => (
+                  <Papier as="li" key={p}>
+                    <span className="prenom">{p}</span>
+                    <button
+                      className="retirer"
+                      aria-label={`Retirer ${p}`}
+                      onClick={() => supprimerParticipant(p)}
+                    >
+                      ×
+                    </button>
+                  </Papier>
+                ))}
+              </ul>
+            )}
+          </section>
 
           <Exclusions
             participants={participants}
@@ -248,56 +263,32 @@ export function Organisateur() {
             onChange={(liste) => modifier({ exclusions: liste })}
           />
 
-          {/* BLOC 3 : Bouton Lancer */}
-          <div className="section-block" style={{ border: 'none' }}>
-            {erreurChiffrement && (
-              <p className="message-erreur" role="alert">
-                Ce navigateur ne sait pas chiffrer les liens. Ouvre la page dans un navigateur
-                récent (Safari, Chrome, Firefox).
-              </p>
-            )}
-            {echec && (
-              <p className="message-erreur" role="alert">
-                {messageEchec(echec)}
-              </p>
-            )}
-            {participants.length > 1 && (
-              <button
-                className="btn-lancer"
+          {participants.length > 1 && (
+            <div className="zone-tirage">
+              {erreurChiffrement && (
+                <p className="message-erreur" role="alert">
+                  Ce navigateur ne sait pas chiffrer les liens. Ouvre la page dans un navigateur
+                  récent (Safari, Chrome, Firefox).
+                </p>
+              )}
+              {echec && (
+                <p className="message-erreur" role="alert">
+                  {messageEchec(echec)}
+                </p>
+              )}
+              <Bouton
+                variante="principal"
                 onClick={() => void lancerTirage()}
                 disabled={echec !== null || enCours}
               >
-                <span className="emoji" aria-hidden="true">
-                  🎲
-                </span>{' '}
-                Lancer le tirage !
-              </button>
-            )}
-          </div>
-        </>
-      ) : (
-        <Resultats
-          tirage={tirage}
-          onChange={(suite) => modifier({ tirage: suite })}
-          onRefaire={refaireTirage}
-          onSoiree={() => modifier({ tirage: { ...tirage, soiree: true } })}
-        />
-      )}
+                Lancer le tirage
+              </Bouton>
+            </div>
+          )}
+        </div>
+      </div>
 
-      {stockageRefuse && (
-        <p className="message-erreur" role="status">
-          Ce navigateur ne garde pas ce groupe (navigation privée ?) : garde la page ouverte jusqu’à
-          ce que tous les liens soient envoyés.
-        </p>
-      )}
-
-      {(!estVide(groupe) || nom !== '') && (
-        <button className="btn-reset btn-effacer" onClick={effacer}>
-          Effacer ce groupe
-        </button>
-      )}
-
-      <PiedDePage />
-    </div>
+      {piedDeGroupe}
+    </>
   )
 }
