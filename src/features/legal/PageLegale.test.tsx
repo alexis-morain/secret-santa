@@ -1,8 +1,8 @@
+import { legalEn, legalFr } from '../../i18n/legal'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, within } from '@testing-library/react'
 import App from './../../App'
 import { chiffrerMission } from '../../crypto/lienChiffre'
-import { en, fr } from '../../i18n/textes'
 
 function ouvrir(chemin: string) {
   window.history.replaceState(null, '', chemin)
@@ -15,9 +15,11 @@ afterEach(() => {
 })
 
 describe('mentions légales', () => {
-  it('donne l’éditeur, l’hébergeur et la licence, en français', () => {
+  it('donne l’éditeur, l’hébergeur et la licence, en français', async () => {
     ouvrir('/secretsanta/#mentions-legales')
-    expect(screen.getByRole('heading', { level: 1, name: 'Mentions légales' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Mentions légales' }),
+    ).toBeInTheDocument()
     const page = screen.getByRole('article')
     expect(page).toHaveTextContent('Alexis Morain, entrepreneur individuel')
     expect(page).toHaveTextContent('SIRET 878 037 886 00040')
@@ -37,9 +39,11 @@ describe('mentions légales', () => {
     expect(document.documentElement.lang).toBe('fr')
   })
 
-  it('existe en anglais sous /en/', () => {
+  it('existe en anglais sous /en/', async () => {
     ouvrir('/secretsanta/en/#mentions-legales')
-    expect(screen.getByRole('heading', { level: 1, name: 'Legal notice' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Legal notice' }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('article')).toHaveTextContent('sole trader')
     expect(screen.getByRole('article')).toHaveTextContent('Editorial director: Alexis Morain')
     expect(screen.getByRole('article')).not.toHaveTextContent('Publication director')
@@ -53,9 +57,11 @@ describe('mentions légales', () => {
 })
 
 describe('confidentialité', () => {
-  it('annonce aucun cookie, la date, le serveur et la CNIL, en français', () => {
+  it('annonce aucun cookie, la date, le serveur et la CNIL, en français', async () => {
     ouvrir('/secretsanta/#confidentialite')
-    expect(screen.getByRole('heading', { level: 1, name: 'Confidentialité' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Confidentialité' }),
+    ).toBeInTheDocument()
     const page = screen.getByRole('article')
     expect(page).toHaveTextContent('Mise à jour le 15 décembre 2026')
     expect(page).toHaveTextContent('aucune mesure d’audience de notre part')
@@ -88,9 +94,9 @@ describe('confidentialité', () => {
     expect(document.title).toBe('Confidentialité · Secret Santa')
   })
 
-  it('existe en anglais sous /en/', () => {
+  it('existe en anglais sous /en/', async () => {
     ouvrir('/secretsanta/en/#confidentialite')
-    expect(screen.getByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument()
     const page = screen.getByRole('article')
     expect(page).toHaveTextContent('Updated 15 December 2026')
     expect(page).toHaveTextContent('no cookies')
@@ -111,19 +117,19 @@ describe('confidentialité', () => {
   })
 
   it('parle du mode « chacun s’inscrit », puisqu’il existe', () => {
-    expect(JSON.stringify(fr.legal.confidentialite).toLowerCase()).toContain('inscri')
-    expect(JSON.stringify(en.legal.confidentialite).toLowerCase()).toContain('signs up')
+    expect(JSON.stringify(legalFr.confidentialite).toLowerCase()).toContain('inscri')
+    expect(JSON.stringify(legalEn.confidentialite).toLowerCase()).toContain('signs up')
   })
 })
 
 describe('contenu des deux langues', () => {
   it('a les mêmes sections, sans tiret cadratin, et une seule adresse mail : le contact', () => {
     for (const page of ['mentions', 'confidentialite'] as const) {
-      expect(en.legal[page].sections.map((s) => s.blocs.length)).toEqual(
-        fr.legal[page].sections.map((s) => s.blocs.length),
+      expect(legalEn[page].sections.map((s) => s.blocs.length)).toEqual(
+        legalFr[page].sections.map((s) => s.blocs.length),
       )
     }
-    for (const t of [fr.legal, en.legal]) {
+    for (const t of [legalFr, legalEn]) {
       const texte = JSON.stringify(t)
       expect(texte).not.toContain('—')
       expect(texte.match(/[\w.+-]+@[\w.-]+/g) ?? []).toEqual(
@@ -187,7 +193,7 @@ describe('structure', () => {
       `/secretsanta/#p.${'A'.repeat(22)}.${'0'.repeat(24)}.${'B'.repeat(43)}.${'C'.repeat(43)}.${'D'.repeat(184)}`,
     ]) {
       const { unmount } = ouvrir(chemin)
-      const pied = screen.getByRole('contentinfo')
+      const pied = await screen.findByRole('contentinfo')
       const mains = screen.getAllByRole('main')
       expect(mains, chemin).toHaveLength(1)
       expect(mains[0], chemin).not.toContainElement(pied)
