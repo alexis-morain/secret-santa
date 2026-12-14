@@ -51,7 +51,7 @@ const TEXTES = {
       de: (prenom: string) => `du Secret Santa de ${prenom}`,
       deSansPrenom: 'd’un Secret Santa',
       corps: (de: string, lien: string) =>
-        `Bonjour,\n\nConfirmes-tu vouloir recevoir les rappels ${de} ?\n${lien}\n\nSi ce n’est pas toi, ignore ce mail : sans confirmation, ton adresse est effacée sous 48 h et aucun rappel n’est envoyé.`,
+        `Bonjour,\n\nVeux-tu recevoir les rappels ${de} ?\n${lien}\n\nSi ce n’est pas toi, ignore ce mail : sans confirmation, ton adresse est effacée sous 48 h et aucun rappel n’est envoyé.`,
     },
   },
   en: {
@@ -68,7 +68,7 @@ const TEXTES = {
       de: (prenom: string) => `for ${prenom}’s Secret Santa`,
       deSansPrenom: 'for a Secret Santa',
       corps: (de: string, lien: string) =>
-        `Hello,\n\nDo you want to get the reminders ${de}?\n${lien}\n\nIf this wasn’t you, ignore this email: without confirmation, your address is deleted within 48 hours and no reminder is sent.`,
+        `Hello,\n\nWould you like to get the reminders ${de}?\n${lien}\n\nIf this wasn’t you, ignore this email: without confirmation, your address is deleted within 48 hours and no reminder is sent.`,
     },
   },
 } as const
@@ -134,7 +134,7 @@ type LigneInscrit = {
 }
 
 const EFFACER_ADRESSE = `mail = NULL, mail_cle = NULL, langue = NULL, jeton_rappel = NULL,
-  jeton_confirmation = NULL, mail_demande_le = NULL, mail_confirme = 0`
+  jeton_confirmation = NULL, empreinte_confirmation = NULL, mail_demande_le = NULL, mail_confirme = 0`
 
 /** Le moteur des rappels d'un groupe : lit et écrit dans le stockage SQLite du Durable Object. */
 export class MoteurRappels {

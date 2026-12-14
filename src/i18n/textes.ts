@@ -30,7 +30,7 @@ export const fr = {
       chapo:
         'Deux façons de faire. Tu écris les prénoms toi-même : le tirage se fait dans ton navigateur, les prénoms ne partent jamais, et chaque lien court ouvre un texte chiffré que le serveur garde sans pouvoir le lire. Ou chacun s’inscrit lui-même : le serveur garde alors des données chiffrées, effacées 30 jours après l’événement.',
       nuance:
-        'Dans les deux cas, le serveur voit la date de l’événement (pour programmer l’effacement), le nombre de participants et les horaires, jamais les prénoms ni les clés. Avec l’inscription, il voit aussi qui offre à qui sous forme d’identifiants anonymes, et garde en clair l’adresse mail de ceux qui demandent un rappel. Le mode soirée n’envoie rien de plus.',
+        'Dans les deux cas, le serveur voit la date de l’événement (pour programmer l’effacement), le nombre de participants et les horaires, jamais les prénoms ni les clés. Avec l’inscription, il voit aussi qui offre à qui sous forme d’identifiants anonymes, et garde en clair l’adresse mail de ceux qui demandent un rappel, jusqu’au rappel de la veille. Le mode soirée n’envoie rien de plus.',
       nuanceSuite: 'Tous les détails sont sur la page [Confidentialité](#confidentialite).',
       avant: 'Pour toi, qui organises',
       chacun: 'Pour chacun des autres',
@@ -53,7 +53,7 @@ export const fr = {
     apresSoiree:
       '. Le mode soirée n’envoie rien de plus : les prénoms ne quittent jamais ce navigateur. Le ',
     apresInscription:
-      '. Le serveur ne garde que des données chiffrées qu’il ne peut pas lire (prénoms, idées, messages), effacées 30 jours après l’événement. Il voit la date de l’événement, le nombre d’inscrits et les horaires. Une adresse mail laissée pour les rappels y est gardée en clair. Le ',
+      '. Le serveur ne garde que des données chiffrées qu’il ne peut pas lire (prénoms, idées, messages), effacées 30 jours après l’événement. Il voit la date de l’événement, le nombre d’inscrits et les horaires. Une adresse mail laissée pour les rappels y est gardée en clair jusqu’au rappel de la veille (48 h si elle n’est pas confirmée). Le ',
     code: 'code est ouvert',
     fin: '.',
     images: 'Images',
@@ -235,7 +235,7 @@ export const fr = {
       'Chacun retrouve sa cible depuis son lien personnel, et peut écrire à son Santa ou à sa cible sans se dévoiler.',
     ],
     confidentialite:
-      'Prénoms, idées et messages sont chiffrés dans ton navigateur avant d’être envoyés : le serveur ne garde que des données qu’il ne peut pas lire, et les efface 30 jours après l’événement. La clé de chiffrement reste dans le lien d’invitation, que le serveur ne voit jamais. Il voit quand même la date de l’événement, le nombre d’inscrits, les horaires et le graphe de qui offre à qui sous forme d’identifiants anonymes, pas les prénoms. Si tu laisses une adresse mail pour les rappels, elle est gardée en clair (le serveur doit pouvoir l’envoyer) jusqu’à l’effacement du groupe.',
+      'Prénoms, idées et messages sont chiffrés dans ton navigateur avant d’être envoyés : le serveur ne garde que des données qu’il ne peut pas lire, et les efface 30 jours après l’événement. La clé de chiffrement reste dans le lien d’invitation, que le serveur ne voit jamais. Il voit quand même la date de l’événement, le nombre d’inscrits, les horaires et le graphe de qui offre à qui sous forme d’identifiants anonymes, pas les prénoms. Si tu laisses une adresse mail pour les rappels, elle est gardée en clair (le serveur doit pouvoir l’envoyer) jusqu’au rappel de la veille, ou 48 h si tu ne la confirmes pas.',
     creerGarde:
       'Après la création, tu recevras un lien d’organisateur à garder : sans lui, personne ne peut lancer le tirage ni gérer le groupe, et il n’y a aucun moyen de le récupérer.',
     orgaLienTitre: 'Ton lien d’organisateur',
@@ -388,7 +388,7 @@ export const en: Textes = {
       chapo:
         'Two ways to do it. You write the names yourself: the draw happens in your browser, names never leave it, and each short link opens an encrypted text the server keeps without being able to read it. Or everyone signs up themselves: the server then keeps encrypted data, deleted 30 days after the event.',
       nuance:
-        'Either way, the server sees the event date (to schedule the deletion), the number of participants and the times, never the names or the keys. With sign-ups it also sees who gives to whom as anonymous identifiers, and keeps in clear the email address of those who ask for a reminder. Party mode sends nothing more.',
+        'Either way, the server sees the event date (to schedule the deletion), the number of participants and the times, never the names or the keys. With sign-ups it also sees who gives to whom as anonymous identifiers, and keeps in clear the email address of those who ask for a reminder, until the day-before reminder. Party mode sends nothing more.',
       nuanceSuite: 'Every detail is on the [Privacy](#confidentialite) page.',
       avant: 'For you, the organiser',
       chacun: 'For everyone else',
@@ -410,7 +410,7 @@ export const en: Textes = {
       '. If you write the names yourself, they never leave your browser: the server only keeps encrypted texts, unreadable without your links. If everyone signs up, it keeps encrypted data, the event date, the number of sign-ups and the times. Deletion 30 days after the event. The ',
     apresSoiree: '. Party mode sends nothing more: names never leave this browser. The ',
     apresInscription:
-      '. The server only keeps encrypted data it cannot read (names, ideas, messages), deleted 30 days after the event. It sees the event date, the number of sign-ups and the times. An email address left for reminders is kept there in clear. The ',
+      '. The server only keeps encrypted data it cannot read (names, ideas, messages), deleted 30 days after the event. It sees the event date, the number of sign-ups and the times. An email address left for reminders is kept there in clear until the day-before reminder (48 hours if unconfirmed). The ',
     code: 'code is open',
     fin: '.',
     images: 'Pictures',
@@ -595,7 +595,7 @@ export const en: Textes = {
       'Everyone finds their target from their personal link, and can write to their Santa or their target without giving themselves away.',
     ],
     confidentialite:
-      'Names, ideas and messages are encrypted in your browser before they are sent: the server only keeps data it cannot read, and deletes it 30 days after the event. The encryption key stays in the invitation link, which the server never sees. It still sees the event date, the number of sign-ups, the times and the graph of who gives to whom as anonymous identifiers, but not the names. If you leave an email address for reminders, it is kept in clear (the server has to be able to send to it) until the group is deleted.',
+      'Names, ideas and messages are encrypted in your browser before they are sent: the server only keeps data it cannot read, and deletes it 30 days after the event. The encryption key stays in the invitation link, which the server never sees. It still sees the event date, the number of sign-ups, the times and the graph of who gives to whom as anonymous identifiers, but not the names. If you leave an email address for reminders, it is kept in clear (the server has to be able to send to it) until the day-before reminder, or 48 hours if you do not confirm it.',
     creerGarde:
       'After creating the group you’ll get an organiser link to keep: without it, nobody can run the draw or manage the group, and there is no way to recover it.',
     orgaLienTitre: 'Your organiser link',

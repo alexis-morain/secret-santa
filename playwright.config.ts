@@ -13,6 +13,9 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
   // Navigateurs en français par défaut : l'appli passe en anglais pour un navigateur anglais.
+  // Sur le site en ligne : réseau réel, Turnstile compris, donc plus de temps.
+  timeout: enLigne ? 60_000 : 30_000,
+  expect: { timeout: enLigne ? 20_000 : 5_000 },
   use: { baseURL: adresse, trace: 'retain-on-failure', locale: 'fr-FR' },
   projects: [
     { name: 'ordinateur', use: { ...devices['Desktop Chrome'] } },

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ACCUEIL, liens } from './outils'
+import { ACCUEIL, liens, sauterEnLigne } from './outils'
 
 test.describe('navigateur en anglais', () => {
   test.use({ locale: 'en-GB' })
@@ -8,6 +8,7 @@ test.describe('navigateur en anglais', () => {
     page,
     context,
   }) => {
+    sauterEnLigne(test)
     await page.goto(ACCUEIL)
     await expect(page).toHaveURL(/\/secretsanta\/en\/$/)
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')

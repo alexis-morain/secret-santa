@@ -81,12 +81,14 @@ Les mêmes parcours sont rejoués sur le site en ligne après chaque déploiemen
 npm ci
 npm run dev          # http://localhost:5173/secretsanta/
 npm test             # tests unitaires et de composants (Vitest)
-npm run e2e          # parcours Playwright (E2E_URL=... pour viser le site en ligne)
+npm run e2e          # parcours Playwright (E2E_URL=... : le site en ligne, voir ci-dessous)
 npm run typecheck
 npm run lint
 npm run build        # dist/secretsanta/
 npm run lighthouse   # après le build
 ```
+
+Sur le site en ligne (`E2E_URL`), le vrai Turnstile refuse les navigateurs pilotés : les tests qui créent un groupe, inscrivent, ajoutent une adresse ou publient un tirage sont sautés (avec leur raison), et un test vérifie que les liens longs de repli marchent quand Turnstile refuse. Le reste (accueil, anciens liens, pages légales, accessibilité, mouvement, CSP) tourne tel quel, avec un délai de 60 s.
 
 Déploiement : Cloudflare Workers (assets statiques), `npm run deploy`. La configuration est dans `wrangler.jsonc`.
 

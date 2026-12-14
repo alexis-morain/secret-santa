@@ -97,6 +97,12 @@ export function creerClient(
       turnstile: string,
     ) =>
       requete<{ id: string; jetonOrganisateur: string }>('POST', '/groupes', { corps, turnstile }),
+    /** L'organisateur change les infos de l'événement (chiffrées) et sa date (en clair) : les rappels suivent. */
+    modifierEvenement: (
+      groupe: string,
+      jeton: string,
+      corps: { evenement: string; dateEvenement?: string },
+    ) => requete<{ ok: true }>('PUT', `${g(groupe)}/evenement`, { jeton, corps }),
     rejoindre: (
       groupe: string,
       corps: {

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { ACCUEIL, sansDebordement } from './outils'
+import { ACCUEIL, sansDebordement, sauterEnLigne } from './outils'
 
 /**
  * Rappels par mail, de bout en bout contre wrangler dev. Aucun envoi réel : sans clé Resend, le
@@ -46,6 +46,7 @@ test('adresse mail à l’inscription, rappels activés puis arrêtés, désinsc
   page,
   context,
 }) => {
+  sauterEnLigne(test)
   test.setTimeout(90_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const requetes: string[] = []
@@ -154,7 +155,7 @@ test('page de confirmation du mail : rien à l’ouverture, un clic, lien périm
   await sansDebordement(page)
   await capturer(page, 'rappels-4-confirmation')
   await page.getByRole('button', { name: 'Oui, je confirme' }).click()
-  await expect(page.getByRole('alert')).toContainText(/n’est plus valable/)
+  await expect(page.getByRole('alert')).toContainText(/a déjà servi ou a expiré/)
   expect(requetes).toEqual(['POST'])
 })
 
@@ -162,6 +163,7 @@ test('sans date d’événement, le champ mail n’est pas offert et le dit', as
   browser,
   page,
 }) => {
+  sauterEnLigne(test)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(ACCUEIL)
   await page.getByRole('link', { name: 'Chacun s’inscrit lui-même' }).click()

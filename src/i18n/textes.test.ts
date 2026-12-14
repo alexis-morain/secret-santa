@@ -56,4 +56,16 @@ describe('textes', () => {
       ].sort(),
     )
   })
+
+  it('disent où s’arrête la garde de l’adresse mail : après le rappel de la veille, jamais « avec le groupe »', () => {
+    for (const [cle, texte] of [...textesFr, ...textesEn]) {
+      if (!/adresse mail|email address/i.test(texte)) continue
+      expect(texte, cle).not.toMatch(/jusqu’à l’effacement du groupe|until the group is deleted/)
+    }
+    const accueil = [textesFr.get('accueil.fonctionnement.donnees') ?? '', ...textesFr.values()]
+    expect(accueil.some((t) => /adresse mail.*rappel de la veille/.test(t))).toBe(true)
+    expect(
+      [...textesEn.values()].some((t) => /email address.*day-before reminder|day before/.test(t)),
+    ).toBe(true)
+  })
 })

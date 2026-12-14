@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
-import { ACCUEIL, sansDebordement } from './outils'
+import { ACCUEIL, sansDebordement, sauterEnLigne } from './outils'
 
 /**
  * Le mode « chacun s'inscrit lui-même », de bout en bout contre wrangler dev :
@@ -100,6 +100,7 @@ test('un organisateur et quatre inscrits : tirage, chacun sa cible, messages ano
   page,
   context,
 }) => {
+  sauterEnLigne(test)
   test.setTimeout(120_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await noterViolations(context)
