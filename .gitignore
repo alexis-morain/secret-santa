@@ -1,5 +1,9 @@
 node_modules
 dist
 .vercel
-.env.wrangler
+.env
+.env.bak.*
+.wrangler
 *.tsbuildinfo
+playwright-report
+test-results

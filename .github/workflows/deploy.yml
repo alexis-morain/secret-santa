@@ -8,20 +8,26 @@ on:
     types: [completed]
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: deploiement
   cancel-in-progress: false
 
 jobs:
   cloudflare:
-    if: github.event.workflow_run.conclusion == 'success'
+    # Seulement un push sur main de ce dépôt, jamais une PR (même nommée main).
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: bc7a2bc9600d0480905605c8c0690309
     steps:
       - name: Jeton présent ?
         id: jeton
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::notice::Secret CLOUDFLARE_API_TOKEN absent : déploiement manuel."
@@ -39,4 +45,10 @@ jobs:
           node-version: 24
           cache: npm
       - if: steps.jeton.outputs.ok == 'true'
-        run: npm ci && npm run build && npx wrangler deploy
+        run: npm ci && npm run build
+      # Le jeton n'est exposé qu'à cette étape, pas aux scripts d'installation.
+      - if: steps.jeton.outputs.ok == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: bc7a2bc9600d0480905605c8c0690309
+        run: npx wrangler deploy

@@ -10,7 +10,6 @@ export default defineConfig({
   plugins: [react()],
   build: {
     outDir: 'dist/secretsanta',
-    emptyOutDir: true,
   },
   test: {
     environment: 'jsdom',
