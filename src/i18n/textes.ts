@@ -27,7 +27,9 @@ export const fr = {
     fonctionnement: {
       titre: 'Comment ça marche',
       chapo:
-        'Le tirage se fait dans ton navigateur. Aucun prénom ne part vers un serveur : chaque lien contient sa propre cible, chiffrée.',
+        'Le tirage se fait dans ton navigateur. Aucun prénom ne part vers un serveur : chaque cible est chiffrée ici, avec une clé qui reste dans son lien, et le serveur ne garde que le papier chiffré qu’elle ouvre.',
+      nuance:
+        'Le serveur voit quand même le nombre de participants, les horaires et la date d’effacement (30 jours après l’événement). Il ne voit ni prénoms, ni clés, ni paires. Le mode soirée ne lui envoie rien de plus.',
       avant: 'Pour toi, qui organises',
       chacun: 'Pour chacun des autres',
       lignes: {
@@ -42,7 +44,8 @@ export const fr = {
   },
   pied: {
     avant: 'Un projet d’',
-    apres: '. Rien n’est envoyé à un serveur, le ',
+    apres:
+      '. Les prénoms ne quittent jamais ton navigateur : le serveur ne garde que des textes chiffrés, illisibles sans tes liens, effacés 30 jours après l’événement. Le ',
     code: 'code est ouvert',
     fin: '.',
     images: 'Images',
@@ -82,7 +85,13 @@ export const fr = {
     stockageRefuse: `Ce navigateur ne garde pas ce groupe (navigation privée${N}?)${N}: garde la page ouverte jusqu’à ce que tous les liens soient envoyés.`,
     effacer: 'Effacer ce groupe',
     confirmerEffacer: `Effacer ce groupe de ce navigateur${N}? Participants, exclusions, tirage et liens seront supprimés.`,
+    confirmerEffacerServeur: `Effacer ce groupe de ce navigateur${N}? Participants, exclusions, tirage et liens seront supprimés, et le tirage sera aussi supprimé du serveur${N}: les liens déjà envoyés ne marcheront plus.`,
+    tirageServeur:
+      'Pour raccourcir les liens, le tirage chiffré est gardé par le serveur jusqu’à 30 jours après l’événement. Il ne peut pas le lire : prénoms, clés et paires n’y sont jamais envoyés.',
+    suppressionEchouee: (date: string) =>
+      `Le serveur n’a pas pu être joint${N}: le tirage y sera effacé automatiquement le ${date}.`,
     confirmerRefaire: `Refaire le tirage${N}? Les liens déjà envoyés montreront encore l’ancienne cible${N}: il faudra renvoyer les nouveaux à tout le monde, et le suivi des envois repart à zéro.`,
+    confirmerRefaireServeur: `Refaire le tirage${N}? Les liens déjà envoyés cesseront de fonctionner (« lien expiré ou effacé »)${N}: il faudra renvoyer les nouveaux à tout le monde, et le suivi des envois repart à zéro.`,
     reprendre: 'Reprendre un groupe d’une année passée',
     reprendreAide:
       'Le fichier gardé l’an dernier : prénoms, exclusions, et les paires tirées sans les montrer.',
@@ -132,6 +141,10 @@ export const fr = {
       const s = envoyes > 1 ? 's' : ''
       return `${envoyes} lien${s} envoyé${s} sur ${total}`
     },
+    repliInjoignable:
+      'Les liens courts n’ont pas pu être créés (serveur injoignable ou occupé). Voici des liens plus longs : ils marchent pareil et rien n’est perdu.',
+    repliRefuse:
+      'Le serveur a refusé ce tirage : des liens plus longs ont été utilisés. Ils marchent pareil et rien n’est perdu.',
     envoye: 'Envoyé',
     partager: 'Partager',
     mail: 'Mail',
@@ -172,6 +185,12 @@ export const fr = {
     illisibleTitre: 'Ce lien est illisible',
     illisible:
       'Il a sans doute été coupé en le copiant. Demande-le à nouveau à la personne qui organise.',
+    injoignableTitre: 'Le serveur ne répond pas',
+    injoignable: `Ton lien est bon, mais le serveur qui garde ton papier ne répond pas. Vérifie ta connexion et réessaie.`,
+    reessayer: 'Réessayer',
+    expireTitre: 'Ce lien a expiré ou a été effacé',
+    expire:
+      'Les papiers sont effacés 30 jours après l’événement, ou quand l’organisateur efface son groupe. Demande-lui un nouveau lien.',
     navigateurTitre: 'Ce navigateur ne sait pas ouvrir ce lien',
     navigateur: 'Ouvre-le dans un navigateur récent (Safari, Chrome, Firefox).',
     titre: 'Ton papier est arrivé',
@@ -207,7 +226,9 @@ export const en: Textes = {
     fonctionnement: {
       titre: 'How it works',
       chapo:
-        'The draw happens in your browser. No name is sent to a server: each link carries its own target, encrypted.',
+        'The draw happens in your browser. No name is sent to a server: each target is encrypted here, with a key that stays in its link, and the server only keeps the encrypted note that key opens.',
+      nuance:
+        'The server still sees the number of participants, the times and the deletion date (30 days after the event). It sees no names, no keys and no pairs. Party mode sends it nothing more.',
       avant: 'For you, the organiser',
       chacun: 'For everyone else',
       lignes: {
@@ -222,7 +243,8 @@ export const en: Textes = {
   },
   pied: {
     avant: 'A project by ',
-    apres: '. Nothing is sent to a server, and the ',
+    apres:
+      '. Names never leave your browser: the server only keeps encrypted texts, unreadable without your links, deleted 30 days after the event. The ',
     code: 'code is open',
     fin: '.',
     images: 'Pictures',
@@ -264,8 +286,16 @@ export const en: Textes = {
     effacer: 'Delete this group',
     confirmerEffacer:
       'Delete this group from this browser? Participants, exclusions, draw and links will be removed.',
+    confirmerEffacerServeur:
+      'Delete this group from this browser? Participants, exclusions, draw and links will be removed, and the draw will also be deleted from the server: links you’ve already sent will stop working.',
+    tirageServeur:
+      'To keep links short, the encrypted draw is held by the server until 30 days after the event. It can’t read it: names, keys and pairs are never sent to it.',
+    suppressionEchouee: (date: string) =>
+      `The server couldn’t be reached: the draw will be deleted there automatically on ${date}.`,
     confirmerRefaire:
       'Draw again? Links you’ve already sent will still show the old name, so you’ll need to send the new ones to everyone. The sent list starts over.',
+    confirmerRefaireServeur:
+      'Draw again? Links you’ve already sent will stop working (“link expired or deleted”), so you’ll need to send the new ones to everyone. The sent list starts over.',
     reprendre: 'Reuse a group from a past year',
     reprendreAide:
       'The file you kept last year: names, exclusions, and who drew whom, kept hidden.',
@@ -314,6 +344,10 @@ export const en: Textes = {
       'Send everyone their link: it only shows who they’re buying for. Tick ‘Sent’ once the message has gone. On a computer, ‘Copy link’ works everywhere.',
     compteur: (envoyes: number, total: number) =>
       `${envoyes} of ${total} link${total > 1 ? 's' : ''} sent`,
+    repliInjoignable:
+      'The short links couldn’t be created (server unreachable or busy). Here are longer links: they work the same and nothing is lost.',
+    repliRefuse:
+      'The server refused this draw: longer links were used instead. They work the same and nothing is lost.',
     envoye: 'Sent',
     partager: 'Share',
     mail: 'Email',
@@ -353,6 +387,12 @@ export const en: Textes = {
     ouverture: 'Opening the link…',
     illisibleTitre: 'This link can’t be read',
     illisible: 'It was probably cut off when it was copied. Ask the organiser to send it again.',
+    injoignableTitre: 'The server isn’t answering',
+    injoignable: `Your link is fine, but the server that keeps your note isn’t answering. Check your connection and try again.`,
+    reessayer: 'Try again',
+    expireTitre: 'This link has expired or was deleted',
+    expire:
+      'Notes are deleted 30 days after the event, or when the organiser deletes their group. Ask them for a new link.',
     navigateurTitre: 'This browser can’t open this link',
     navigateur: 'Open it in a recent browser (Safari, Chrome, Firefox).',
     titre: 'Your Secret Santa note is here',

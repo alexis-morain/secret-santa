@@ -8,6 +8,8 @@ import {
   BORNES,
   ErreurHttp,
   IDENTIFIANT_GROUPE,
+  IDENTIFIANT_TIRAGE,
+  RANG_TIRAGE,
   IDENTIFIANT_PARTICIPANT,
   booleen,
   champChiffre,
@@ -22,6 +24,7 @@ import {
 } from './validation'
 
 export { Groupe } from './groupe'
+export { Tirage } from './tirage'
 
 /**
  * API du mode « groupe », sous /secretsanta/api. Le Worker valide, hache les
@@ -46,6 +49,7 @@ const STATUT: Record<CodeEchec, ContentfulStatusCode> = {
   'cle-differente': 409,
   'fil-vide': 409,
   'fil-plein': 409,
+  alarme: 500,
 }
 
 const app = new Hono<{ Bindings: Env }>().basePath('/secretsanta/api')
@@ -57,11 +61,16 @@ app.use('*', async (c, next) => {
   c.header('Referrer-Policy', 'no-referrer')
 })
 
-// 16 Ko partout, sauf la liste d'exclusions : jusqu'à 50 × 49 paires de ~68 octets.
+// 16 Ko partout, sauf la liste d'exclusions (jusqu'à 50 × 49 paires de ~68 octets) et la
+// publication d'un tirage (jusqu'à 100 missions de 4 Ko).
 const corpsExclusions = 180 * 1024
 app.use('*', (c, suite) =>
   bodyLimit({
-    maxSize: c.req.path.endsWith('/exclusions') ? corpsExclusions : BORNES.corpsOctets,
+    maxSize: c.req.path.endsWith('/exclusions')
+      ? corpsExclusions
+      : c.req.path.endsWith('/tirages')
+        ? BORNES.corpsTiragesOctets
+        : BORNES.corpsOctets,
     onError: (ctx) => ctx.json({ erreur: 'trop-gros' }, 413),
   })(c, suite),
 )
@@ -85,7 +94,9 @@ app.notFound((c) =>
 type Contexte = Context<{ Bindings: Env }>
 
 /** Refuse (429) au-delà de la limite du binding pour cette clé ; la fenêtre est de 60 s. */
-async function limiter(limite: RateLimit, cle: string): Promise<void> {
+async function limiter(c: Contexte, limite: RateLimit, cle: string): Promise<void> {
+  // Jamais posé en production : seul `wrangler dev --var` coupe la limitation (e2e locaux).
+  if (String(c.env.SANS_LIMITE_DEBIT) === '1') return
   const { success } = await limite.limit({ key: cle })
   if (!success) throw new ErreurHttp(429, 'trop-de-requetes')
 }
@@ -121,7 +132,7 @@ const nouvelIdentifiant = (octets: number, hex: boolean) => {
 // ---------- Création et inscription ----------
 
 app.post('/groupes', async (c) => {
-  await limiter(c.env.LIMITE_CREATION, adresseDe(c))
+  await limiter(c, c.env.LIMITE_CREATION, adresseDe(c))
   const corps = await lireObjet(c)
   cles(corps, ['evenement', 'reglages'], ['dateEvenement'])
   const reglagesBruts = objet(corps.reglages)
@@ -149,7 +160,7 @@ app.post('/groupes', async (c) => {
 
 app.post('/groupes/:groupe/participants', async (c) => {
   const groupe = groupeDe(c)
-  await limiter(c.env.LIMITE_INSCRIPTION, `${c.req.param('groupe')}:${adresseDe(c)}`)
+  await limiter(c, c.env.LIMITE_INSCRIPTION, `${c.req.param('groupe')}:${adresseDe(c)}`)
   const corps = await lireObjet(c)
   cles(corps, ['prenom', 'clePublique'], ['idee'])
   const prenom = champChiffre(corps.prenom, BORNES.chainePrenom)
@@ -258,6 +269,56 @@ app.delete('/groupes/:groupe/moi', async (c) => {
   return c.body(null, 204)
 })
 
+// ---------- Liens courts (mode sans inscription) ----------
+
+/** Publie les textes chiffrés d'un tirage : le serveur ne reçoit jamais les clés des liens. */
+app.post('/tirages', async (c) => {
+  await limiter(c, c.env.LIMITE_TIRAGE, adresseDe(c))
+  const corps = await lireObjet(c)
+  cles(corps, ['missions'], ['dateEvenement'])
+  if (
+    !Array.isArray(corps.missions) ||
+    corps.missions.length < 1 ||
+    corps.missions.length > BORNES.missionsMax
+  ) {
+    throw new ErreurHttp(400, 'requete-invalide')
+  }
+  const missions = corps.missions.map((m: unknown) => champChiffre(m, BORNES.chaineMission))
+  const date =
+    corps.dateEvenement === undefined ? null : dateEvenement(corps.dateEvenement, Date.now())
+
+  const jeton = genererJeton()
+  const empreinte = await empreinteJeton(jeton)
+  // 48 bits : le texte seul est inutile sans la clé du lien. Une collision est refaite.
+  for (let essai = 0; essai < 3; essai++) {
+    const id = nouvelIdentifiant(6, false)
+    const r = await c.env.TIRAGES.getByName(id).creer({ empreinte, missions, dateEvenement: date })
+    if (r.ok) return c.json({ id, jetonSuppression: jeton }, 201)
+    if (r.code !== 'existe') ouvrir(r)
+  }
+  throw new ErreurHttp(500, 'interne')
+})
+
+app.get('/tirages/:id/:rang', async (c) => {
+  const id = c.req.param('id')
+  const rang = c.req.param('rang')
+  if (!IDENTIFIANT_TIRAGE.test(id) || !RANG_TIRAGE.test(rang)) {
+    throw new ErreurHttp(404, 'introuvable')
+  }
+  await limiter(c, c.env.LIMITE_LECTURE, adresseDe(c))
+  const r = ouvrir(await c.env.TIRAGES.getByName(id).lire(parseInt(rang, 36)))
+  return c.json({ mission: r.mission })
+})
+
+app.delete('/tirages/:id', async (c) => {
+  const id = c.req.param('id')
+  if (!IDENTIFIANT_TIRAGE.test(id)) throw new ErreurHttp(404, 'introuvable')
+  // Même avec un mauvais jeton : on ne laisse pas essayer des jetons sans limite.
+  await limiter(c, c.env.LIMITE_TIRAGE, `suppression:${adresseDe(c)}`)
+  ouvrir(await c.env.TIRAGES.getByName(id).effacer(await empreinteDe(c)))
+  return c.body(null, 204)
+})
+
 // ---------- Messagerie ----------
 
 function fil(valeur: unknown): Fil {
@@ -267,7 +328,7 @@ function fil(valeur: unknown): Fil {
 
 app.post('/groupes/:groupe/messages', async (c) => {
   const groupe = groupeDe(c)
-  await limiter(c.env.LIMITE_MESSAGE, `${c.req.param('groupe')}:${adresseDe(c)}`)
+  await limiter(c, c.env.LIMITE_MESSAGE, `${c.req.param('groupe')}:${adresseDe(c)}`)
   const empreinte = await empreinteDe(c)
   const corps = await lireObjet(c)
   cles(corps, ['fil', 'contenu'], ['cleSanta'])

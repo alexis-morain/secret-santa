@@ -21,8 +21,12 @@ export default defineConfig({
     ? {}
     : {
         webServer: {
-          command: 'npm run build && npx vite preview --port 4173 --strictPort',
+          // wrangler dev (local) : mêmes assets et mêmes en-têtes qu'en production, plus l'API des liens courts.
+          // La limitation de débit est coupée : toutes les requêtes locales viennent de la même adresse.
+          command:
+            'npm run build && npx wrangler dev --local --ip localhost --port 4173 --var SANS_LIMITE_DEBIT:1',
           url: adresse,
+          timeout: 120_000,
           reuseExistingServer: !process.env.CI,
         },
       }),

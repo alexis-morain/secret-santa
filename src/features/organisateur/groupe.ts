@@ -17,6 +17,10 @@ export interface TirageFait {
   vus: string[]
   /** Mode soirée en cours : un rechargement y revient au lieu d'afficher les liens. */
   soiree: boolean
+  /** Liens courts : id du tirage gardé par le serveur, jeton pour l'effacer, et date (ms) de son effacement automatique. */
+  serveur?: { id: string; jeton: string; expire: number }
+  /** Les liens sont les liens longs « #1. » : le serveur était injoignable ou occupé, ou a refusé le tirage. */
+  repli?: 'injoignable' | 'refuse'
 }
 
 export function marquerVu(tirage: TirageFait, nom: string): TirageFait {
@@ -142,9 +146,15 @@ export function estTiragePasse(v: unknown): v is TiragePasse {
   )
 }
 
+function estServeur(v: unknown): v is { id: string; jeton: string; expire: number } {
+  return estObjet(v) && estTexte(v.id) && estTexte(v.jeton) && typeof v.expire === 'number'
+}
+
 function estTirage(v: unknown): v is TirageFait {
   return (
     estObjet(v) &&
+    (v.serveur === undefined || estServeur(v.serveur)) &&
+    (v.repli === undefined || v.repli === 'injoignable' || v.repli === 'refuse') &&
     estListe(v.paires, estPaireLien) &&
     estListe(v.envoyes, estTexte) &&
     estListe(v.vus, estTexte) &&

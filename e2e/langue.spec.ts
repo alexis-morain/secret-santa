@@ -22,7 +22,7 @@ test.describe('navigateur en anglais', () => {
     await expect(page.getByRole('heading', { name: 'Names drawn' })).toBeVisible()
 
     const url = (await liens(page, ['Alice'])).get('Alice') ?? ''
-    expect(url).toContain('/secretsanta/en/#1.')
+    expect(url).toContain('/secretsanta/en/#2.')
 
     const onglet = await context.newPage()
     await onglet.emulateMedia({ reducedMotion: 'reduce' })

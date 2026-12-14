@@ -37,6 +37,7 @@ export type CodeEchec =
   | 'cle-differente'
   | 'fil-vide'
   | 'fil-plein'
+  | 'alarme'
 
 export type Echec = { ok: false; code: CodeEchec; raison?: string }
 

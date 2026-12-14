@@ -1,6 +1,6 @@
 # Secret Santa
 
-Tirage au sort Secret Santa en ligne, gratuit, sans compte et sans serveur. L'organisateur saisit le groupe, l'appli tire au sort et donne à chacun un lien chiffré qui ne montre que sa cible.
+Tirage au sort Secret Santa en ligne, gratuit et sans compte. L'organisateur saisit le groupe, l'appli tire au sort dans son navigateur et donne à chacun un lien court qui ne montre que sa cible. Aucun prénom ne part vers un serveur.
 
 **En ligne : https://alexis.morain.fr/secretsanta/** (en anglais : `/secretsanta/en/`)
 
@@ -25,10 +25,10 @@ Tirage au sort Secret Santa en ligne, gratuit, sans compte et sans serveur. L'or
 ## Ce que fait l'appli
 
 - Tirage équitable avec exclusions, et diagnostic clair quand elles bloquent.
-- Un lien chiffré par participant, avec suivi des envois.
+- Un lien court par participant (environ 75 caractères), avec suivi des envois. Si le serveur ne répond pas, des liens plus longs, sans serveur, prennent le relais sans rien perdre.
 - Mode soirée, sans aucun lien à envoyer.
 - Idées de cadeau : une idée ou un lien de liste par personne, vu seulement par celui qui la tire. Les liens ne s'ouvrent qu'en `http` ou `https`, avec le domaine affiché.
-- Le groupe et le tirage restent dans le navigateur de l'organisateur : un rechargement ne perd rien. Un bouton efface tout.
+- Le groupe et le tirage restent dans le navigateur de l'organisateur : un rechargement ne perd rien. Un bouton efface tout, serveur compris.
 - D'une année sur l'autre : « Garder ce groupe pour l'an prochain » télécharge un fichier (prénoms, exclusions, paires tirées). L'année suivante, on le reprend et on coche « Pas la même personne que l'an dernier ».
 - En français et en anglais britannique, selon la langue du navigateur ou au choix.
 - Animations coupées quand le système demande moins de mouvement.
@@ -37,9 +37,13 @@ Tirage au sort Secret Santa en ligne, gratuit, sans compte et sans serveur. L'or
 
 ## Comment le secret est gardé
 
-Il n'y a pas de serveur d'application : la page est un site statique, tout se passe dans le navigateur.
+Le tirage et le chiffrement se font dans le navigateur de l'organisateur. Chaque mission (donneur, cible, idée, date, lieu, budget, note) est chiffrée en AES-GCM par WebCrypto, avec une clé neuve pour chaque lien.
 
-Chaque lien a la forme `https://alexis.morain.fr/secretsanta/#1.<clé>.<données chiffrées>`. Les données (donneur, cible, idée, date, lieu, budget, note) sont chiffrées en AES-GCM par WebCrypto, avec une clé neuve pour chaque lien. Tout est après le `#` : le navigateur n'envoie jamais cette partie au serveur, et les aperçus de lien des messageries ne la voient pas. Un lien modifié est rejeté.
+**Lien court, `https://alexis.morain.fr/secretsanta/#2.<id><rang>.<clé>` (environ 75 caractères).** Le texte chiffré est gardé par un petit serveur (un Durable Object Cloudflare par tirage) sous l'id du tirage et le rang du participant. La clé de 22 caractères n'est que dans le lien, après le `#` : le navigateur ne l'envoie jamais, et les aperçus de lien des messageries ne la voient pas. À l'ouverture, le navigateur demande le texte au serveur puis le déchiffre avec la clé. Un texte modifié est rejeté.
+
+_Ce que le serveur reçoit_ : les textes chiffrés, illisibles sans les liens, et la date d'effacement (30 jours après l'événement, ou 90 jours après le tirage sans date). Il voit aussi le nombre de participants et les horaires des requêtes. _Ce qu'il ne reçoit jamais_ : les prénoms, les clés, les paires. Un nouveau tirage, ou « Effacer ce groupe », supprime l'ancien tirage du serveur. Le mode soirée n'envoie rien de plus.
+
+**Lien long, `#1.<clé>.<données chiffrées>`.** Si le serveur ne répond pas au moment du tirage (hors ligne, panne, limite), l'organisateur garde ces liens, qui contiennent tout et marchent sans serveur. Ils restent lisibles pour toujours, comme les liens `#1.` déjà envoyés. Le protocole est détaillé dans [`docs/protocole.md`](docs/protocole.md).
 
 La page ne charge rien d'ailleurs : polices et images hébergées avec le site, aucun script tiers, aucune mesure d'audience. Les en-têtes (`config/_headers`) imposent une CSP stricte (`default-src 'none'`, scripts, styles et requêtes réseau vers le site seulement), `Referrer-Policy: no-referrer`, et interdisent d'afficher l'appli dans une autre page. Les dépendances livrées sont auditées à chaque passage de la CI.
 
