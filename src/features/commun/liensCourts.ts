@@ -29,3 +29,19 @@ export function lireFragmentCourt(fragment: string): LienCourt | null {
   if (!m) return null
   return { id: m[1] as string, rang: parseInt(m[2] as string, 36), cle: m[3] as string }
 }
+
+const JOUR = 86_400_000
+
+/**
+ * La date d'événement à envoyer au serveur pour fixer l'effacement, ou rien si le serveur la
+ * refuserait (même fenêtre que worker/validation.ts : finie depuis plus d'un jour, ou à plus de
+ * 790 jours). Sans date, le serveur efface 90 jours après la création.
+ */
+export function dateAcceptee(date: string, maintenant: number): string | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined
+  const debut = Date.parse(`${date}T00:00:00Z`)
+  if (Number.isNaN(debut) || new Date(debut).toISOString().slice(0, 10) !== date) return undefined
+  if (debut + JOUR <= maintenant - JOUR) return undefined
+  if (debut > maintenant + 790 * JOUR) return undefined
+  return date
+}

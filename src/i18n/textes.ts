@@ -132,6 +132,8 @@ export const fr = {
       const s = envoyes > 1 ? 's' : ''
       return `${envoyes} lien${s} envoyé${s} sur ${total}`
     },
+    repli:
+      'Les liens courts n’ont pas pu être créés (serveur injoignable ou occupé). Voici des liens plus longs : ils marchent pareil et rien n’est perdu.',
     envoye: 'Envoyé',
     partager: 'Partager',
     mail: 'Mail',
@@ -172,6 +174,12 @@ export const fr = {
     illisibleTitre: 'Ce lien est illisible',
     illisible:
       'Il a sans doute été coupé en le copiant. Demande-le à nouveau à la personne qui organise.',
+    injoignableTitre: 'Le serveur ne répond pas',
+    injoignable: `Ton lien est bon, mais le serveur qui garde ton papier ne répond pas. Vérifie ta connexion et réessaie.`,
+    reessayer: 'Réessayer',
+    expireTitre: 'Ce lien a expiré ou a été effacé',
+    expire:
+      'Les papiers sont effacés 30 jours après l’événement, ou quand l’organisateur efface son groupe. Demande-lui un nouveau lien.',
     navigateurTitre: 'Ce navigateur ne sait pas ouvrir ce lien',
     navigateur: 'Ouvre-le dans un navigateur récent (Safari, Chrome, Firefox).',
     titre: 'Ton papier est arrivé',
@@ -314,6 +322,8 @@ export const en: Textes = {
       'Send everyone their link: it only shows who they’re buying for. Tick ‘Sent’ once the message has gone. On a computer, ‘Copy link’ works everywhere.',
     compteur: (envoyes: number, total: number) =>
       `${envoyes} of ${total} link${total > 1 ? 's' : ''} sent`,
+    repli:
+      'The short links couldn’t be created (server unreachable or busy). Here are longer links: they work the same and nothing is lost.',
     envoye: 'Sent',
     partager: 'Share',
     mail: 'Email',
@@ -353,6 +363,12 @@ export const en: Textes = {
     ouverture: 'Opening the link…',
     illisibleTitre: 'This link can’t be read',
     illisible: 'It was probably cut off when it was copied. Ask the organiser to send it again.',
+    injoignableTitre: 'The server isn’t answering',
+    injoignable: `Your link is fine, but the server that keeps your note isn’t answering. Check your connection and try again.`,
+    reessayer: 'Try again',
+    expireTitre: 'This link has expired or was deleted',
+    expire:
+      'Notes are deleted 30 days after the event, or when the organiser deletes their group. Ask them for a new link.',
     navigateurTitre: 'This browser can’t open this link',
     navigateur: 'Open it in a recent browser (Safari, Chrome, Firefox).',
     titre: 'Your Secret Santa note is here',

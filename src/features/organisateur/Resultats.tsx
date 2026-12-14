@@ -50,6 +50,11 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder }: P
     <>
       <h1>{t.titre}</h1>
       <p className="chapo">{t.chapo}</p>
+      {tirage.repli && (
+        <p className="aide" role="status">
+          {t.repli}
+        </p>
+      )}
       <p className="compteur" aria-live="polite">
         {t.compteur(tirage.envoyes.length, tirage.paires.length)}
       </p>

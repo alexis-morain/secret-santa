@@ -33,4 +33,19 @@ describe('adresses', () => {
     })
     expect(lireLien(new URL('https://x.fr/secretsanta/#haut'))).toBeNull()
   })
+
+  it('reconnaît un lien court #2., et le distingue d’un lien chiffré #1.', () => {
+    const f = `2.AbCdEf_-0.${'k'.repeat(22)}`
+    expect(lireLien(new URL(`https://x.fr/secretsanta/#${f}`))).toEqual({
+      type: 'court',
+      id: 'AbCdEf_-',
+      rang: 0,
+      cle: 'k'.repeat(22),
+    })
+    // Un « 2. » mal formé n'est ni un lien court ni un lien chiffré lisible : il reste « chiffré » (illisible).
+    expect(lireLien(new URL('https://x.fr/secretsanta/#2.abc.def'))).toEqual({
+      type: 'chiffre',
+      fragment: '2.abc.def',
+    })
+  })
 })

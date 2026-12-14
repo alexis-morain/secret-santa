@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fragmentCourt, lireFragmentCourt, rangEnTexte } from './liensCourts'
+import { dateAcceptee, fragmentCourt, lireFragmentCourt, rangEnTexte } from './liensCourts'
 
 const ID = 'AbCdEf_-'
 const CLE = 'k'.repeat(22)
@@ -45,5 +45,18 @@ describe('format des liens courts « #2. »', () => {
   it('refuse un rang négatif ou trop grand pour l’écriture', () => {
     expect(() => rangEnTexte(-1)).toThrow()
     expect(() => rangEnTexte(1296)).toThrow()
+  })
+
+  it('n’envoie au serveur que des dates qu’il acceptera (hier à 790 jours), sinon aucune', () => {
+    const maintenant = Date.parse('2026-12-14T10:00:00Z')
+    expect(dateAcceptee('2026-12-24', maintenant)).toBe('2026-12-24')
+    expect(dateAcceptee('2026-12-14', maintenant)).toBe('2026-12-14')
+    expect(dateAcceptee('2026-12-13', maintenant)).toBe('2026-12-13')
+    expect(dateAcceptee('2026-12-12', maintenant)).toBeUndefined()
+    expect(dateAcceptee('2001-01-01', maintenant)).toBeUndefined()
+    expect(dateAcceptee('2030-01-01', maintenant)).toBeUndefined()
+    expect(dateAcceptee('', maintenant)).toBeUndefined()
+    expect(dateAcceptee('2026-13-40', maintenant)).toBeUndefined()
+    expect(dateAcceptee('24/12/2026', maintenant)).toBeUndefined()
   })
 })

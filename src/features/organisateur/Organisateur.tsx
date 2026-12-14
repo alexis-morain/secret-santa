@@ -15,7 +15,9 @@ import { useTextes } from '../../i18n/contexte'
 import { ModeSoiree } from '../soiree/ModeSoiree'
 import { hasardCrypto } from '../../domain/hasard'
 import { messageEchec } from './messages'
-import { chiffrerMission } from '../../crypto/lienChiffre'
+import { chiffrerMission, chiffrerMissionCourte } from '../../crypto/lienChiffre'
+import { useTirages } from '../commun/contexteTirages'
+import { dateAcceptee, fragmentCourt } from '../commun/liensCourts'
 import { adresseLien } from '../commun/adresses'
 import {
   chargerGroupe,
@@ -27,11 +29,13 @@ import {
   envieDe,
   sauverGroupe,
   type Groupe,
+  type TirageFait,
 } from './groupe'
 
 export function Organisateur() {
   const textes = useTextes()
   const t = textes.organisateur
+  const tirages = useTirages()
   const [groupe, setGroupe] = useState<Groupe>(() => chargerGroupe(localStorage))
   const { evenement, participants, exclusions, tirage, passes, eviterPasses, envies } = groupe
   const [nom, setNom] = useState('')
@@ -118,19 +122,41 @@ export function Organisateur() {
       const resultat = tirer(participants, [...exclusions, ...passees], hasardCrypto)
       if (!resultat.ok) return
       // Liens chiffrés tout de suite : le partage au clic reste synchrone (exigé par Safari).
-      const paires = await Promise.all(
-        resultat.paires.map(async (paire) => {
-          // L'idée est figée au tirage : le lien et le mode soirée montrent la même.
-          const envie = nettoyerEnvie(envieDe(envies, paire.pour))
-          const mission = { ...paire, ...evenement, ...(envie && { envie }) }
-          return {
-            ...paire,
-            ...(envie && { envie }),
-            lien: adresseLien(await chiffrerMission(mission), textes.langue),
-          }
-        }),
-      )
-      modifier({ tirage: { paires, envoyes: [], vus: [], soiree: false } })
+      // L'idée est figée au tirage : le lien et le mode soirée montrent la même.
+      const missions = resultat.paires.map((paire) => {
+        const envie = nettoyerEnvie(envieDe(envies, paire.pour))
+        return { paire, envie, mission: { ...paire, ...evenement, ...(envie && { envie }) } }
+      })
+      const lien = (fragment: string) => adresseLien(fragment, textes.langue)
+      let serveur: TirageFait['serveur']
+      let liens: string[]
+      try {
+        // Chaque mission est chiffrée ici avec sa propre clé ; le serveur ne garde que les textes.
+        const courtes = await Promise.all(missions.map((m) => chiffrerMissionCourte(m.mission)))
+        const publie = await tirages.publier(
+          courtes.map((c) => c.donnees),
+          dateAcceptee(evenement.date, Date.now()),
+        )
+        serveur = { id: publie.id, jeton: publie.jetonSuppression }
+        liens = courtes.map((c, rang) => lien(fragmentCourt({ id: publie.id, rang, cle: c.cle })))
+      } catch {
+        // Repli sans perte : les liens longs « #1. » marchent sans serveur.
+        liens = await Promise.all(missions.map(async (m) => lien(await chiffrerMission(m.mission))))
+      }
+      const paires = missions.map(({ paire, envie }, i) => ({
+        ...paire,
+        ...(envie && { envie }),
+        lien: liens[i] ?? '',
+      }))
+      modifier({
+        tirage: {
+          paires,
+          envoyes: [],
+          vus: [],
+          soiree: false,
+          ...(serveur ? { serveur } : { repli: true }),
+        },
+      })
     } catch {
       setErreurChiffrement(true)
     } finally {
@@ -138,9 +164,16 @@ export function Organisateur() {
     }
   }
 
+  /** L'ancien tirage quitte le serveur (au mieux : l'alarme du serveur finit le travail). */
+  const supprimerSurServeur = () => {
+    if (tirage?.serveur) void tirages.supprimer(tirage.serveur.id, tirage.serveur.jeton)
+  }
+
   const refaireTirage = () => {
     const ok = window.confirm(t.confirmerRefaire)
-    if (ok) modifier({ tirage: null })
+    if (!ok) return
+    supprimerSurServeur()
+    modifier({ tirage: null })
   }
 
   const garder = async () => {
@@ -168,6 +201,7 @@ export function Organisateur() {
       return
     }
     if (!estVide(groupe) && !window.confirm(t.confirmerRemplacer)) return
+    supprimerSurServeur()
     setErreurFichier(null)
     setGroupe(lecture.groupe)
     const annee = [...lecture.groupe.passes].sort((a, b) => a.date.localeCompare(b.date)).at(-1)
@@ -177,6 +211,7 @@ export function Organisateur() {
   const effacer = () => {
     const ok = window.confirm(t.confirmerEffacer)
     if (!ok) return
+    supprimerSurServeur()
     effacerGroupe(localStorage)
     setGroupe(GROUPE_VIDE)
     setNom('')
