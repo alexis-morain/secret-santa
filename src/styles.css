@@ -622,3 +622,8 @@ button:disabled {
   color: var(--encre);
   font-weight: 650;
 }
+.message-succes {
+  margin: 0 0 1rem;
+  color: var(--sapin);
+  font-weight: 700;
+}

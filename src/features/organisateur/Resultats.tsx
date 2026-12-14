@@ -9,9 +9,10 @@ interface Props {
   onChange: (tirage: TirageFait) => void
   onRefaire: () => void
   onSoiree: () => void
+  onGarder: () => void
 }
 
-export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
+export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder }: Props) {
   const textes = useTextes()
   const t = textes.resultats
   // Retour du bouton « Copier » : copié, ou lien à copier à la main.
@@ -122,6 +123,14 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
         <p className="aide">{t.memePieceAide}</p>
         <Bouton variante="principal" onClick={onSoiree}>
           {t.soiree}
+        </Bouton>
+      </div>
+
+      <div className="bloc-soiree">
+        <h2>{t.anProchain}</h2>
+        <p className="aide">{t.garderAide}</p>
+        <Bouton variante="secondaire" onClick={onGarder}>
+          {t.garder}
         </Bouton>
       </div>
 

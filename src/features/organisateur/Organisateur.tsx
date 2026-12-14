@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { Evenement } from '../../domain/evenement'
-import { tirer, verifierFaisable } from '../../domain/tirage'
+import { tirer, verifierFaisable, type Exclusion } from '../../domain/tirage'
+import { exclusionsDepuisEmpreintes } from '../../crypto/empreintes'
+import { creerFichier, lireFichier, TAILLE_MAX } from './fichierGroupe'
 import { retirerExclusionsDe } from '../../domain/exclusions'
 import { ajouterParticipant } from '../../domain/noms'
 import { Exclusions } from './Exclusions'
@@ -26,11 +28,14 @@ export function Organisateur() {
   const textes = useTextes()
   const t = textes.organisateur
   const [groupe, setGroupe] = useState<Groupe>(() => chargerGroupe(localStorage))
-  const { evenement, participants, exclusions, tirage } = groupe
+  const { evenement, participants, exclusions, tirage, passes, eviterPasses } = groupe
   const [nom, setNom] = useState('')
   const [doublon, setDoublon] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
   const [erreurChiffrement, setErreurChiffrement] = useState(false)
+  const [erreurFichier, setErreurFichier] = useState<string | null>(null)
+  const [messageReprise, setMessageReprise] = useState<string | null>(null)
+  const [exclusionsPassees, setExclusionsPassees] = useState<Exclusion[]>([])
 
   const [stockageRefuse, setStockageRefuse] = useState(false)
 
@@ -52,8 +57,31 @@ export function Organisateur() {
   const modifierEvenement = (champ: keyof Evenement, valeur: string) =>
     setGroupe((g) => ({ ...g, evenement: { ...g.evenement, [champ]: valeur } }))
 
+  // Seul le dernier tirage est évité (« l'an dernier ») : cumuler les années
+  // rendrait vite le tirage impossible dans un petit groupe.
+  const dernier = [...passes].sort((a, b) => a.date.localeCompare(b.date)).at(-1)
+
+  // Paires de l'an dernier à éviter, recalculées quand le groupe change.
+  useEffect(() => {
+    let actif = true
+    const calcul =
+      eviterPasses && dernier
+        ? exclusionsDepuisEmpreintes(participants, dernier)
+        : Promise.resolve<Exclusion[]>([])
+    void calcul.then((liste) => {
+      if (actif) setExclusionsPassees(liste)
+    })
+    return () => {
+      actif = false
+    }
+  }, [participants, dernier, eviterPasses])
+
+  const exclusionsDuTirage = eviterPasses ? [...exclusions, ...exclusionsPassees] : exclusions
+
   // Vérifié à chaque changement : on sait que le tirage est impossible avant de cliquer.
-  const echec = participants.length >= 2 ? verifierFaisable(participants, exclusions) : null
+  const echec = participants.length >= 2 ? verifierFaisable(participants, exclusionsDuTirage) : null
+  const bloqueParAnDernier =
+    echec !== null && eviterPasses && verifierFaisable(participants, exclusions) === null
 
   const ajouterSaisie = () => {
     const ajout = ajouterParticipant(participants, nom)
@@ -75,11 +103,14 @@ export function Organisateur() {
 
   const lancerTirage = async () => {
     if (enCours) return
-    const resultat = tirer(participants, exclusions, hasardCrypto)
-    if (!resultat.ok) return
     setEnCours(true)
     setErreurChiffrement(false)
     try {
+      // Recalculées ici : le tirage ne dépend pas d'un calcul encore en cours.
+      const passees =
+        eviterPasses && dernier ? await exclusionsDepuisEmpreintes(participants, dernier) : []
+      const resultat = tirer(participants, [...exclusions, ...passees], hasardCrypto)
+      if (!resultat.ok) return
       // Liens chiffrés tout de suite : le partage au clic reste synchrone (exigé par Safari).
       const paires = await Promise.all(
         resultat.paires.map(async (paire) => ({
@@ -98,6 +129,37 @@ export function Organisateur() {
   const refaireTirage = () => {
     const ok = window.confirm(t.confirmerRefaire)
     if (ok) modifier({ tirage: null })
+  }
+
+  const garder = async () => {
+    const texte = await creerFichier(groupe, new Date())
+    const adresse = URL.createObjectURL(new Blob([texte], { type: 'application/json' }))
+    const lien = document.createElement('a')
+    lien.href = adresse
+    lien.download = `secret-santa-${(groupe.evenement.date || new Date().toISOString()).slice(0, 4)}.json`
+    // Dans la page le temps du clic : Safari sur iPhone ne télécharge pas sinon.
+    document.body.append(lien)
+    lien.click()
+    lien.remove()
+    setTimeout(() => URL.revokeObjectURL(adresse), 30_000)
+  }
+
+  const reprendre = async (fichier: File) => {
+    setMessageReprise(null)
+    if (fichier.size > TAILLE_MAX) {
+      setErreurFichier(t.fichierTropGros)
+      return
+    }
+    const lecture = lireFichier(await fichier.text())
+    if (!lecture.ok) {
+      setErreurFichier(lecture.raison === 'version' ? t.fichierVersion : t.fichierIllisible)
+      return
+    }
+    if (!estVide(groupe) && !window.confirm(t.confirmerRemplacer)) return
+    setErreurFichier(null)
+    setGroupe(lecture.groupe)
+    const annee = [...lecture.groupe.passes].sort((a, b) => a.date.localeCompare(b.date)).at(-1)
+    setMessageReprise(t.repris(lecture.groupe.participants.length, annee?.date.slice(0, 4) ?? null))
   }
 
   const effacer = () => {
@@ -146,6 +208,7 @@ export function Organisateur() {
           onChange={(suite) => modifier({ tirage: suite })}
           onRefaire={refaireTirage}
           onSoiree={() => modifier({ tirage: { ...tirage, soiree: true } })}
+          onGarder={() => void garder()}
         />
         {piedDeGroupe}
       </>
@@ -202,6 +265,26 @@ export function Organisateur() {
               />
             )}
           </Champ>
+
+          <Champ etiquette={t.reprendre} aide={t.reprendreAide} erreur={erreurFichier}>
+            {(props) => (
+              <input
+                {...props}
+                type="file"
+                accept="application/json,.json"
+                onChange={(e) => {
+                  const fichier = e.target.files?.[0]
+                  if (fichier) void reprendre(fichier)
+                  e.target.value = ''
+                }}
+              />
+            )}
+          </Champ>
+          {messageReprise && (
+            <p className="message-succes" role="status">
+              {messageReprise}
+            </p>
+          )}
         </section>
 
         <div>
@@ -255,6 +338,24 @@ export function Organisateur() {
             onChange={(liste) => modifier({ exclusions: liste })}
           />
 
+          {passes.length > 0 && (
+            <div className="bloc">
+              <label className="exclusion-couple">
+                <input
+                  type="checkbox"
+                  checked={eviterPasses}
+                  onChange={(e) => modifier({ eviterPasses: e.target.checked })}
+                />
+                {t.eviter}
+              </label>
+              {eviterPasses && dernier && (
+                <p className="aide">
+                  {t.eviterAide(exclusionsPassees.length, dernier.date.slice(0, 4))}
+                </p>
+              )}
+            </div>
+          )}
+
           {participants.length > 1 && (
             <div className="zone-tirage">
               {erreurChiffrement && (
@@ -264,7 +365,7 @@ export function Organisateur() {
               )}
               {echec && (
                 <p className="message-erreur" role="alert">
-                  {messageEchec(echec, textes)}
+                  {messageEchec(echec, textes)} {bloqueParAnDernier && t.eviterBloque}
                 </p>
               )}
               <Bouton
@@ -279,6 +380,13 @@ export function Organisateur() {
         </div>
       </div>
 
+      {participants.length > 0 && (
+        <div className="pied-actions">
+          <Bouton variante="discret" onClick={() => void garder()}>
+            {t.telecharger}
+          </Bouton>
+        </div>
+      )}
       {piedDeGroupe}
     </>
   )
