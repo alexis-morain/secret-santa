@@ -36,27 +36,47 @@ describe('résultats et partage', () => {
     }
   })
 
-  it('copie le lien, le confirme dans la page et coche « envoyé »', async () => {
+  it('copie le lien et le confirme dans la page, sans le croire envoyé', async () => {
     const user = userEvent.setup()
     render(<Banc />)
-    expect(screen.getByText('0 lien envoyé sur 2')).toBeInTheDocument()
     await user.click(within(ligne('Bob')).getByRole('button', { name: /Copier le lien/ }))
     expect(await navigator.clipboard.readText()).toBe('https://x.fr/secretsanta/#1.ccc.ddd')
     expect(within(ligne('Bob')).getByText('Lien copié')).toBeInTheDocument()
-    expect(within(ligne('Bob')).getByRole('checkbox', { name: 'Envoyé' })).toBeChecked()
-    expect(screen.getByText('1 lien envoyé sur 2')).toBeInTheDocument()
+    expect(within(ligne('Bob')).getByRole('checkbox', { name: 'Envoyé' })).not.toBeChecked()
   })
 
-  it('coche « envoyé » quand on ouvre WhatsApp, et se décoche à la main', async () => {
+  it('ne coche pas « envoyé » à l’ouverture de WhatsApp (rien ne dit que le message est parti)', async () => {
     const user = userEvent.setup()
     render(<Banc />)
     const lienWa = within(ligne('Alice')).getByRole('link', { name: /WhatsApp/ })
     lienWa.addEventListener('click', (e) => e.preventDefault())
     await user.click(lienWa)
+    expect(within(ligne('Alice')).getByRole('checkbox', { name: 'Envoyé' })).not.toBeChecked()
+  })
+
+  it('suit les envois cochés à la main', async () => {
+    const user = userEvent.setup()
+    render(<Banc />)
+    expect(screen.getByText('0 lien envoyé sur 2')).toBeInTheDocument()
     const coche = within(ligne('Alice')).getByRole('checkbox', { name: 'Envoyé' })
-    expect(coche).toBeChecked()
     await user.click(coche)
-    expect(coche).not.toBeChecked()
+    expect(screen.getByText('1 lien envoyé sur 2')).toBeInTheDocument()
+    await user.click(within(ligne('Bob')).getByRole('checkbox', { name: 'Envoyé' }))
+    expect(screen.getByText('2 liens envoyés sur 2')).toBeInTheDocument()
+    await user.click(coche)
+    expect(screen.getByText('1 lien envoyé sur 2')).toBeInTheDocument()
+  })
+
+  it('nomme chaque carte même avec un prénom composé', () => {
+    const tirage: TirageFait = {
+      paires: [
+        { de: 'Marie Claire', pour: 'Jean-Pierre', lien: 'https://x/#1.a.b' },
+        { de: 'Jean-Pierre', pour: 'Marie Claire', lien: 'https://x/#1.c.d' },
+      ],
+      envoyes: [],
+    }
+    render(<Resultats tirage={tirage} onChange={() => {}} onRefaire={() => {}} />)
+    expect(screen.getByRole('group', { name: 'Marie Claire' })).toBeInTheDocument()
   })
 
   it('utilise le partage du téléphone quand il existe', async () => {

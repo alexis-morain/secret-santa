@@ -442,6 +442,7 @@ li {
 }
 .carte-partage-tete {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 10px;
@@ -466,7 +467,9 @@ li {
 }
 .btn-mini {
   display: inline-block;
-  padding: 8px 14px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 10px 16px;
   border-radius: 50px;
   border: 2px solid #0a7d77;
   background: white;
@@ -482,6 +485,11 @@ li {
   color: white;
   transform: none;
 }
+.btn-mini:focus-visible,
+.coche-envoye input:focus-visible {
+  outline: 3px solid #ffd32a;
+  outline-offset: 2px;
+}
 .btn-mini-principal {
   background: #0a7d77;
   color: white;
@@ -489,6 +497,7 @@ li {
 .retour-copie {
   display: block;
   margin: 8px 0 0;
+  min-height: 1em;
   font-size: 0.9rem;
   color: #0a7d77;
   font-weight: 600;

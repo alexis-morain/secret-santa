@@ -87,7 +87,7 @@ export function Organisateur() {
 
   const refaireTirage = () => {
     const ok = window.confirm(
-      'Refaire le tirage ? Les liens déjà envoyés montreront encore l’ancienne cible : il faudra renvoyer les nouveaux à tout le monde.',
+      'Refaire le tirage ? Les liens déjà envoyés montreront encore l’ancienne cible : il faudra renvoyer les nouveaux à tout le monde, et le suivi des envois repart à zéro.',
     )
     if (ok) modifier({ tirage: null })
   }

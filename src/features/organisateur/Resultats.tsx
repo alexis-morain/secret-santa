@@ -36,7 +36,6 @@ export function Resultats({ tirage, onChange, onRefaire }: Props) {
     try {
       await navigator.clipboard.writeText(paire.lien)
       setCopie({ de: paire.de, ok: true })
-      marquer(paire.de, true)
     } catch {
       setCopie({ de: paire.de, ok: false })
     }
@@ -48,7 +47,8 @@ export function Resultats({ tirage, onChange, onRefaire }: Props) {
         <span className="emoji">🎁</span> Tirage prêt !
       </h2>
       <p className="aide">
-        Envoie à chacun son lien : il ne montre que sa cible à lui. Le tirage reste dans ce
+        Envoie à chacun son lien : il ne montre que sa cible à lui. Coche « Envoyé » une fois le
+        message parti. Sur ordinateur, « Copier le lien » marche partout. Le tirage reste dans ce
         navigateur jusqu’à ce que tu l’effaces.
       </p>
       <p className="compteur-envois" aria-live="polite">
@@ -59,18 +59,20 @@ export function Resultats({ tirage, onChange, onRefaire }: Props) {
         {tirage.paires.map((paire) => {
           const message = messagePartage(paire.de, paire.lien)
           const envoye = tirage.envoyes.includes(paire.de)
-          const idTitre = `partage-${paire.de}`
+          const canaux = [
+            { nom: 'WhatsApp', href: lienWhatsApp(message), nouvelOnglet: true },
+            { nom: 'SMS', href: lienSms(message), nouvelOnglet: false },
+            { nom: 'Mail', href: lienMail(message), nouvelOnglet: false },
+          ]
           return (
             <div
               key={paire.de}
               role="group"
-              aria-labelledby={idTitre}
+              aria-label={paire.de}
               className={envoye ? 'carte-partage envoye' : 'carte-partage'}
             >
               <div className="carte-partage-tete">
-                <span id={idTitre} className="carte-partage-nom">
-                  {paire.de}
-                </span>
+                <span className="carte-partage-nom">{paire.de}</span>
                 <label className="coche-envoye">
                   <input
                     type="checkbox"
@@ -89,44 +91,34 @@ export function Resultats({ tirage, onChange, onRefaire }: Props) {
                     Partager
                   </button>
                 )}
-                <a
-                  className="btn-mini"
-                  href={lienWhatsApp(message)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => marquer(paire.de, true)}
-                >
-                  WhatsApp
-                </a>
-                <a
-                  className="btn-mini"
-                  href={lienSms(message)}
-                  onClick={() => marquer(paire.de, true)}
-                >
-                  SMS
-                </a>
-                <a
-                  className="btn-mini"
-                  href={lienMail(message)}
-                  onClick={() => marquer(paire.de, true)}
-                >
-                  Mail
-                </a>
+                {canaux.map((canal) => (
+                  <a
+                    key={canal.nom}
+                    className="btn-mini"
+                    href={canal.href}
+                    {...(canal.nouvelOnglet && { target: '_blank', rel: 'noopener noreferrer' })}
+                  >
+                    {canal.nom}
+                  </a>
+                ))}
                 <button className="btn-mini" onClick={() => void copier(paire)}>
                   Copier le lien
                 </button>
               </div>
-              {copie?.de === paire.de &&
-                (copie.ok ? (
-                  <p className="retour-copie" role="status">
-                    Lien copié
-                  </p>
-                ) : (
-                  <label className="retour-copie">
-                    Copie impossible, sélectionne le lien :
-                    <input className="input-field" readOnly value={paire.lien} />
-                  </label>
-                ))}
+              <p className="retour-copie" role="status">
+                {copie?.de === paire.de && copie.ok ? 'Lien copié' : ''}
+              </p>
+              {copie?.de === paire.de && !copie.ok && (
+                <label className="retour-copie">
+                  Copie impossible, sélectionne le lien :
+                  <input
+                    className="input-field"
+                    readOnly
+                    value={paire.lien}
+                    onFocus={(e) => e.target.select()}
+                  />
+                </label>
+              )}
             </div>
           )
         })}
