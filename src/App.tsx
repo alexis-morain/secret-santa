@@ -4,7 +4,9 @@ import Reveal from './Reveal'
 import './App.css'
 
 function App() {
-  const [modeReveal] = useState(() => new URLSearchParams(window.location.search).has('data'))
+  const [modeReveal] = useState(() =>
+    Boolean(new URLSearchParams(window.location.search).get('data')),
+  )
 
   // États pour l'admin
   const [date, setDate] = useState('')
