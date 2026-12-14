@@ -90,7 +90,7 @@ Un mail 7 jours avant et la veille de l'événement, vers 9 h à Paris, pour ceu
   l'ouverture, un clic confirme (`POST /groupes/:g/confirmations/:participant/:secret`, secret
   consommé).
 - **Une adresse par groupe** (index unique sur l'adresse en minuscules) : refus clair `409
-  mail-deja-utilise`.
+mail-deja-utilise`.
 - **Plafond global par adresse** : au plus 3 mails de confirmation par adresse et par 24 h, tous
   groupes confondus. Un Durable Object central (`Adresses`) ne garde que des empreintes SHA-256 salées
   (secret Worker `SEL_ADRESSES`, sinon une constante) et l'heure d'envoi, effacées après 24 h.
