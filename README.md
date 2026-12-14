@@ -62,7 +62,7 @@ Chaque pull request passe par la CI avant fusion :
 - typecheck, lint, format ;
 - tests unitaires et de composants (Vitest) ;
 - parcours de bout en bout Playwright sur ordinateur, Android et iPhone, sous la vraie CSP, avec un audit d'accessibilité axe à zéro défaut ;
-- Lighthouse : au moins 95 sur les quatre axes (100 mesuré) ;
+- Lighthouse : au moins 95 sur les quatre axes ;
 - `npm audit` des dépendances livrées.
 
 Les mêmes parcours sont rejoués sur le site en ligne après chaque déploiement.
