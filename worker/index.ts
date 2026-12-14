@@ -71,7 +71,12 @@ app.onError((e, c) => {
   return c.json({ erreur: 'interne' }, 500)
 })
 
-app.notFound((c) => c.json({ erreur: 'introuvable' }, 404))
+// Hors de l'API, le Worker ne répond de rien : le site garde ses propres réponses (404 comprises).
+app.notFound((c) =>
+  c.req.path.startsWith('/secretsanta/api/')
+    ? c.json({ erreur: 'introuvable' }, 404)
+    : c.env.ASSETS.fetch(c.req.raw),
+)
 
 type Contexte = Context<{ Bindings: Env }>
 

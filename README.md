@@ -20,7 +20,7 @@ Il n'y a pas de serveur d'application : la page est un site statique, tout se pa
 
 Chaque lien a la forme `https://alexis.morain.fr/secretsanta/#1.<clé>.<données chiffrées>`. Les données (donneur, cible, date, lieu, budget, notes) sont chiffrées en AES-GCM par WebCrypto, avec une clé neuve pour chaque lien. Tout est après le `#` : le navigateur n'envoie jamais cette partie au serveur, et les aperçus de lien des messageries ne la voient pas. Un lien modifié est rejeté.
 
-La page ne charge rien d'ailleurs : polices hébergées avec le site, aucun script tiers, aucune mesure d'audience. Les en-têtes (`config/_headers`) imposent une CSP stricte (`default-src 'none'`, scripts et styles du site seulement), `Referrer-Policy: no-referrer`, et interdisent d'afficher l'appli dans une autre page. Les dépendances livrées sont auditées à chaque passage de la CI.
+La page ne charge rien d'ailleurs : polices hébergées avec le site, aucun script tiers, aucune mesure d'audience. Les en-têtes (`config/_headers`) imposent une CSP stricte (`default-src 'none'`, scripts, styles et requêtes réseau vers le site seulement), `Referrer-Policy: no-referrer`, et interdisent d'afficher l'appli dans une autre page. Les dépendances livrées sont auditées à chaque passage de la CI.
 
 Limite assumée : l'organisateur a tous les liens entre les mains, il peut donc ouvrir ceux des autres. L'appli ne lui montre jamais les paires en clair, mais elle ne peut pas l'empêcher de tricher. Un tirage où personne, organisateur compris, ne peut voir les paires demande un serveur.
 

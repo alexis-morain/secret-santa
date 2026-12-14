@@ -25,7 +25,11 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
+      # Worker et Durable Object, dans le vrai runtime workerd.
+      - run: npm run test:worker
       - run: npm run build
+      # Site, API et en-têtes servis par `wrangler dev` (local, rien n'est déployé).
+      - run: PARCOURS_LOCAL=1 npx vitest run outils/parcoursLocal.test.ts
 
   bout-en-bout:
     runs-on: ubuntu-latest

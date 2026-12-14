@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:worker": "vitest run -c vitest.worker.config.ts",
+    "parcours": "npm run build && PARCOURS_LOCAL=1 vitest run outils/parcoursLocal.test.ts",
     "types:worker": "wrangler types worker/worker-configuration.d.ts",
     "preview": "vite preview",
     "deploy": "npm run build && wrangler deploy",

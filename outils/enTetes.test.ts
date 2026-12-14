@@ -13,6 +13,11 @@ describe('en-têtes de sécurité', () => {
     expect(csp).not.toMatch(/unsafe-inline|unsafe-eval|https?:|\*/)
   })
 
+  it('n’autorisent les requêtes réseau que vers le site lui-même (API du mode groupe)', () => {
+    const csp = enTetesDe(regles, '/secretsanta/')['Content-Security-Policy'] ?? ''
+    expect(csp).toMatch(/(^|; )connect-src 'self'(;|$)/)
+  })
+
   it('valent pour toutes les adresses de l’appli, pas pour le reste du site', () => {
     expect(enTetesDe(regles, '/secretsanta/en/')['Referrer-Policy']).toBe('no-referrer')
     expect(enTetesDe(regles, '/secretsanta/assets/x.js')['X-Content-Type-Options']).toBe('nosniff')

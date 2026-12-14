@@ -11,6 +11,8 @@
   // pour l'API : tout le reste reste servi par les assets, comme avant.
   "assets": {
     "directory": "./dist",
+    // Pour rendre aux assets ce qui n'est pas l'API (voir worker/index.ts).
+    "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
     "run_worker_first": ["/secretsanta/api/*"],
