@@ -28,9 +28,12 @@ export function Exclusions({ participants, exclusions, onChange }: Props) {
 
   return (
     <div className="section-block exclusions-section">
-      <h3>
-        <span className="emoji">🚫</span> Exclusions
-      </h3>
+      <h2>
+        <span className="emoji" aria-hidden="true">
+          🚫
+        </span>{' '}
+        Exclusions
+      </h2>
       <p className="aide">Pour éviter qu’un couple ou deux colocs se tirent entre eux.</p>
 
       <div className="exclusion-form">

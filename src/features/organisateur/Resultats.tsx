@@ -45,7 +45,10 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
   return (
     <div className="resultats-section">
       <h2>
-        <span className="emoji">🎁</span> Tirage prêt !
+        <span className="emoji" aria-hidden="true">
+          🎁
+        </span>{' '}
+        Tirage prêt !
       </h2>
       <p className="aide">
         Envoie à chacun son lien : il ne montre que sa cible à lui. Coche « Envoyé » une fois le
@@ -130,7 +133,10 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
           Tout le monde est dans la même pièce ? Pas besoin d’envoyer de liens.
         </p>
         <button className="btn-lancer" onClick={onSoiree}>
-          <span className="emoji">🎉</span> Mode soirée (un seul téléphone)
+          <span className="emoji" aria-hidden="true">
+            🎉
+          </span>{' '}
+          Mode soirée (un seul téléphone)
         </button>
       </div>
 

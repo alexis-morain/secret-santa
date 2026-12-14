@@ -127,16 +127,22 @@ export function Organisateur() {
   return (
     <div className="card">
       <h1>
-        <span className="emoji">🎅</span> Organise ton Secret Santa
+        <span className="emoji" aria-hidden="true">
+          🎅
+        </span>{' '}
+        Organise ton Secret Santa
       </h1>
 
       {!tirage ? (
         <>
           {/* BLOC 1 : Détails de l’événement */}
           <div className="section-block">
-            <h3>
-              <span className="emoji">📅</span> Détails de l’événement
-            </h3>
+            <h2>
+              <span className="emoji" aria-hidden="true">
+                📅
+              </span>{' '}
+              Détails de l’événement
+            </h2>
 
             {/* CHAMP DATE STABLE (Input natif) */}
             <div style={{ width: '100%', marginBottom: '20px', textAlign: 'left' }}>
@@ -167,6 +173,7 @@ export function Organisateur() {
             <input
               type="text"
               placeholder="Lieu (ex. : chez Maman)"
+              aria-label="Lieu"
               value={evenement.lieu}
               onChange={(e) => modifierEvenement('lieu', e.target.value)}
               className="input-field"
@@ -174,6 +181,7 @@ export function Organisateur() {
             <input
               type="text"
               placeholder="Budget (ex. : 10 €)"
+              aria-label="Budget"
               value={evenement.budget}
               onChange={(e) => modifierEvenement('budget', e.target.value)}
               className="input-field"
@@ -181,6 +189,7 @@ export function Organisateur() {
 
             <textarea
               placeholder="Notes supplémentaires"
+              aria-label="Notes"
               value={evenement.notes}
               onChange={(e) => modifierEvenement('notes', e.target.value)}
               className="input-field"
@@ -189,14 +198,18 @@ export function Organisateur() {
 
           {/* BLOC 2 : Participants */}
           <div className="section-block participants-section">
-            <h3>
-              <span className="emoji">👥</span> Participants ({participants.length})
-            </h3>
+            <h2>
+              <span className="emoji" aria-hidden="true">
+                👥
+              </span>{' '}
+              Participants ({participants.length})
+            </h2>
 
             <div className="input-group">
               <input
                 type="text"
                 placeholder="Nom du participant"
+                aria-label="Nom du participant"
                 value={nom}
                 maxLength={40}
                 onChange={(e) => {
@@ -254,7 +267,10 @@ export function Organisateur() {
                 onClick={() => void lancerTirage()}
                 disabled={echec !== null || enCours}
               >
-                <span className="emoji">🎲</span> Lancer le tirage !
+                <span className="emoji" aria-hidden="true">
+                  🎲
+                </span>{' '}
+                Lancer le tirage !
               </button>
             )}
           </div>

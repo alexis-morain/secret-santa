@@ -6,5 +6,5 @@ import './App.css'
 
 export default function App() {
   const [lien] = useState(() => lireLien(new URL(window.location.href)))
-  return lien ? <Revelation lien={lien} /> : <Organisateur />
+  return <main>{lien ? <Revelation lien={lien} /> : <Organisateur />}</main>
 }

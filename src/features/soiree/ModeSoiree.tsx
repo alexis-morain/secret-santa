@@ -98,7 +98,10 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
   return (
     <div className="soiree">
       <h1 ref={titre} tabIndex={-1} className="soiree-titre">
-        <span className="emoji">🎉</span> Mode soirée
+        <span className="emoji" aria-hidden="true">
+          🎉
+        </span>{' '}
+        Mode soirée
       </h1>
       {vus < total ? (
         <p className="aide">
