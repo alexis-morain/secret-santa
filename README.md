@@ -1,28 +1,49 @@
 # Secret Santa
 
-Tirage au sort Secret Santa en ligne, sans compte. Soit sans serveur, soit avec une inscription de chacun par lien (données chiffrées). L'organisateur saisit le groupe, l'appli tire au sort et donne à chacun un lien qui ne montre que sa cible.
+Tirage au sort Secret Santa en ligne, gratuit, sans compte. Soit sans serveur, soit avec une inscription de chacun par lien (données chiffrées). L'organisateur saisit le groupe, l'appli tire au sort et donne à chacun un lien chiffré qui ne montre que sa cible.
 
-En ligne : https://alexis.morain.fr/secretsanta/
+**En ligne : https://alexis.morain.fr/secretsanta/** (en anglais : `/secretsanta/en/`)
+
+![Accueil : la carte de Noël où l'on écrit le groupe](docs/captures/accueil.webp)
+
+## Comment ça marche
+
+1. **L'organisateur écrit le groupe.** Les prénoms deviennent des étiquettes de cadeau. Il peut ajouter la date, le lieu, le budget, une note pour tous, et une idée de cadeau pour chacun.
+2. **Il pose les exclusions.** « Alice ne tire pas Bastien », ou un couple dans les deux sens. Si les exclusions rendent le tirage impossible, l'appli le dit avant de tirer et nomme qui bloque.
+3. **Il lance le tirage.** Personne ne se tire soi-même, et chaque attribution possible a la même chance de sortir.
+4. **Chacun reçoit son lien**, par le partage du téléphone, WhatsApp, SMS, mail ou copie. Une case « Envoyé » suit qui l'a reçu. Ou bien, tout le monde est dans la même pièce : le **mode soirée** fait passer le téléphone de main en main.
+5. **Chacun ouvre son lien** et déplie le papier : il voit sa cible, son idée de cadeau et les infos de la soirée. Rien d'autre.
+
+![Saisie du groupe, des exclusions et des infos de la soirée](docs/captures/saisie.webp)
+
+![Après le tirage : un lien par personne, avec les boutons de partage](docs/captures/partage.webp)
+
+|                             Mode soirée                              |                       Sa cible, puis on cache                       |                            Le lien reçu                             |                                Le papier déplié                                |
+| :------------------------------------------------------------------: | :-----------------------------------------------------------------: | :-----------------------------------------------------------------: | :----------------------------------------------------------------------------: |
+| ![Mode soirée : chacun touche son prénom](docs/captures/soiree.webp) | ![Mode soirée : la cible affichée](docs/captures/soiree-cible.webp) | ![Lien reçu : le papier encore plié](docs/captures/lien-ferme.webp) | ![Lien ouvert : la cible sur le papier déplié](docs/captures/lien-ouvert.webp) |
 
 ## Ce que fait l'appli
 
-- Tirage où personne ne se tire soi-même et où chaque attribution possible a la même chance de sortir.
-- Exclusions : « Alice ne tire pas Bob », ou un couple dans les deux sens. Si les exclusions rendent le tirage impossible, l'appli le dit avant le tirage et nomme qui bloque.
-- Un lien chiffré par participant, à envoyer par le partage du téléphone, WhatsApp, SMS, mail ou copie. Une case « Envoyé » suit qui a reçu son lien.
-- Mode soirée : tout le monde autour d'un téléphone, chacun touche son prénom, voit sa cible, la cache et passe au suivant.
+- Tirage équitable avec exclusions, et diagnostic clair quand elles bloquent.
+- Un lien chiffré par participant, avec suivi des envois.
+- Mode soirée, sans aucun lien à envoyer.
+- Idées de cadeau : une idée ou un lien de liste par personne, vu seulement par celui qui la tire. Les liens ne s'ouvrent qu'en `http` ou `https`, avec le domaine affiché.
 - Le groupe et le tirage restent dans le navigateur de l'organisateur : un rechargement ne perd rien. Un bouton efface tout.
-- D'une année sur l'autre : « Garder ce groupe pour l'an prochain » télécharge un fichier (prénoms, exclusions, paires tirées). L'année suivante, on le reprend et on coche « Pas la même personne que les années passées ».
-- En français et en anglais (`/secretsanta/en/`), selon le navigateur ou au choix.
+- D'une année sur l'autre : « Garder ce groupe pour l'an prochain » télécharge un fichier (prénoms, exclusions, paires tirées). L'année suivante, on le reprend et on coche « Pas la même personne que l'an dernier ».
+- En français et en anglais britannique, selon la langue du navigateur ou au choix.
+- Animations coupées quand le système demande moins de mouvement.
+
+![La version anglaise](docs/captures/accueil-en.webp)
 
 ## Comment le secret est gardé
 
 Il n'y a pas de serveur d'application : la page est un site statique, tout se passe dans le navigateur.
 
-Chaque lien a la forme `https://alexis.morain.fr/secretsanta/#1.<clé>.<données chiffrées>`. Les données (donneur, cible, date, lieu, budget, notes) sont chiffrées en AES-GCM par WebCrypto, avec une clé neuve pour chaque lien. Tout est après le `#` : le navigateur n'envoie jamais cette partie au serveur, et les aperçus de lien des messageries ne la voient pas. Un lien modifié est rejeté.
+Chaque lien a la forme `https://alexis.morain.fr/secretsanta/#1.<clé>.<données chiffrées>`. Les données (donneur, cible, idée, date, lieu, budget, note) sont chiffrées en AES-GCM par WebCrypto, avec une clé neuve pour chaque lien. Tout est après le `#` : le navigateur n'envoie jamais cette partie au serveur, et les aperçus de lien des messageries ne la voient pas. Un lien modifié est rejeté.
 
-La page ne charge rien d'ailleurs : polices hébergées avec le site, aucun script tiers, aucune mesure d'audience. Les en-têtes (`config/_headers`) imposent une CSP stricte (`default-src 'none'`, scripts, styles et requêtes réseau vers le site seulement), `Referrer-Policy: no-referrer`, et interdisent d'afficher l'appli dans une autre page. Les dépendances livrées sont auditées à chaque passage de la CI.
+La page ne charge rien d'ailleurs : polices et images hébergées avec le site, aucun script tiers, aucune mesure d'audience. Les en-têtes (`config/_headers`) imposent une CSP stricte (`default-src 'none'`, scripts, styles et requêtes réseau vers le site seulement), `Referrer-Policy: no-referrer`, et interdisent d'afficher l'appli dans une autre page. Les dépendances livrées sont auditées à chaque passage de la CI.
 
-Limite assumée : l'organisateur a tous les liens entre les mains, il peut donc ouvrir ceux des autres. L'appli ne lui montre jamais les paires en clair, mais elle ne peut pas l'empêcher de tricher. Un tirage où personne, organisateur compris, ne peut voir les paires demande un serveur.
+Limite assumée : l'organisateur a tous les liens entre les mains, il peut donc ouvrir ceux des autres. L'appli ne lui montre jamais les paires en clair, mais elle ne peut pas l'empêcher de tricher. Un mode où chacun s'inscrit lui-même et où personne, organisateur compris, ne voit les paires est en préparation : il passe par un petit serveur qui ne stocke que des données chiffrées qu'il ne peut pas lire.
 
 Le fichier « pour l'an prochain » ne contient ni les liens ni les paires en clair : chaque paire y est une empreinte SHA-256 salée. Elle évite de lire qui a offert à qui d'un coup d'œil, sans être un secret fort : avec la liste des prénoms, on retrouve les paires en essayant toutes les combinaisons.
 
@@ -30,9 +51,21 @@ Les liens de la première version (`?data=...`, décembre 2025) n'étaient qu'en
 
 ## Le tirage
 
-Une permutation est tirée par Fisher-Yates avec `crypto.getRandomValues`, puis rejetée si quelqu'un se tire lui-même ou si une exclusion est violée. On recommence jusqu'à une permutation valide : chaque attribution valide a donc exactement la même probabilité. Si les exclusions sont si serrées que le rejet n'aboutit pas, un appariement biparti donne une attribution valide (sans garantie d'uniformité dans ce cas rare).
+Une permutation est tirée par Fisher-Yates avec `crypto.getRandomValues`, puis rejetée si quelqu'un se tire lui-même ou si une exclusion est violée. On recommence jusqu'à une permutation valide : chaque attribution valide a donc exactement la même probabilité. Si les exclusions sont si serrées que le rejet n'aboutit pas, un appariement biparti donne une attribution valide (sans garantie d'uniformité dans ce cas rare). Quand aucune attribution n'existe, le théorème de Hall sert à nommer qui bloque.
 
 Le moteur (`src/domain/tirage.ts`) est une fonction pure. Il est testé par propriétés avec fast-check sur des milliers de groupes, et sa distribution est vérifiée par un test du khi-deux.
+
+## Qualité
+
+Chaque pull request passe par la CI avant fusion :
+
+- typecheck, lint, format ;
+- tests unitaires et de composants (Vitest) ;
+- parcours de bout en bout Playwright sur ordinateur, Android et iPhone, sous la vraie CSP, avec un audit d'accessibilité axe à zéro défaut ;
+- Lighthouse : au moins 95 sur les quatre axes ;
+- `npm audit` des dépendances livrées.
+
+Les mêmes parcours sont rejoués sur le site en ligne après chaque déploiement.
 
 ## Développer
 
@@ -40,19 +73,35 @@ Le moteur (`src/domain/tirage.ts`) est une fonction pure. Il est testé par prop
 npm ci
 npm run dev          # http://localhost:5173/secretsanta/
 npm test             # tests unitaires et de composants (Vitest)
+npm run e2e          # parcours Playwright (E2E_URL=... pour viser le site en ligne)
 npm run typecheck
 npm run lint
 npm run build        # dist/secretsanta/
+npm run lighthouse   # après le build
 ```
 
 Déploiement : Cloudflare Workers (assets statiques), `npm run deploy`. La configuration est dans `wrangler.jsonc`.
 
 ## Structure
 
-- `src/domain/` : règles pures (tirage, exclusions, noms, hasard), sans dépendance à l'interface.
-- `src/crypto/` : liens chiffrés et lecture des anciens liens Base64.
+- `src/domain/` : règles pures (tirage, exclusions, noms, hasard, idées de cadeau), sans dépendance à l'interface.
+- `src/crypto/` : liens chiffrés, lecture des anciens liens Base64, empreintes des paires passées.
 - `src/features/` : écrans (organisateur, révélation, mode soirée) et composants communs.
-- `src/i18n/` : formats propres à la langue (dates).
+- `src/i18n/` : textes français et anglais, langue, dates.
+- `src/styles.css` : jetons de couleur, typographie et styles.
+- `e2e/` : parcours Playwright.
+
+## Images
+
+Aucune image générée. Toutes sont du domaine public ou en CC0, et créditées en pied de page :
+
+- _Merry Christmas! (Frohe Weihnachten!)_, Moriz Jung, Wiener Werkstätte, 1907, The Metropolitan Museum of Art ;
+- _Merry Christmas (Fröhliche Weihnachten)_, Fritz Zeymer, Wiener Werkstätte, 1910, The Metropolitan Museum of Art ;
+- _A Merry Christmas and a Happy New Year_, Winslow Homer, Harper's Weekly, 1859, Art Institute of Chicago ;
+- _A Merry Christmas_, Henri de Toulouse-Lautrec, 1896, Art Institute of Chicago ;
+- _Santa Claus_, photographie anonyme, vers 1895, Library of Congress.
+
+Polices : Libre Franklin et Source Serif 4 (SIL Open Font License), hébergées avec le site.
 
 ## Licence
 
