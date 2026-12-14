@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { melanger } from './santaLogic'
+import { melanger } from './tirage'
 
 describe('melanger (comportement actuel)', () => {
   it('donne une paire par participant, sans auto-attribution, chacun reçoit une fois', () => {

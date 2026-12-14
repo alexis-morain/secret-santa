@@ -28,11 +28,11 @@ Ce projet est une Single Page Application (SPA) construite avec :
 
 ## 📂 Structure du Projet
 
-- `/src` : Contient tout le code source React.
-  - `App.jsx` : Logique principale (Admin) et routage simple.
-  - `Reveal.jsx` : Page de révélation du cadeau.
-  - `santaLogic.js` : Algorithme de mélange (Fisher-Yates) et attribution.
-  - `App.css` : Styles globaux, animations de neige et design des cartes.
+- `src/domain/` : règles métier pures (tirage, événement), sans dépendance à l'interface.
+- `src/crypto/` : fabrication et lecture des liens partagés.
+- `src/features/` : écrans (organisateur, révélation) et composants communs.
+- `src/i18n/` : formats propres à la langue (dates).
+- `src/App.tsx` : choisit l'écran selon l'URL.
 
 ## 🛡️ Comment ça marche techniquement ?
 

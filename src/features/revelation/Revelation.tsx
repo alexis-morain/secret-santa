@@ -1,36 +1,17 @@
 import { useState } from 'react'
+import type { Mission } from '../../domain/evenement'
+import { decoderBase64 } from '../../crypto/lienBase64'
+import { formaterDateFr } from '../../i18n/dates'
+import { PiedDePage } from '../commun/PiedDePage'
 
-interface DonneesRevelation {
-  pour: string
-  date?: string
-  budget?: string
-  lieu?: string
-  notes?: string
+function lireMission(): Mission | null {
+  const code = new URLSearchParams(window.location.search).get('data')
+  return code ? decoderBase64(code) : null
 }
 
-function lireDonnees(): DonneesRevelation | null {
-  const codeSecret = new URLSearchParams(window.location.search).get('data')
-  if (!codeSecret) return null
-  try {
-    const jsonString = decodeURIComponent(escape(atob(codeSecret)))
-    return JSON.parse(jsonString) as DonneesRevelation
-  } catch (e) {
-    console.error('Erreur de décodage', e)
-    return null
-  }
-}
-
-export default function Reveal() {
-  const [data] = useState<DonneesRevelation | null>(lireDonnees)
+export function Revelation() {
+  const [data] = useState<Mission | null>(lireMission)
   const [ouvert, setOuvert] = useState(false)
-
-  const formatDateFr = (dateStr?: string) => {
-    if (!dateStr) return 'Non précisée'
-    const dateObj = new Date(dateStr)
-    const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }
-    const dateFormatee = dateObj.toLocaleDateString('fr-FR', options)
-    return 'Le ' + dateFormatee
-  }
 
   // Fonction pour retourner à l'accueil
   const allerAccueil = () => {
@@ -55,16 +36,7 @@ export default function Reveal() {
           <span className="emoji">🎁</span> OUVRIR VITE ! <span className="emoji">🎁</span>
         </button>
 
-        <footer className="footer-credits">
-          Site créé avec ❤️ par{' '}
-          <a
-            href="https://www.linkedin.com/in/alexis-morain/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Alexis Morain
-          </a>
-        </footer>
+        <PiedDePage />
       </div>
     )
   }
@@ -83,7 +55,7 @@ export default function Reveal() {
           <strong>
             <span className="emoji">📅</span> Date :
           </strong>{' '}
-          {formatDateFr(data.date)}
+          {formaterDateFr(data.date)}
         </p>
         <p>
           <strong>
@@ -119,16 +91,7 @@ export default function Reveal() {
         <span className="emoji">✨</span> Organiser mon Secret Santa
       </button>
 
-      <footer className="footer-credits">
-        Site créé avec ❤️ par{' '}
-        <a
-          href="https://www.linkedin.com/in/alexis-morain/"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Alexis Morain
-        </a>
-      </footer>
+      <PiedDePage />
     </div>
   )
 }
