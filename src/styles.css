@@ -1461,3 +1461,10 @@ button:disabled {
 .modifier-infos[open] > summary {
   margin-bottom: 1rem;
 }
+
+/* --- Page « Avec Telegram ou Discord » --- */
+.bots {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 48rem;
+}
