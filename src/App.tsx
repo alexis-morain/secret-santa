@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Organisateur } from './features/organisateur/Organisateur'
 import { Revelation } from './features/revelation/Revelation'
-import { PiedDePage } from './features/commun/PiedDePage'
 import { lireLien } from './features/commun/adresses'
 import { ContexteTextes } from './i18n/contexte'
 import { cheminLangue, choisirLangue, langueDeLUrl, retenirLangue } from './i18n/langue'
@@ -43,7 +42,6 @@ export default function App() {
         </a>
       </header>
       <main className="page">{lien ? <Revelation lien={lien} /> : <Organisateur />}</main>
-      <PiedDePage />
     </ContexteTextes.Provider>
   )
 }

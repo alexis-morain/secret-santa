@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import type { PaireLien, TirageFait } from './groupe'
 import { lienMail, lienSms, lienWhatsApp, messagePartage } from './partage'
-import { Bouton, Papier } from '../commun/ui'
+import { Bouton, Papier, Planche, Revele } from '../commun/ui'
+import { images } from '../commun/images'
 import { useTextes } from '../../i18n/contexte'
 
 interface Props {
@@ -54,7 +55,7 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder }: P
       </p>
 
       <div className="liste-partages">
-        {tirage.paires.map((paire) => {
+        {tirage.paires.map((paire, rang) => {
           const message = messagePartage(paire.de, paire.lien, textes)
           const envoye = tirage.envoyes.includes(paire.de)
           const canaux = [
@@ -68,6 +69,7 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder }: P
               role="group"
               aria-label={paire.de}
               className={envoye ? 'carte-partage envoye' : 'carte-partage'}
+              style={{ '--rang': Math.min(rang, 7) } as CSSProperties}
             >
               <div className="carte-partage-tete">
                 <span className="prenom carte-partage-nom">{paire.de}</span>
@@ -118,12 +120,17 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder }: P
         })}
       </div>
 
-      <div className="bloc-soiree">
-        <h2>{t.memePiece}</h2>
-        <p className="aide">{t.memePieceAide}</p>
-        <Bouton variante="principal" onClick={onSoiree}>
-          {t.soiree}
-        </Bouton>
+      <div className="soiree-bloc">
+        <div className="bloc-soiree">
+          <h2>{t.memePiece}</h2>
+          <p className="aide">{t.memePieceAide}</p>
+          <Bouton variante="principal" onClick={onSoiree}>
+            {t.soiree}
+          </Bouton>
+        </div>
+        <Revele className="soiree-visuel" rang={1}>
+          <Planche image={images.lithographieLautrec} alt={textes.accueil.imageLautrec} />
+        </Revele>
       </div>
 
       <div className="bloc-soiree">

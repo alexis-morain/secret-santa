@@ -14,11 +14,43 @@ export const fr = {
   autreLangue: { nom: 'English', code: 'en' as Langue },
   titrePage: 'Secret Santa : tirage au sort entre amis, sans inscription',
   sousTitre: 'Tirage au sort entre amis, sans inscription',
+  accueil: {
+    commencer: 'Écrire les prénoms',
+    imageForet:
+      'Carte de Noël viennoise de 1907 : un petit sapin aux bougies allumées et un père Noël assis près de son sac, dans une forêt bleue et noire.',
+    imageAnge:
+      'Carte de Noël de 1910 : un ange en robe blanche porte un sapin chargé de boules au-dessus d’un village enneigé.',
+    imageGravure:
+      'Gravure de 1859 pour Noël : un bal d’enfants dans un salon, une crèche au centre et deux scènes de rue, sous une couronne de houx.',
+    imageLautrec:
+      'Lithographie de 1896 : un homme en veste dansant avec un banjo et une coupe de champagne, devant un chat noir hérissé.',
+    fonctionnement: {
+      titre: 'Comment ça marche',
+      chapo:
+        'Le tirage se fait dans ton navigateur. Aucun prénom ne part vers un serveur : chaque lien contient sa propre cible, chiffrée.',
+      avant: 'Pour toi, qui organises',
+      chacun: 'Pour chacun des autres',
+      lignes: {
+        ecrire: 'Tu écris les prénoms et les exclusions',
+        tirer: 'Tu lances le tirage',
+        envoyer: 'Tu envoies son lien à chacun',
+        ouvrir: 'Il ouvre son lien',
+        deplier: 'Il déplie son papier',
+      },
+      fin: 'Chacun sa cible, et personne d’autre',
+    },
+  },
   pied: {
     avant: 'Un projet d’',
     apres: '. Rien n’est envoyé à un serveur, le ',
     code: 'code est ouvert',
     fin: '.',
+    images: 'Images',
+    imagesAide: 'Cartes et photographies anciennes du domaine public.',
+    anonyme: 'photographie anonyme',
+    vers: 'vers ',
+    domainePublic: 'domaine public',
+    imageDe: 'Le père Noël, photographie de 1895.',
   },
   evenement: {
     date: 'Date',
@@ -162,11 +194,43 @@ export const en: Textes = {
   autreLangue: { nom: 'Français', code: 'fr' },
   titrePage: 'Secret Santa: draw names with friends, no sign-up',
   sousTitre: 'Draw names with friends, no sign-up',
+  accueil: {
+    commencer: 'Write the names',
+    imageForet:
+      'A 1907 Viennese Christmas card: a small fir with lit candles and Father Christmas sitting by his sack, in a blue and black forest.',
+    imageAnge:
+      'A 1910 Christmas card: an angel in a white gown carries a tree hung with baubles over a snowy village.',
+    imageGravure:
+      'An 1859 Christmas engraving: children dancing in a drawing room, a nativity at the centre and two street scenes, under a wreath of holly.',
+    imageLautrec:
+      'An 1896 lithograph: a man in a jacket dancing with a banjo and a glass of champagne, facing an arched-back black cat.',
+    fonctionnement: {
+      titre: 'How it works',
+      chapo:
+        'The draw happens in your browser. No name is sent to a server: each link carries its own target, encrypted.',
+      avant: 'For you, the organiser',
+      chacun: 'For everyone else',
+      lignes: {
+        ecrire: 'You write the names and the exclusions',
+        tirer: 'You run the draw',
+        envoyer: 'You send each person their link',
+        ouvrir: 'They open their link',
+        deplier: 'They unfold their paper',
+      },
+      fin: 'Everyone gets their own target, and nobody else’s',
+    },
+  },
   pied: {
     avant: 'A project by ',
     apres: '. Nothing is sent to a server, and the ',
     code: 'code is open',
     fin: '.',
+    images: 'Pictures',
+    imagesAide: 'Old cards and photographs from the public domain.',
+    anonyme: 'anonymous photograph',
+    vers: 'c. ',
+    domainePublic: 'public domain',
+    imageDe: 'Father Christmas, a photograph from 1895.',
   },
   evenement: {
     date: 'Date',

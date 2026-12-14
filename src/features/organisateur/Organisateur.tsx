@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import type { Evenement } from '../../domain/evenement'
 import { tirer, verifierFaisable, type Exclusion } from '../../domain/tirage'
 import { exclusionsDepuisEmpreintes } from '../../crypto/empreintes'
@@ -8,7 +8,9 @@ import { ajouterParticipant } from '../../domain/noms'
 import { LONGUEUR_ENVIE, nettoyerDebut, nettoyerEnvie } from '../../domain/envies'
 import { Exclusions } from './Exclusions'
 import { Resultats } from './Resultats'
-import { Bouton, Champ, Papier } from '../commun/ui'
+import { Bouton, Champ, Papier, Planche, Revele } from '../commun/ui'
+import { PiedDePage } from '../commun/PiedDePage'
+import { images } from '../commun/images'
 import { useTextes } from '../../i18n/contexte'
 import { ModeSoiree } from '../soiree/ModeSoiree'
 import { hasardCrypto } from '../../domain/hasard'
@@ -184,12 +186,17 @@ export function Organisateur() {
 
   if (tirage?.soiree) {
     return (
-      <ModeSoiree
-        tirage={tirage}
-        evenement={evenement}
-        onChange={(suite) => modifier({ tirage: suite })}
-        onQuitter={() => modifier({ tirage: { ...tirage, soiree: false } })}
-      />
+      <>
+        <div className="cadre vue">
+          <ModeSoiree
+            tirage={tirage}
+            evenement={evenement}
+            onChange={(suite) => modifier({ tirage: suite })}
+            onQuitter={() => modifier({ tirage: { ...tirage, soiree: false } })}
+          />
+        </div>
+        <PiedDePage />
+      </>
     )
   }
 
@@ -213,214 +220,288 @@ export function Organisateur() {
   if (tirage) {
     return (
       <>
-        <Resultats
-          tirage={tirage}
-          onChange={(suite) => modifier({ tirage: suite })}
-          onRefaire={refaireTirage}
-          onSoiree={() => modifier({ tirage: { ...tirage, soiree: true } })}
-          onGarder={() => void garder()}
-        />
-        {piedDeGroupe}
+        <div className="cadre vue">
+          <Resultats
+            tirage={tirage}
+            onChange={(suite) => modifier({ tirage: suite })}
+            onRefaire={refaireTirage}
+            onSoiree={() => modifier({ tirage: { ...tirage, soiree: true } })}
+            onGarder={() => void garder()}
+          />
+          {piedDeGroupe}
+        </div>
+        <PiedDePage />
       </>
     )
   }
 
+  const f = textes.accueil.fonctionnement
+  const l = f.lignes
   return (
     <>
-      <h1>{t.titre}</h1>
-      <p className="chapo">{t.chapo}</p>
-
-      <div className="organisateur">
-        <section className="bloc" aria-labelledby="titre-echange">
-          <h2 id="titre-echange">{t.echange}</h2>
-          <Champ etiquette={textes.evenement.date}>
-            {(props) => (
-              <input
-                {...props}
-                type="date"
-                value={evenement.date}
-                onChange={(e) => modifierEvenement('date', e.target.value)}
-              />
-            )}
-          </Champ>
-          <Champ etiquette={textes.evenement.lieu}>
-            {(props) => (
-              <input
-                {...props}
-                type="text"
-                placeholder={t.lieuExemple}
-                value={evenement.lieu}
-                onChange={(e) => modifierEvenement('lieu', e.target.value)}
-              />
-            )}
-          </Champ>
-          <Champ etiquette={textes.evenement.budget}>
-            {(props) => (
-              <input
-                {...props}
-                type="text"
-                placeholder={t.budgetExemple}
-                value={evenement.budget}
-                onChange={(e) => modifierEvenement('budget', e.target.value)}
-              />
-            )}
-          </Champ>
-          <Champ etiquette={t.notesEtiquette}>
-            {(props) => (
-              <textarea
-                {...props}
-                placeholder={t.notesExemple}
-                value={evenement.notes}
-                onChange={(e) => modifierEvenement('notes', e.target.value)}
-              />
-            )}
-          </Champ>
-
-          <Champ etiquette={t.reprendre} aide={t.reprendreAide} erreur={erreurFichier}>
-            {(props) => (
-              <input
-                {...props}
-                type="file"
-                accept="application/json,.json"
-                onChange={(e) => {
-                  const fichier = e.target.files?.[0]
-                  if (fichier) void reprendre(fichier)
-                  e.target.value = ''
-                }}
-              />
-            )}
-          </Champ>
-          {messageReprise && (
-            <p className="message-succes" role="status">
-              {messageReprise}
-            </p>
-          )}
-        </section>
-
+      <div className="accueil-hero cadre">
         <div>
-          <section className="bloc" aria-labelledby="titre-participants">
-            <h2 id="titre-participants">{t.participants(participants.length)}</h2>
-            <Champ etiquette={t.nomParticipant} erreur={doublon && t.doublon(doublon)}>
-              {(props) => (
-                <div className="saisie-nom">
-                  <input
-                    {...props}
-                    type="text"
-                    autoComplete="off"
-                    value={nom}
-                    maxLength={40}
-                    onChange={(e) => {
-                      setNom(e.target.value)
-                      setDoublon(null)
-                    }}
-                    onKeyDown={(e) => e.key === 'Enter' && ajouterSaisie()}
-                  />
-                  <Bouton variante="secondaire" onClick={ajouterSaisie}>
-                    {t.ajouter}
-                  </Bouton>
-                </div>
-              )}
-            </Champ>
-
-            {participants.length === 0 ? (
-              <p className="chapeau-vide">{t.chapeauVide}</p>
-            ) : (
-              <ul className="chapeau">
-                {participants.map((p) => (
-                  <Papier as="li" key={p}>
-                    <span className="prenom">{p}</span>
-                    <button
-                      className="retirer"
-                      aria-label={t.retirer(p)}
-                      onClick={() => supprimerParticipant(p)}
-                    >
-                      ×
-                    </button>
-                  </Papier>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <Exclusions
-            participants={participants}
-            exclusions={exclusions}
-            onChange={(liste) => modifier({ exclusions: liste })}
+          <h1 className="entree">{t.titre}</h1>
+          <p className="chapo entree" style={{ '--rang': 2 } as CSSProperties}>
+            {t.chapo}
+          </p>
+          <Bouton
+            variante="principal"
+            href="#atelier"
+            className="entree"
+            style={{ '--rang': 3 } as CSSProperties}
+          >
+            {textes.accueil.commencer}
+          </Bouton>
+        </div>
+        <div className="planches entree" style={{ '--rang': 2 } as CSSProperties}>
+          <Planche
+            className="planche-grande"
+            image={images.carteForet}
+            alt={textes.accueil.imageForet}
+            prioritaire
           />
-
-          {participants.length > 0 && (
-            <details className="bloc idees">
-              <summary>{t.idees}</summary>
-              <p className="aide">{t.ideesAide}</p>
-              {participants.map((p) => (
-                <Champ key={p} etiquette={t.ideePour(p)}>
-                  {(props) => (
-                    <input
-                      {...props}
-                      type="text"
-                      maxLength={LONGUEUR_ENVIE}
-                      placeholder={t.ideeExemple}
-                      value={envieDe(envies, p)}
-                      onChange={(e) =>
-                        modifier({ envies: avecEnvie(envies, p, nettoyerDebut(e.target.value)) })
-                      }
-                    />
-                  )}
-                </Champ>
-              ))}
-            </details>
-          )}
-
-          {passes.length > 0 && (
-            <div className="bloc">
-              <label className="exclusion-couple">
-                <input
-                  type="checkbox"
-                  checked={eviterPasses}
-                  onChange={(e) => modifier({ eviterPasses: e.target.checked })}
-                />
-                {t.eviter}
-              </label>
-              {eviterPasses && dernier && (
-                <p className="aide">
-                  {t.eviterAide(exclusionsPassees.length, dernier.date.slice(0, 4))}
-                </p>
-              )}
-            </div>
-          )}
-
-          {participants.length > 1 && (
-            <div className="zone-tirage">
-              {erreurChiffrement && (
-                <p className="message-erreur" role="alert">
-                  {t.navigateurSansChiffrement}
-                </p>
-              )}
-              {echec && (
-                <p className="message-erreur" role="alert">
-                  {messageEchec(echec, textes)} {bloqueParAnDernier && t.eviterBloque}
-                </p>
-              )}
-              <Bouton
-                variante="principal"
-                onClick={() => void lancerTirage()}
-                disabled={echec !== null || enCours}
-              >
-                {t.lancer}
-              </Bouton>
-            </div>
-          )}
+          <Planche
+            className="planche-petite"
+            image={images.carteAnge}
+            alt={textes.accueil.imageAnge}
+          />
         </div>
       </div>
 
-      {participants.length > 0 && (
-        <div className="pied-actions">
-          <Bouton variante="discret" onClick={() => void garder()}>
-            {t.telecharger}
-          </Bouton>
+      <div className="atelier" id="atelier">
+        <div className="cadre">
+          <div className="organisateur">
+            <section className="bloc" aria-labelledby="titre-echange">
+              <h2 id="titre-echange">{t.echange}</h2>
+              <Champ etiquette={textes.evenement.date}>
+                {(props) => (
+                  <input
+                    {...props}
+                    type="date"
+                    value={evenement.date}
+                    onChange={(e) => modifierEvenement('date', e.target.value)}
+                  />
+                )}
+              </Champ>
+              <Champ etiquette={textes.evenement.lieu}>
+                {(props) => (
+                  <input
+                    {...props}
+                    type="text"
+                    placeholder={t.lieuExemple}
+                    value={evenement.lieu}
+                    onChange={(e) => modifierEvenement('lieu', e.target.value)}
+                  />
+                )}
+              </Champ>
+              <Champ etiquette={textes.evenement.budget}>
+                {(props) => (
+                  <input
+                    {...props}
+                    type="text"
+                    placeholder={t.budgetExemple}
+                    value={evenement.budget}
+                    onChange={(e) => modifierEvenement('budget', e.target.value)}
+                  />
+                )}
+              </Champ>
+              <Champ etiquette={t.notesEtiquette}>
+                {(props) => (
+                  <textarea
+                    {...props}
+                    placeholder={t.notesExemple}
+                    value={evenement.notes}
+                    onChange={(e) => modifierEvenement('notes', e.target.value)}
+                  />
+                )}
+              </Champ>
+
+              <Champ etiquette={t.reprendre} aide={t.reprendreAide} erreur={erreurFichier}>
+                {(props) => (
+                  <input
+                    {...props}
+                    type="file"
+                    accept="application/json,.json"
+                    onChange={(e) => {
+                      const fichier = e.target.files?.[0]
+                      if (fichier) void reprendre(fichier)
+                      e.target.value = ''
+                    }}
+                  />
+                )}
+              </Champ>
+              {messageReprise && (
+                <p className="message-succes" role="status">
+                  {messageReprise}
+                </p>
+              )}
+            </section>
+
+            <div>
+              <section className="bloc" aria-labelledby="titre-participants">
+                <h2 id="titre-participants">{t.participants(participants.length)}</h2>
+                <Champ etiquette={t.nomParticipant} erreur={doublon && t.doublon(doublon)}>
+                  {(props) => (
+                    <div className="saisie-nom">
+                      <input
+                        {...props}
+                        type="text"
+                        autoComplete="off"
+                        value={nom}
+                        maxLength={40}
+                        onChange={(e) => {
+                          setNom(e.target.value)
+                          setDoublon(null)
+                        }}
+                        onKeyDown={(e) => e.key === 'Enter' && ajouterSaisie()}
+                      />
+                      <Bouton variante="secondaire" onClick={ajouterSaisie}>
+                        {t.ajouter}
+                      </Bouton>
+                    </div>
+                  )}
+                </Champ>
+
+                {participants.length === 0 ? (
+                  <p className="chapeau-vide">{t.chapeauVide}</p>
+                ) : (
+                  <ul className="chapeau">
+                    {participants.map((p) => (
+                      <Papier as="li" key={p}>
+                        <span className="prenom">{p}</span>
+                        <button
+                          className="retirer"
+                          aria-label={t.retirer(p)}
+                          onClick={() => supprimerParticipant(p)}
+                        >
+                          ×
+                        </button>
+                      </Papier>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <Exclusions
+                participants={participants}
+                exclusions={exclusions}
+                onChange={(liste) => modifier({ exclusions: liste })}
+              />
+
+              {participants.length > 0 && (
+                <details className="bloc idees">
+                  <summary>{t.idees}</summary>
+                  <p className="aide">{t.ideesAide}</p>
+                  {participants.map((p) => (
+                    <Champ key={p} etiquette={t.ideePour(p)}>
+                      {(props) => (
+                        <input
+                          {...props}
+                          type="text"
+                          maxLength={LONGUEUR_ENVIE}
+                          placeholder={t.ideeExemple}
+                          value={envieDe(envies, p)}
+                          onChange={(e) =>
+                            modifier({
+                              envies: avecEnvie(envies, p, nettoyerDebut(e.target.value)),
+                            })
+                          }
+                        />
+                      )}
+                    </Champ>
+                  ))}
+                </details>
+              )}
+
+              {passes.length > 0 && (
+                <div className="bloc">
+                  <label className="exclusion-couple">
+                    <input
+                      type="checkbox"
+                      checked={eviterPasses}
+                      onChange={(e) => modifier({ eviterPasses: e.target.checked })}
+                    />
+                    {t.eviter}
+                  </label>
+                  {eviterPasses && dernier && (
+                    <p className="aide">
+                      {t.eviterAide(exclusionsPassees.length, dernier.date.slice(0, 4))}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {participants.length > 1 && (
+                <div className="zone-tirage">
+                  {erreurChiffrement && (
+                    <p className="message-erreur" role="alert">
+                      {t.navigateurSansChiffrement}
+                    </p>
+                  )}
+                  {echec && (
+                    <p className="message-erreur" role="alert">
+                      {messageEchec(echec, textes)} {bloqueParAnDernier && t.eviterBloque}
+                    </p>
+                  )}
+                  <Bouton
+                    variante="principal"
+                    onClick={() => void lancerTirage()}
+                    disabled={echec !== null || enCours}
+                  >
+                    {t.lancer}
+                  </Bouton>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {participants.length > 0 && (
+            <div className="pied-actions">
+              <Bouton variante="discret" onClick={() => void garder()}>
+                {t.telecharger}
+              </Bouton>
+            </div>
+          )}
+          {piedDeGroupe}
         </div>
-      )}
-      {piedDeGroupe}
+      </div>
+
+      <section className="fonctionnement" aria-labelledby="titre-fonctionnement">
+        <div className="cadre fonctionnement-grille">
+          <div>
+            <Revele>
+              <h2 id="titre-fonctionnement">{f.titre}</h2>
+            </Revele>
+            <Revele rang={1}>
+              <p className="chapo">{f.chapo}</p>
+            </Revele>
+            <Revele rang={2}>
+              <Planche image={images.gravureHarpers} alt={textes.accueil.imageGravure} />
+            </Revele>
+          </div>
+          <Revele className="ticket">
+            <h3>{f.avant}</h3>
+            <ul>
+              {[l.ecrire, l.tirer, l.envoyer].map((texte, i) => (
+                <li key={texte} style={{ '--ligne': i } as CSSProperties}>
+                  <span>{texte}</span>
+                </li>
+              ))}
+            </ul>
+            <h3>{f.chacun}</h3>
+            <ul>
+              {[l.ouvrir, l.deplier].map((texte, i) => (
+                <li key={texte} style={{ '--ligne': i + 3 } as CSSProperties}>
+                  <span>{texte}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="total">{f.fin}</p>
+          </Revele>
+        </div>
+      </section>
+      <PiedDePage photo />
     </>
   )
 }
