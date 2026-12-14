@@ -1,8 +1,14 @@
 /** Une envie tient dans un lien : courte. */
 export const LONGUEUR_ENVIE = 300
 
+/** Coupée en caractères entiers (un emoji n'est jamais tranché en deux). */
 export function nettoyerEnvie(texte: string): string {
-  return texte.trim().slice(0, LONGUEUR_ENVIE)
+  return Array.from(texte.trim()).slice(0, LONGUEUR_ENVIE).join('')
+}
+
+/** Pendant la saisie : pas d'espaces en tête, la fin reste libre (on tape encore). */
+export function nettoyerDebut(texte: string): string {
+  return texte.replace(/^\s+/, '')
 }
 
 /**

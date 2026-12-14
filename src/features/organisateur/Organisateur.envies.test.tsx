@@ -49,6 +49,7 @@ describe('idées de cadeaux', () => {
       'href',
       'https://exemple.fr/ma-liste',
     )
+    expect(screen.getByText('(exemple.fr)')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'J’ai vu, je cache' }))
     await user.click(screen.getByRole('button', { name: 'Alice' }))
     await user.click(screen.getByRole('button', { name: 'Oui, c’est moi' }))

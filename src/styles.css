@@ -651,3 +651,6 @@ button:disabled {
   color: var(--sapin);
   font-weight: 700;
 }
+.envie-domaine {
+  color: var(--discret);
+}

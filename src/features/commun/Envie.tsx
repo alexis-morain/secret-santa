@@ -1,20 +1,27 @@
-import { adresseSure } from '../../domain/envies'
+import { adresseSure, nettoyerEnvie } from '../../domain/envies'
 import { useTextes } from '../../i18n/contexte'
 
-/** L'idée de cadeau pour la cible : un lien cliquable seulement s'il est web (http/https). */
+/**
+ * L'idée de cadeau pour la cible. Un lien n'est cliquable que s'il est web
+ * (http/https), et son domaine est affiché : on sait où l'on va.
+ */
 export function Envie({ texte }: { texte: string | undefined }) {
   const { revelation: t } = useTextes()
-  if (!texte) return null
-  const adresse = adresseSure(texte)
+  const propre = nettoyerEnvie(texte ?? '')
+  if (!propre) return null
+  const adresse = adresseSure(propre)
   return (
     <div className="envie">
       <p className="envie-titre">{t.envie}</p>
       {adresse ? (
-        <a href={adresse} target="_blank" rel="noopener noreferrer nofollow">
-          {t.voirListe}
-        </a>
+        <p>
+          <a href={adresse} target="_blank" rel="noopener noreferrer nofollow">
+            {t.voirListe}
+          </a>{' '}
+          <span className="envie-domaine">({new URL(adresse).hostname})</span>
+        </p>
       ) : (
-        <p className="envie-texte">{texte}</p>
+        <p className="envie-texte">{propre}</p>
       )}
     </div>
   )

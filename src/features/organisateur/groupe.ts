@@ -3,9 +3,10 @@ import type { Exclusion, Paire } from '../../domain/tirage'
 import { cleNom } from '../../domain/noms'
 import type { TiragePasse } from '../../crypto/empreintes'
 
-/** Une paire tirée et le lien chiffré de son donneur. */
+/** Une paire tirée, le lien chiffré de son donneur, et l'idée pour la cible figée au tirage. */
 export interface PaireLien extends Paire {
   lien: string
+  envie?: string
 }
 
 export interface TirageFait {
@@ -33,21 +34,25 @@ export interface Groupe {
   /** Ne pas retomber sur une paire de l'an dernier. */
   eviterPasses: boolean
   /** Idées de cadeaux par participant, transmises dans le lien de qui le tire. */
-  envies: Envie[]
+  envies: IdeeCadeau[]
 }
 
-export interface Envie {
+export interface IdeeCadeau {
   pour: string
   texte: string
 }
 
 /** L'idée pour un participant, ou chaîne vide. */
-export function envieDe(envies: readonly Envie[], nom: string): string {
+export function envieDe(envies: readonly IdeeCadeau[], nom: string): string {
   return envies.find((e) => cleNom(e.pour) === cleNom(nom))?.texte ?? ''
 }
 
 /** Remplace l'idée d'un participant ; une idée vide disparaît. */
-export function avecEnvie(envies: readonly Envie[], pour: string, texte: string): Envie[] {
+export function avecEnvie(
+  envies: readonly IdeeCadeau[],
+  pour: string,
+  texte: string,
+): IdeeCadeau[] {
   const autres = envies.filter((e) => cleNom(e.pour) !== cleNom(pour))
   return texte.trim() ? [...autres, { pour, texte }] : autres
 }
@@ -124,8 +129,9 @@ export const sansDoublon = (noms: string[]) => new Set(noms.map(cleNom)).size ==
 
 export const estEvenement = avecChamps<Evenement>('date', 'lieu', 'budget', 'notes')
 export const estExclusion = avecChamps<Exclusion>('de', 'pour')
-const estPaireLien = avecChamps<PaireLien>('de', 'pour', 'lien')
-const estEnvie = avecChamps<Envie>('pour', 'texte')
+const estPaireLien = (v: unknown): v is PaireLien =>
+  avecChamps<PaireLien>('de', 'pour', 'lien')(v) && (v.envie === undefined || estTexte(v.envie))
+const estEnvie = avecChamps<IdeeCadeau>('pour', 'texte')
 
 export function estTiragePasse(v: unknown): v is TiragePasse {
   return (

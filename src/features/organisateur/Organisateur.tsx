@@ -5,7 +5,7 @@ import { exclusionsDepuisEmpreintes } from '../../crypto/empreintes'
 import { creerFichier, lireFichier, TAILLE_MAX } from './fichierGroupe'
 import { retirerExclusionsDe } from '../../domain/exclusions'
 import { ajouterParticipant } from '../../domain/noms'
-import { LONGUEUR_ENVIE, nettoyerEnvie } from '../../domain/envies'
+import { LONGUEUR_ENVIE, nettoyerDebut, nettoyerEnvie } from '../../domain/envies'
 import { Exclusions } from './Exclusions'
 import { Resultats } from './Resultats'
 import { Bouton, Champ, Papier } from '../commun/ui'
@@ -26,9 +26,6 @@ import {
   sauverGroupe,
   type Groupe,
 } from './groupe'
-
-/** Pendant la saisie : pas d'espaces en tête, la fin reste libre (on tape encore). */
-const nettoyerDebut = (texte: string) => texte.replace(/^\s+/, '')
 
 export function Organisateur() {
   const textes = useTextes()
@@ -120,19 +117,16 @@ export function Organisateur() {
       if (!resultat.ok) return
       // Liens chiffrés tout de suite : le partage au clic reste synchrone (exigé par Safari).
       const paires = await Promise.all(
-        resultat.paires.map(async (paire) => ({
-          ...paire,
-          lien: adresseLien(
-            await chiffrerMission({
-              ...paire,
-              ...evenement,
-              ...(envieDe(envies, paire.pour) && {
-                envie: nettoyerEnvie(envieDe(envies, paire.pour)),
-              }),
-            }),
-            textes.langue,
-          ),
-        })),
+        resultat.paires.map(async (paire) => {
+          // L'idée est figée au tirage : le lien et le mode soirée montrent la même.
+          const envie = nettoyerEnvie(envieDe(envies, paire.pour))
+          const mission = { ...paire, ...evenement, ...(envie && { envie }) }
+          return {
+            ...paire,
+            ...(envie && { envie }),
+            lien: adresseLien(await chiffrerMission(mission), textes.langue),
+          }
+        }),
       )
       modifier({ tirage: { paires, envoyes: [], vus: [], soiree: false } })
     } catch {
@@ -193,7 +187,6 @@ export function Organisateur() {
       <ModeSoiree
         tirage={tirage}
         evenement={evenement}
-        envies={envies}
         onChange={(suite) => modifier({ tirage: suite })}
         onQuitter={() => modifier({ tirage: { ...tirage, soiree: false } })}
       />

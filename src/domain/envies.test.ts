@@ -11,10 +11,13 @@ describe('envies', () => {
     expect(adresseSure('data:text/html,<script>')).toBeNull()
     expect(adresseSure('un livre de cuisine')).toBeNull()
     expect(adresseSure('https://exemple.fr et un pull')).toBeNull()
+    expect(adresseSure('https://exemple.fr\u00a0x')).toBeNull()
+    expect(adresseSure(' JavaScript:alert(1)')).toBeNull()
   })
 
   it('nettoie et limite la longueur d’une envie', () => {
     expect(nettoyerEnvie('  un pull  ')).toBe('un pull')
     expect(nettoyerEnvie('x'.repeat(600))).toHaveLength(300)
+    expect(Array.from(nettoyerEnvie('🎁'.repeat(400)))).toEqual(Array(300).fill('🎁'))
   })
 })

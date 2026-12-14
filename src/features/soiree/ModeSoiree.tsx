@@ -1,12 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Evenement } from '../../domain/evenement'
 import { InfosEvenement } from '../commun/InfosEvenement'
-import {
-  envieDe,
-  marquerVu,
-  type Envie as EnvieGroupe,
-  type TirageFait,
-} from '../organisateur/groupe'
+import { marquerVu, type TirageFait } from '../organisateur/groupe'
 import { Envie } from '../commun/Envie'
 import { Bouton, Papier } from '../commun/ui'
 import { useTextes } from '../../i18n/contexte'
@@ -14,7 +9,6 @@ import { useTextes } from '../../i18n/contexte'
 interface Props {
   tirage: TirageFait
   evenement: Evenement
-  envies: readonly EnvieGroupe[]
   onChange: (tirage: TirageFait) => void
   onQuitter: () => void
 }
@@ -44,7 +38,7 @@ function useEcranAllume() {
   }, [])
 }
 
-export function ModeSoiree({ tirage, evenement, envies, onChange, onQuitter }: Props) {
+export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
   const { soiree: t } = useTextes()
   const [etape, setEtape] = useState<Etape>({ ecran: 'liste' })
   const titre = useRef<HTMLHeadingElement>(null)
@@ -95,7 +89,7 @@ export function ModeSoiree({ tirage, evenement, envies, onChange, onQuitter }: P
             {paire?.pour}
           </div>
         </Papier>
-        <Envie texte={paire ? envieDe(envies, paire.pour) : undefined} />
+        <Envie texte={paire?.envie} />
         <InfosEvenement evenement={evenement} />
         <Bouton variante="principal" onClick={vuEtCache}>
           {t.cacher}

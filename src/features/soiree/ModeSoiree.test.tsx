@@ -20,13 +20,7 @@ const tirageInitial: TirageFait = {
 function Banc({ onQuitter = () => {} }: { onQuitter?: () => void }) {
   const [tirage, setTirage] = useState(tirageInitial)
   return (
-    <ModeSoiree
-      tirage={tirage}
-      evenement={evenement}
-      envies={[]}
-      onChange={setTirage}
-      onQuitter={onQuitter}
-    />
+    <ModeSoiree tirage={tirage} evenement={evenement} onChange={setTirage} onQuitter={onQuitter} />
   )
 }
 
