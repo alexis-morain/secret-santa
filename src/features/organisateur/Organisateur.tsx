@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { tirer, verifierFaisable, type Exclusion, type Paire } from '../../domain/tirage'
+import { useEffect, useState } from 'react'
+import type { Evenement } from '../../domain/evenement'
+import { tirer, verifierFaisable } from '../../domain/tirage'
 import { retirerExclusionsDe } from '../../domain/exclusions'
 import { Exclusions } from './Exclusions'
 import { hasardCrypto } from '../../domain/hasard'
@@ -7,36 +8,46 @@ import { messageEchec } from './messages'
 import { chiffrerMission } from '../../crypto/lienChiffre'
 import { adresseLien } from '../commun/adresses'
 import { PiedDePage } from '../commun/PiedDePage'
+import {
+  chargerGroupe,
+  effacerGroupe,
+  GROUPE_VIDE,
+  sauverGroupe,
+  type Groupe,
+  type PaireLien,
+} from './groupe'
 
 export function Organisateur() {
-  const [date, setDate] = useState('')
-  const [budget, setBudget] = useState('')
-  const [lieu, setLieu] = useState('')
-  const [notes, setNotes] = useState('')
-
+  const [groupe, setGroupe] = useState<Groupe>(() => chargerGroupe(localStorage))
+  const { evenement, participants, exclusions, tirage } = groupe
   const [nom, setNom] = useState('')
-  const [participants, setParticipants] = useState<string[]>([])
-  const [exclusions, setExclusions] = useState<Exclusion[]>([])
-  /** Chaque paire avec le lien chiffré de son donneur, prêt à partager. */
-  const [resultats, setResultats] = useState<(Paire & { lien: string })[] | null>(null)
-
   const [enCours, setEnCours] = useState(false)
   const [erreurChiffrement, setErreurChiffrement] = useState(false)
+
+  // Chaque changement est gardé dans le navigateur : un rechargement ne perd rien.
+  useEffect(() => {
+    sauverGroupe(localStorage, groupe)
+  }, [groupe])
+
+  const modifier = (changement: Partial<Groupe>) => setGroupe((g) => ({ ...g, ...changement }))
+  const modifierEvenement = (champ: keyof Evenement, valeur: string) =>
+    setGroupe((g) => ({ ...g, evenement: { ...g.evenement, [champ]: valeur } }))
 
   // Vérifié à chaque changement : on sait que le tirage est impossible avant de cliquer.
   const echec = participants.length >= 2 ? verifierFaisable(participants, exclusions) : null
 
   const ajouterParticipant = () => {
     if (nom !== '' && !participants.includes(nom)) {
-      setParticipants([...participants, nom])
+      modifier({ participants: [...participants, nom] })
       setNom('')
     }
   }
 
-  const supprimerParticipant = (indexToDelete: number) => {
-    const nomRetire = participants[indexToDelete]
-    setParticipants(participants.filter((_, index) => index !== indexToDelete))
-    if (nomRetire !== undefined) setExclusions(retirerExclusionsDe(exclusions, nomRetire))
+  const supprimerParticipant = (nomRetire: string) => {
+    modifier({
+      participants: participants.filter((p) => p !== nomRetire),
+      exclusions: retirerExclusionsDe(exclusions, nomRetire),
+    })
   }
 
   const lancerTirage = async () => {
@@ -47,13 +58,13 @@ export function Organisateur() {
     setErreurChiffrement(false)
     try {
       // Liens chiffrés tout de suite : le partage au clic reste synchrone (exigé par Safari).
-      const avecLiens = await Promise.all(
+      const paires = await Promise.all(
         resultat.paires.map(async (paire) => ({
           ...paire,
-          lien: adresseLien(await chiffrerMission({ ...paire, date, lieu, budget, notes })),
+          lien: adresseLien(await chiffrerMission({ ...paire, ...evenement })),
         })),
       )
-      setResultats(avecLiens)
+      modifier({ tirage: { paires, envoyes: [] } })
     } catch {
       setErreurChiffrement(true)
     } finally {
@@ -61,7 +72,25 @@ export function Organisateur() {
     }
   }
 
-  const partager = async (paire: Paire & { lien: string }) => {
+  const refaireTirage = () => {
+    const ok = window.confirm(
+      'Refaire le tirage ? Les liens déjà envoyés montreront encore l’ancienne cible : il faudra renvoyer les nouveaux à tout le monde.',
+    )
+    if (ok) modifier({ tirage: null })
+  }
+
+  const effacer = () => {
+    if (
+      !window.confirm(
+        'Effacer ce groupe de ce navigateur ? Participants, exclusions et tirage seront perdus.',
+      )
+    )
+      return
+    effacerGroupe(localStorage)
+    setGroupe(GROUPE_VIDE)
+  }
+
+  const partager = async (paire: PaireLien) => {
     const url = paire.lien
     const message = `🎅 Ho ho ho ${paire.de} !\n\nTa mission Secret Santa t'attend ici :\n${url}`
 
@@ -87,7 +116,7 @@ export function Organisateur() {
         <span className="emoji">🎅</span> Organise ton Secret Santa
       </h1>
 
-      {!resultats ? (
+      {!tirage ? (
         <>
           {/* BLOC 1 : Détails de l'événement */}
           <div className="section-block">
@@ -112,8 +141,8 @@ export function Organisateur() {
               <input
                 type="date"
                 lang="fr-FR"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
+                value={evenement.date}
+                onChange={(e) => modifierEvenement('date', e.target.value)}
                 className="input-field"
                 style={{ marginBottom: '0' }}
               />
@@ -122,22 +151,22 @@ export function Organisateur() {
             <input
               type="text"
               placeholder="Lieu (ex: Chez Maman)"
-              value={lieu}
-              onChange={(e) => setLieu(e.target.value)}
+              value={evenement.lieu}
+              onChange={(e) => modifierEvenement('lieu', e.target.value)}
               className="input-field"
             />
             <input
               type="text"
               placeholder="Budget (ex: 10€)"
-              value={budget}
-              onChange={(e) => setBudget(e.target.value)}
+              value={evenement.budget}
+              onChange={(e) => modifierEvenement('budget', e.target.value)}
               className="input-field"
             />
 
             <textarea
               placeholder="Notes supplémentaires"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              value={evenement.notes}
+              onChange={(e) => modifierEvenement('notes', e.target.value)}
               className="input-field"
             />
           </div>
@@ -160,11 +189,14 @@ export function Organisateur() {
             </div>
 
             <ul>
-              {participants.map((p, i) => (
+              {participants.map((p) => (
                 <li key={p}>
                   {p}
-                  {/* Bouton croix rouge */}
-                  <button className="btn-remove" onClick={() => supprimerParticipant(i)}>
+                  <button
+                    className="btn-remove"
+                    aria-label={`Retirer ${p}`}
+                    onClick={() => supprimerParticipant(p)}
+                  >
                     ×
                   </button>
                 </li>
@@ -175,7 +207,7 @@ export function Organisateur() {
           <Exclusions
             participants={participants}
             exclusions={exclusions}
-            onChange={setExclusions}
+            onChange={(liste) => modifier({ exclusions: liste })}
           />
 
           {/* BLOC 3 : Bouton Lancer */}
@@ -209,16 +241,22 @@ export function Organisateur() {
             <span className="emoji">🎁</span> Tirage prêt !
           </h2>
           <div className="liste-boutons">
-            {resultats.map((paire, index) => (
-              <button key={index} className="btn-share" onClick={() => partager(paire)}>
+            {tirage.paires.map((paire) => (
+              <button key={paire.de} className="btn-share" onClick={() => void partager(paire)}>
                 <span className="emoji">📤</span> {paire.de} : lui partager son lien secret
               </button>
             ))}
           </div>
-          <button className="btn-reset" onClick={() => setResultats(null)}>
-            🔄 Recommencer
+          <button className="btn-reset" onClick={refaireTirage}>
+            🔄 Refaire le tirage
           </button>
         </div>
+      )}
+
+      {(participants.length > 0 || tirage) && (
+        <button className="btn-reset btn-effacer" onClick={effacer}>
+          Effacer ce groupe
+        </button>
       )}
 
       <PiedDePage />
