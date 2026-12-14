@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ErreurTirages, creerClientTirages } from './tirages'
+import { DELAIS_PAR_DEFAUT, ErreurTirages, creerClientTirages } from './tirages'
 
 const reponse = (statut: number, corps?: unknown) =>
   new Response(corps === undefined ? null : JSON.stringify(corps), { status: statut })
@@ -81,6 +81,72 @@ describe('client des liens courts', () => {
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer jeton')
     await expect(
       creerClientTirages(() => Promise.reject(new Error('x')), '/api').supprimer('AbCdEfGh', 'j'),
-    ).resolves.toBeUndefined()
+    ).resolves.toBe(false)
+  })
+
+  it('dit si la suppression a abouti : effacé ou déjà absent, oui ; refus, panne ou réseau, non', async () => {
+    const supprimer = (r: Promise<Response>) =>
+      creerClientTirages(() => r, '/api').supprimer('AbCdEfGh', 'j')
+    expect(await supprimer(Promise.resolve(reponse(204)))).toBe(true)
+    expect(await supprimer(Promise.resolve(reponse(404, { erreur: 'introuvable' })))).toBe(true)
+    expect(await supprimer(Promise.resolve(reponse(401, { erreur: 'jeton' })))).toBe(false)
+    expect(await supprimer(Promise.resolve(reponse(500, {})))).toBe(false)
+    expect(await supprimer(Promise.resolve(reponse(429, {})))).toBe(false)
+    expect(await supprimer(Promise.reject(new TypeError('hors ligne')))).toBe(false)
+  })
+})
+
+describe('délais d’attente', () => {
+  /** Un réseau qui ne répond jamais : seule l'annulation par le signal le fait rendre la main. */
+  const silence = (_u: string, init: RequestInit) =>
+    new Promise<Response>((_resolve, rejeter) => {
+      init.signal?.addEventListener('abort', () => rejeter(init.signal?.reason))
+    })
+
+  it('fixe 8 s pour publier, 10 s pour ouvrir, 8 s pour supprimer', () => {
+    expect(DELAIS_PAR_DEFAUT).toEqual({ publier: 8000, lire: 10000, supprimer: 8000 })
+  })
+
+  it('passe un signal d’annulation à chaque appel', async () => {
+    const appel = vi.fn().mockResolvedValue(reponse(200, { mission: 'x' }))
+    const api = creerClientTirages(appel, '/api')
+    await api.lire('AbCdEfGh', 0)
+    await api.supprimer('AbCdEfGh', 'j')
+    appel.mockResolvedValue(reponse(201, { id: 'AbCdEfGh', jetonSuppression: 'j' }))
+    await api.publier(['aaa'])
+    for (const [, init] of appel.mock.calls as [string, RequestInit][]) {
+      expect(init.signal).toBeInstanceOf(AbortSignal)
+    }
+  })
+
+  it('une publication sans réponse échoue en « injoignable » au bout du délai', async () => {
+    const api = creerClientTirages(silence, '/api', { publier: 20, lire: 20, supprimer: 20 })
+    const debut = Date.now()
+    await expect(api.publier(['aaa'])).rejects.toMatchObject({ code: 'injoignable' })
+    expect(Date.now() - debut).toBeLessThan(2000)
+  })
+
+  it('une ouverture sans réponse échoue en « injoignable » (écran « Réessayer »)', async () => {
+    const api = creerClientTirages(silence, '/api', { publier: 20, lire: 20, supprimer: 20 })
+    await expect(api.lire('AbCdEfGh', 0)).rejects.toMatchObject({ code: 'injoignable' })
+  })
+
+  it('une suppression sans réponse rend false au bout du délai', async () => {
+    const api = creerClientTirages(silence, '/api', { publier: 20, lire: 20, supprimer: 20 })
+    expect(await api.supprimer('AbCdEfGh', 'j')).toBe(false)
+  })
+
+  it('un corps qui n’arrive jamais est aussi coupé par le délai', async () => {
+    const appel = (_u: string, init: RequestInit) =>
+      Promise.resolve({
+        status: 200,
+        ok: true,
+        json: () =>
+          new Promise((_r, rejeter) =>
+            init.signal?.addEventListener('abort', () => rejeter(init.signal?.reason)),
+          ),
+      } as unknown as Response)
+    const api = creerClientTirages(appel, '/api', { publier: 20, lire: 20, supprimer: 20 })
+    await expect(api.lire('AbCdEfGh', 0)).rejects.toMatchObject({ code: 'injoignable' })
   })
 })

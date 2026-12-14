@@ -11,13 +11,18 @@ export class ErreurTirages extends Error {
 
 type Appel = (url: string, init: RequestInit) => Promise<Response>
 
+/** Au-delà, on n'attend plus : publication → liens longs, ouverture → « Réessayer ». */
+export const DELAIS_PAR_DEFAUT = { publier: 8000, lire: 10_000, supprimer: 8000 }
+
 export function creerClientTirages(
   appel: Appel = (u, i) => fetch(u, i),
   base = `${import.meta.env.BASE_URL}api`,
+  delais = DELAIS_PAR_DEFAUT,
 ) {
-  async function requete(url: string, init: RequestInit): Promise<Response> {
+  async function requete(url: string, init: RequestInit, delai: number): Promise<Response> {
     try {
-      return await appel(`${base}${url}`, init)
+      // Le signal couvre aussi la lecture du corps de la réponse.
+      return await appel(`${base}${url}`, { ...init, signal: AbortSignal.timeout(delai) })
     } catch {
       throw new ErreurTirages('injoignable')
     }
@@ -29,11 +34,15 @@ export function creerClientTirages(
       missions: readonly string[],
       dateEvenement?: string,
     ): Promise<{ id: string; jetonSuppression: string }> {
-      const r = await requete('/tirages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ missions, ...(dateEvenement && { dateEvenement }) }),
-      })
+      const r = await requete(
+        '/tirages',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ missions, ...(dateEvenement && { dateEvenement }) }),
+        },
+        delais.publier,
+      )
       if (r.status >= 500 || r.status === 429) throw new ErreurTirages('injoignable')
       if (r.status !== 201) throw new ErreurTirages('refuse')
       try {
@@ -49,7 +58,7 @@ export function creerClientTirages(
 
     /** Le texte chiffré d'une mission. Lève ErreurTirages (introuvable ou injoignable). */
     async lire(id: string, rang: number): Promise<string> {
-      const r = await requete(`/tirages/${id}/${rang.toString(36)}`, { method: 'GET' })
+      const r = await requete(`/tirages/${id}/${rang.toString(36)}`, { method: 'GET' }, delais.lire)
       if (r.status === 404) throw new ErreurTirages('introuvable')
       if (!r.ok) throw new ErreurTirages('injoignable')
       try {
@@ -61,15 +70,20 @@ export function creerClientTirages(
       throw new ErreurTirages('injoignable')
     },
 
-    /** Efface un tirage du serveur. Au mieux : l'alarme du serveur finira de toute façon le travail. */
-    async supprimer(id: string, jeton: string): Promise<void> {
+    /**
+     * Efface un tirage du serveur. true si c'est fait (ou s'il n'existait déjà plus), false si
+     * le serveur n'a pas pu être joint ou a refusé : l'alarme du serveur efface de toute façon.
+     */
+    async supprimer(id: string, jeton: string): Promise<boolean> {
       try {
-        await appel(`${base}/tirages/${id}`, {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${jeton}` },
-        })
+        const r = await requete(
+          `/tirages/${id}`,
+          { method: 'DELETE', headers: { Authorization: `Bearer ${jeton}` } },
+          delais.supprimer,
+        )
+        return r.status === 204 || r.status === 404
       } catch {
-        // Hors ligne ou serveur en panne : rien à faire de plus.
+        return false
       }
     },
   }
