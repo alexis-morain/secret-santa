@@ -1,6 +1,7 @@
 import type { Evenement } from '../../domain/evenement'
 import type { Exclusion, Paire } from '../../domain/tirage'
 import { cleNom } from '../../domain/noms'
+import type { TiragePasse } from '../../crypto/empreintes'
 
 /** Une paire tirée et le lien chiffré de son donneur. */
 export interface PaireLien extends Paire {
@@ -27,6 +28,10 @@ export interface Groupe {
   participants: string[]
   exclusions: Exclusion[]
   tirage: TirageFait | null
+  /** Tirages des années passées, repris d'un fichier (empreintes seulement). */
+  passes: TiragePasse[]
+  /** Ne pas retomber sur une paire des années passées. */
+  eviterPasses: boolean
 }
 
 export const GROUPE_VIDE: Groupe = {
@@ -34,6 +39,8 @@ export const GROUPE_VIDE: Groupe = {
   participants: [],
   exclusions: [],
   tirage: null,
+  passes: [],
+  eviterPasses: false,
 }
 
 export const CLE_GROUPE = 'secret-santa:groupe:v1'
@@ -79,23 +86,35 @@ export function chargerGroupe(stockage: Storage): Groupe {
 
 /** Champs ajoutés après coup : un groupe sauvé par une version précédente reste lisible. */
 function completer(valeur: unknown): unknown {
-  if (!estObjet(valeur) || !estObjet(valeur.tirage)) return valeur
-  return { ...valeur, tirage: { vus: [], soiree: false, ...valeur.tirage } }
+  if (!estObjet(valeur)) return valeur
+  const avecPasses = { passes: [], eviterPasses: false, ...valeur }
+  if (!estObjet(valeur.tirage)) return avecPasses
+  return { ...avecPasses, tirage: { vus: [], soiree: false, ...valeur.tirage } }
 }
 
-const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
-const estTexte = (v: unknown): v is string => typeof v === 'string'
-const estListe = <T>(v: unknown, estElement: (x: unknown) => x is T): v is T[] =>
+export const estObjet = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null
+export const estTexte = (v: unknown): v is string => typeof v === 'string'
+export const estListe = <T>(v: unknown, estElement: (x: unknown) => x is T): v is T[] =>
   Array.isArray(v) && v.every(estElement)
 const avecChamps =
   <T>(...champs: (keyof T & string)[]) =>
   (v: unknown): v is T =>
     estObjet(v) && champs.every((c) => estTexte(v[c]))
-const sansDoublon = (noms: string[]) => new Set(noms.map(cleNom)).size === noms.length
+export const sansDoublon = (noms: string[]) => new Set(noms.map(cleNom)).size === noms.length
 
-const estEvenement = avecChamps<Evenement>('date', 'lieu', 'budget', 'notes')
-const estExclusion = avecChamps<Exclusion>('de', 'pour')
+export const estEvenement = avecChamps<Evenement>('date', 'lieu', 'budget', 'notes')
+export const estExclusion = avecChamps<Exclusion>('de', 'pour')
 const estPaireLien = avecChamps<PaireLien>('de', 'pour', 'lien')
+
+export function estTiragePasse(v: unknown): v is TiragePasse {
+  return (
+    estObjet(v) &&
+    estTexte(v.date) &&
+    estTexte(v.sel) &&
+    estListe(v.empreintes, (e): e is string => estTexte(e) && /^[0-9a-f]{64}$/.test(e))
+  )
+}
 
 function estTirage(v: unknown): v is TirageFait {
   return (
@@ -114,6 +133,8 @@ function estGroupe(v: unknown): v is Groupe {
     estListe(v.participants, estTexte) &&
     sansDoublon(v.participants) &&
     estListe(v.exclusions, estExclusion) &&
-    (v.tirage === null || estTirage(v.tirage))
+    (v.tirage === null || estTirage(v.tirage)) &&
+    estListe(v.passes, estTiragePasse) &&
+    typeof v.eviterPasses === 'boolean'
   )
 }

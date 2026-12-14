@@ -7,13 +7,14 @@ function aplatir(objet: object, prefixe = ''): Map<string, string> {
   for (const [cle, valeur] of Object.entries(objet)) {
     const chemin = prefixe ? `${prefixe}.${cle}` : cle
     if (typeof valeur === 'function') {
-      const args = chemin.endsWith('blocage')
-        ? [['Alice', 'Bob'], ['Chloé']]
-        : chemin.endsWith('compteur')
-          ? [2, 6]
-          : chemin.endsWith('formaterDate')
-            ? ['2026-12-24']
-            : ['Alice', 'Bob']
+      // Arguments d'exemple selon la fonction ; par défaut, des prénoms.
+      const exemples: Record<string, unknown[]> = {
+        blocage: [['Alice', 'Bob'], ['Chloé']],
+        compteur: [2, 6],
+        formaterDate: ['2026-12-24'],
+        eviterAide: [2, ['2024', '2025']],
+      }
+      const args = exemples[cle] ?? ['Alice', 'Bob']
       sortie.set(chemin, String((valeur as (...a: unknown[]) => unknown)(...args)))
     } else if (typeof valeur === 'object' && valeur !== null) {
       for (const [k, v] of aplatir(valeur, chemin)) sortie.set(k, v)

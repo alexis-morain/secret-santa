@@ -17,7 +17,15 @@ const tirageInitial: TirageFait = {
 
 function Banc() {
   const [tirage, setTirage] = useState(tirageInitial)
-  return <Resultats tirage={tirage} onChange={setTirage} onRefaire={() => {}} onSoiree={() => {}} />
+  return (
+    <Resultats
+      tirage={tirage}
+      onChange={setTirage}
+      onRefaire={() => {}}
+      onSoiree={() => {}}
+      onGarder={() => {}}
+    />
+  )
 }
 
 const ligne = (nom: string) => screen.getByRole('group', { name: nom })
@@ -80,7 +88,13 @@ describe('résultats et partage', () => {
       soiree: false,
     }
     render(
-      <Resultats tirage={tirage} onChange={() => {}} onRefaire={() => {}} onSoiree={() => {}} />,
+      <Resultats
+        tirage={tirage}
+        onChange={() => {}}
+        onRefaire={() => {}}
+        onSoiree={() => {}}
+        onGarder={() => {}}
+      />,
     )
     expect(screen.getByRole('group', { name: 'Marie Claire' })).toBeInTheDocument()
   })

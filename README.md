@@ -11,6 +11,8 @@ En ligne : https://alexis.morain.fr/secretsanta/
 - Un lien chiffré par participant, à envoyer par le partage du téléphone, WhatsApp, SMS, mail ou copie. Une case « Envoyé » suit qui a reçu son lien.
 - Mode soirée : tout le monde autour d'un téléphone, chacun touche son prénom, voit sa cible, la cache et passe au suivant.
 - Le groupe et le tirage restent dans le navigateur de l'organisateur : un rechargement ne perd rien. Un bouton efface tout.
+- D'une année sur l'autre : « Garder ce groupe pour l'an prochain » télécharge un fichier (prénoms, exclusions, paires tirées). L'année suivante, on le reprend et on coche « Pas la même personne que les années passées ».
+- En français et en anglais (`/secretsanta/en/`), selon le navigateur ou au choix.
 
 ## Comment le secret est gardé
 
@@ -19,6 +21,8 @@ Il n'y a pas de serveur d'application : la page est un site statique, tout se pa
 Chaque lien a la forme `https://alexis.morain.fr/secretsanta/#1.<clé>.<données chiffrées>`. Les données (donneur, cible, date, lieu, budget, notes) sont chiffrées en AES-GCM par WebCrypto, avec une clé neuve pour chaque lien. Tout est après le `#` : le navigateur n'envoie jamais cette partie au serveur, et les aperçus de lien des messageries ne la voient pas. Un lien modifié est rejeté.
 
 Limite assumée : l'organisateur a tous les liens entre les mains, il peut donc ouvrir ceux des autres. L'appli ne lui montre jamais les paires en clair, mais elle ne peut pas l'empêcher de tricher. Un tirage où personne, organisateur compris, ne peut voir les paires demande un serveur.
+
+Le fichier « pour l'an prochain » ne contient ni les liens ni les paires en clair : chaque paire y est une empreinte SHA-256 salée. Elle évite de lire qui a offert à qui d'un coup d'œil, sans être un secret fort : avec la liste des prénoms, on retrouve les paires en essayant toutes les combinaisons.
 
 Les liens de la première version (`?data=...`, décembre 2025) n'étaient qu'encodés en Base64, lisibles par n'importe qui. Ils restent lisibles par cette version.
 

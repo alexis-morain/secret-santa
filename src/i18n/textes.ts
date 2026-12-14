@@ -51,6 +51,15 @@ export const fr = {
     effacer: 'Effacer ce groupe',
     confirmerEffacer: `Effacer ce groupe de ce navigateur${N}? Participants, exclusions, tirage et liens seront supprimés.`,
     confirmerRefaire: `Refaire le tirage${N}? Les liens déjà envoyés montreront encore l’ancienne cible${N}: il faudra renvoyer les nouveaux à tout le monde, et le suivi des envois repart à zéro.`,
+    reprendre: 'Reprendre un groupe d’une année passée',
+    reprendreAide:
+      'Le fichier gardé l’an dernier : prénoms, exclusions, et les paires tirées sans les montrer.',
+    fichierIllisible: 'Ce fichier n’est pas un groupe Secret Santa.',
+    fichierVersion: 'Ce fichier vient d’une version plus récente de l’appli. Recharge la page.',
+    confirmerRemplacer: `Remplacer le groupe en cours par celui du fichier${N}?`,
+    eviter: 'Pas la même personne que les années passées',
+    eviterAide: (paires: number, annees: readonly string[]) =>
+      `${paires} paire${paires > 1 ? 's' : ''} déjà tirée${paires > 1 ? 's' : ''} (${annees.join(', ')}) ne ressortir${paires > 1 ? 'ont' : 'a'} pas.`,
   },
   echecs: {
     tropPeu: 'Il faut au moins 2 personnes.',
@@ -91,6 +100,9 @@ export const fr = {
     memePieceAide: `Pas besoin d’envoyer de liens${N}: le téléphone passe de main en main.`,
     soiree: 'Mode soirée',
     refaire: 'Refaire le tirage',
+    garder: 'Garder ce groupe pour l’an prochain',
+    garderAide:
+      'Télécharge un fichier à reprendre l’an prochain pour ne pas retomber sur les mêmes paires. Il ne contient ni les liens ni qui offre à qui en clair.',
   },
   partage: {
     titre: 'Secret Santa',
@@ -177,6 +189,15 @@ export const en: Textes = {
       'Delete this group from this browser? Participants, exclusions, draw and links will be removed.',
     confirmerRefaire:
       'Draw again? Links you’ve already sent will still show the old name, so you’ll need to send the new ones to everyone. The sent list starts over.',
+    reprendre: 'Reuse a group from a past year',
+    reprendreAide:
+      'The file you kept last year: names, exclusions, and who drew whom, without showing it.',
+    fichierIllisible: 'This file isn’t a Secret Santa group.',
+    fichierVersion: 'This file comes from a newer version of the app. Reload the page.',
+    confirmerRemplacer: 'Replace the current group with the one in the file?',
+    eviter: 'Not the same person as past years',
+    eviterAide: (paires: number, annees: readonly string[]) =>
+      `${paires} pair${paires > 1 ? 's' : ''} drawn before (${annees.join(', ')}) won’t come up again.`,
   },
   echecs: {
     tropPeu: 'You need at least 2 people.',
@@ -215,6 +236,9 @@ export const en: Textes = {
     memePieceAide: 'No need to send links: just pass the phone around.',
     soiree: 'Party mode',
     refaire: 'Draw again',
+    garder: 'Keep this group for next year',
+    garderAide:
+      'Download a file to reuse next year so nobody draws the same person twice. It contains neither the links nor who gives to whom in plain text.',
   },
   partage: {
     titre: 'Secret Santa',

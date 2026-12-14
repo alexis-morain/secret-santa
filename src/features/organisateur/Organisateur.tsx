@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { Evenement } from '../../domain/evenement'
-import { tirer, verifierFaisable } from '../../domain/tirage'
+import { tirer, verifierFaisable, type Exclusion } from '../../domain/tirage'
+import { exclusionsDepuisEmpreintes } from '../../crypto/empreintes'
+import { creerFichier, lireFichier } from './fichierGroupe'
 import { retirerExclusionsDe } from '../../domain/exclusions'
 import { ajouterParticipant } from '../../domain/noms'
 import { Exclusions } from './Exclusions'
@@ -26,11 +28,13 @@ export function Organisateur() {
   const textes = useTextes()
   const t = textes.organisateur
   const [groupe, setGroupe] = useState<Groupe>(() => chargerGroupe(localStorage))
-  const { evenement, participants, exclusions, tirage } = groupe
+  const { evenement, participants, exclusions, tirage, passes, eviterPasses } = groupe
   const [nom, setNom] = useState('')
   const [doublon, setDoublon] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
   const [erreurChiffrement, setErreurChiffrement] = useState(false)
+  const [erreurFichier, setErreurFichier] = useState<string | null>(null)
+  const [exclusionsPassees, setExclusionsPassees] = useState<Exclusion[]>([])
 
   const [stockageRefuse, setStockageRefuse] = useState(false)
 
@@ -52,8 +56,24 @@ export function Organisateur() {
   const modifierEvenement = (champ: keyof Evenement, valeur: string) =>
     setGroupe((g) => ({ ...g, evenement: { ...g.evenement, [champ]: valeur } }))
 
+  // Paires des années passées à éviter, recalculées quand le groupe change.
+  useEffect(() => {
+    let actif = true
+    const calcul = eviterPasses
+      ? exclusionsDepuisEmpreintes(participants, passes)
+      : Promise.resolve<Exclusion[]>([])
+    void calcul.then((liste) => {
+      if (actif) setExclusionsPassees(liste)
+    })
+    return () => {
+      actif = false
+    }
+  }, [participants, passes, eviterPasses])
+
+  const exclusionsDuTirage = eviterPasses ? [...exclusions, ...exclusionsPassees] : exclusions
+
   // Vérifié à chaque changement : on sait que le tirage est impossible avant de cliquer.
-  const echec = participants.length >= 2 ? verifierFaisable(participants, exclusions) : null
+  const echec = participants.length >= 2 ? verifierFaisable(participants, exclusionsDuTirage) : null
 
   const ajouterSaisie = () => {
     const ajout = ajouterParticipant(participants, nom)
@@ -75,7 +95,9 @@ export function Organisateur() {
 
   const lancerTirage = async () => {
     if (enCours) return
-    const resultat = tirer(participants, exclusions, hasardCrypto)
+    // Recalculées ici : le tirage ne dépend pas d'un calcul encore en cours.
+    const passees = eviterPasses ? await exclusionsDepuisEmpreintes(participants, passes) : []
+    const resultat = tirer(participants, [...exclusions, ...passees], hasardCrypto)
     if (!resultat.ok) return
     setEnCours(true)
     setErreurChiffrement(false)
@@ -98,6 +120,27 @@ export function Organisateur() {
   const refaireTirage = () => {
     const ok = window.confirm(t.confirmerRefaire)
     if (ok) modifier({ tirage: null })
+  }
+
+  const garder = async () => {
+    const texte = await creerFichier(groupe, new Date())
+    const adresse = URL.createObjectURL(new Blob([texte], { type: 'application/json' }))
+    const lien = document.createElement('a')
+    lien.href = adresse
+    lien.download = `secret-santa-${new Date().getFullYear()}.json`
+    lien.click()
+    setTimeout(() => URL.revokeObjectURL(adresse), 1000)
+  }
+
+  const reprendre = async (fichier: File) => {
+    const lecture = lireFichier(await fichier.text())
+    if (!lecture.ok) {
+      setErreurFichier(lecture.raison === 'version' ? t.fichierVersion : t.fichierIllisible)
+      return
+    }
+    if (!estVide(groupe) && !window.confirm(t.confirmerRemplacer)) return
+    setErreurFichier(null)
+    setGroupe(lecture.groupe)
   }
 
   const effacer = () => {
@@ -146,6 +189,7 @@ export function Organisateur() {
           onChange={(suite) => modifier({ tirage: suite })}
           onRefaire={refaireTirage}
           onSoiree={() => modifier({ tirage: { ...tirage, soiree: true } })}
+          onGarder={() => void garder()}
         />
         {piedDeGroupe}
       </>
@@ -202,6 +246,21 @@ export function Organisateur() {
               />
             )}
           </Champ>
+
+          <Champ etiquette={t.reprendre} aide={t.reprendreAide} erreur={erreurFichier}>
+            {(props) => (
+              <input
+                {...props}
+                type="file"
+                accept="application/json,.json"
+                onChange={(e) => {
+                  const fichier = e.target.files?.[0]
+                  if (fichier) void reprendre(fichier)
+                  e.target.value = ''
+                }}
+              />
+            )}
+          </Champ>
         </section>
 
         <div>
@@ -254,6 +313,27 @@ export function Organisateur() {
             exclusions={exclusions}
             onChange={(liste) => modifier({ exclusions: liste })}
           />
+
+          {passes.length > 0 && (
+            <div className="bloc">
+              <label className="exclusion-couple">
+                <input
+                  type="checkbox"
+                  checked={eviterPasses}
+                  onChange={(e) => modifier({ eviterPasses: e.target.checked })}
+                />
+                {t.eviter}
+              </label>
+              {eviterPasses && (
+                <p className="aide">
+                  {t.eviterAide(
+                    exclusionsPassees.length,
+                    passes.map((p) => p.date.slice(0, 4)),
+                  )}
+                </p>
+              )}
+            </div>
+          )}
 
           {participants.length > 1 && (
             <div className="zone-tirage">

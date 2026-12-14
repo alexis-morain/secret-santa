@@ -14,6 +14,8 @@ const groupe: Groupe = {
     vus: ['Alice'],
     soiree: false,
   },
+  passes: [],
+  eviterPasses: false,
 }
 
 describe('groupe conservé', () => {
