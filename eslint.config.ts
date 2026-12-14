@@ -7,7 +7,14 @@ import prettier from 'eslint-config-prettier'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', 'playwright-report', 'test-results', '.wrangler', '.lighthouseci*', 'lighthouserc.cjs']),
+  globalIgnores([
+    'dist',
+    'playwright-report',
+    'test-results',
+    '.wrangler',
+    '.lighthouseci*',
+    'lighthouserc.cjs',
+  ]),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
