@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Evenement } from '../../domain/evenement'
-import { formaterDateFr } from '../../i18n/dates'
-import type { TirageFait } from '../organisateur/groupe'
+import { InfosEvenement } from '../commun/InfosEvenement'
+import { marquerVu, type TirageFait } from '../organisateur/groupe'
 
 interface Props {
   tirage: TirageFait
@@ -11,24 +11,59 @@ interface Props {
 }
 
 /** Un téléphone qui passe de main en main : chacun ne voit que sa cible. */
-type Etape = { ecran: 'liste' } | { ecran: 'qui'; nom: string } | { ecran: 'cible'; nom: string }
+type Etape =
+  { ecran: 'liste' } | { ecran: 'confirmation'; nom: string } | { ecran: 'revelation'; nom: string }
+
+/** Garde l'écran allumé : un téléphone verrouillé ne passe plus de main en main. */
+function useEcranAllume() {
+  useEffect(() => {
+    let verrou: WakeLockSentinel | null = null
+    let actif = true
+    navigator.wakeLock
+      ?.request('screen')
+      .then((v) => {
+        if (actif) verrou = v
+        else void v.release()
+      })
+      .catch(() => {
+        // Refusé (batterie faible, navigateur) : la soirée continue sans.
+      })
+    return () => {
+      actif = false
+      void verrou?.release()
+    }
+  }, [])
+}
 
 export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
   const [etape, setEtape] = useState<Etape>({ ecran: 'liste' })
+  const titre = useRef<HTMLHeadingElement>(null)
+  useEcranAllume()
+
+  // Chaque écran remplace le précédent : le focus suit, pour le clavier et les lecteurs d'écran.
+  useEffect(() => {
+    titre.current?.focus()
+  }, [etape])
+
   const total = tirage.paires.length
   const vus = tirage.vus.length
 
-  if (etape.ecran === 'qui') {
+  if (etape.ecran === 'confirmation') {
     const dejaVu = tirage.vus.includes(etape.nom)
     return (
       <div className="soiree">
-        <p className="soiree-question">Tu es bien {etape.nom} ?</p>
+        <h1 ref={titre} tabIndex={-1} className="soiree-titre">
+          Tu es bien {etape.nom} ?
+        </h1>
         {dejaVu && (
           <p className="aide">
             {etape.nom} a déjà vu sa cible. Tu peux la revoir si tu l’as oubliée.
           </p>
         )}
-        <button className="btn-lancer" onClick={() => setEtape({ ecran: 'cible', nom: etape.nom })}>
+        <button
+          className="btn-lancer"
+          onClick={() => setEtape({ ecran: 'revelation', nom: etape.nom })}
+        >
           Oui, c’est moi
         </button>
         <button className="btn-reset" onClick={() => setEtape({ ecran: 'liste' })}>
@@ -38,30 +73,22 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
     )
   }
 
-  if (etape.ecran === 'cible') {
+  if (etape.ecran === 'revelation') {
     const paire = tirage.paires.find((p) => p.de === etape.nom)
-    const cacher = () => {
-      if (!tirage.vus.includes(etape.nom)) onChange({ ...tirage, vus: [...tirage.vus, etape.nom] })
+    const vuEtCache = () => {
+      onChange(marquerVu(tirage, etape.nom))
       setEtape({ ecran: 'liste' })
     }
     return (
       <div className="soiree">
-        <p className="reveal-subtitle">{etape.nom}, tu offres à…</p>
+        <h1 ref={titre} tabIndex={-1} className="soiree-titre">
+          {etape.nom}, tu offres à…
+        </h1>
         <div className="nom-cible" data-testid="cible">
           {paire?.pour}
         </div>
-        <div className="infos-event">
-          <p>
-            <strong>Date :</strong> {formaterDateFr(evenement.date)}
-          </p>
-          <p>
-            <strong>Lieu :</strong> {evenement.lieu || 'Surprise'}
-          </p>
-          <p>
-            <strong>Budget :</strong> {evenement.budget || 'Libre'}
-          </p>
-        </div>
-        <button className="btn-lancer" onClick={cacher}>
+        <InfosEvenement evenement={evenement} />
+        <button className="btn-lancer" onClick={vuEtCache}>
           J’ai vu, je cache
         </button>
       </div>
@@ -70,9 +97,9 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
 
   return (
     <div className="soiree">
-      <h2>
+      <h1 ref={titre} tabIndex={-1} className="soiree-titre">
         <span className="emoji">🎉</span> Mode soirée
-      </h2>
+      </h1>
       {vus < total ? (
         <p className="aide">
           Passe le téléphone. Chacun touche son prénom, regarde sa cible sans la montrer, puis la
@@ -94,7 +121,7 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
               key={de}
               className={dejaVu ? 'soiree-nom deja-vu' : 'soiree-nom'}
               aria-label={dejaVu ? `${de}, déjà vu` : de}
-              onClick={() => setEtape({ ecran: 'qui', nom: de })}
+              onClick={() => setEtape({ ecran: 'confirmation', nom: de })}
             >
               {de}
               {dejaVu && <span aria-hidden="true"> ✓</span>}

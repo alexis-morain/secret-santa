@@ -17,9 +17,10 @@ describe('mode soirée depuis l’écran organisateur', () => {
     await user.click(screen.getByRole('button', { name: 'J’ai vu, je cache' }))
     unmount()
 
+    // Un rechargement en pleine soirée revient à la liste des prénoms, pas aux liens.
     render(<Organisateur />)
-    await user.click(screen.getByRole('button', { name: /Mode soirée/ }))
     expect(screen.getByText('1 sur 3 ont vu leur cible')).toBeInTheDocument()
+    expect(screen.queryByText(/Tirage prêt/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Quitter le mode soirée' }))
     expect(screen.getByText(/Tirage prêt/)).toBeInTheDocument()
   })

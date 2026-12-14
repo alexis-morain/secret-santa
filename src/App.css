@@ -516,13 +516,13 @@ li {
   flex-direction: column;
   gap: 12px;
 }
-.soiree-question {
-  font-family: 'Fredoka', sans-serif;
-  font-size: 2rem;
-  font-weight: 700;
-  color: #ff3f34;
+.soiree-titre {
+  font-size: 2.2rem;
   margin: 10px 0;
   word-break: break-word;
+}
+.soiree-titre:focus {
+  outline: none;
 }
 .soiree-fin {
   font-weight: 700;
@@ -546,4 +546,13 @@ li {
   border-color: #dfe6e9;
   background: #f8f9fa;
   color: #636e72;
+}
+.infos-notes {
+  margin-top: 20px;
+  border-top: 1px dashed #ccc;
+  padding-top: 10px;
+}
+.infos-notes-texte {
+  font-style: italic;
+  white-space: pre-line;
 }

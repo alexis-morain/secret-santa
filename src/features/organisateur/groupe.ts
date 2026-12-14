@@ -13,6 +13,12 @@ export interface TirageFait {
   envoyes: string[]
   /** Mode soirée : donneurs qui ont déjà vu leur cible sur le téléphone. */
   vus: string[]
+  /** Mode soirée en cours : un rechargement y revient au lieu d'afficher les liens. */
+  soiree: boolean
+}
+
+export function marquerVu(tirage: TirageFait, nom: string): TirageFait {
+  return tirage.vus.includes(nom) ? tirage : { ...tirage, vus: [...tirage.vus, nom] }
 }
 
 /** Tout ce que l'organisateur a saisi, gardé dans son navigateur seulement. */
@@ -64,11 +70,17 @@ export function effacerGroupe(stockage: Storage): void {
 /** Le groupe sauvé, ou un groupe vide si rien n'est lisible. */
 export function chargerGroupe(stockage: Storage): Groupe {
   try {
-    const valeur: unknown = JSON.parse(stockage.getItem(CLE_GROUPE) ?? 'null')
+    const valeur = completer(JSON.parse(stockage.getItem(CLE_GROUPE) ?? 'null'))
     return estGroupe(valeur) ? valeur : GROUPE_VIDE
   } catch {
     return GROUPE_VIDE
   }
+}
+
+/** Champs ajoutés après coup : un groupe sauvé par une version précédente reste lisible. */
+function completer(valeur: unknown): unknown {
+  if (!estObjet(valeur) || !estObjet(valeur.tirage)) return valeur
+  return { ...valeur, tirage: { vus: [], soiree: false, ...valeur.tirage } }
 }
 
 const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
@@ -90,7 +102,8 @@ function estTirage(v: unknown): v is TirageFait {
     estObjet(v) &&
     estListe(v.paires, estPaireLien) &&
     estListe(v.envoyes, estTexte) &&
-    estListe(v.vus, estTexte)
+    estListe(v.vus, estTexte) &&
+    typeof v.soiree === 'boolean'
   )
 }
 

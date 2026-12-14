@@ -12,6 +12,7 @@ const groupe: Groupe = {
     ],
     envoyes: ['Bob'],
     vus: ['Alice'],
+    soiree: false,
   },
 }
 
@@ -41,6 +42,17 @@ describe('groupe conservé', () => {
       },
     } as unknown as Storage
     expect(sauverGroupe(plein, groupe)).toBe(false)
+  })
+
+  it('complète un tirage sauvé avant l’ajout du mode soirée au lieu de le jeter', () => {
+    const ancien = { ...groupe, tirage: { paires: groupe.tirage?.paires, envoyes: ['Bob'] } }
+    localStorage.setItem('secret-santa:groupe:v1', JSON.stringify(ancien))
+    expect(chargerGroupe(localStorage).tirage).toEqual({
+      paires: groupe.tirage?.paires,
+      envoyes: ['Bob'],
+      vus: [],
+      soiree: false,
+    })
   })
 
   it('ne laisse aucune trace pour un groupe vide', () => {

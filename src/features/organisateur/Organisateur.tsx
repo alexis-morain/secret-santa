@@ -26,7 +26,6 @@ export function Organisateur() {
   const [nom, setNom] = useState('')
   const [enCours, setEnCours] = useState(false)
   const [erreurChiffrement, setErreurChiffrement] = useState(false)
-  const [soiree, setSoiree] = useState(false)
 
   const [stockageRefuse, setStockageRefuse] = useState(false)
 
@@ -79,7 +78,7 @@ export function Organisateur() {
           lien: adresseLien(await chiffrerMission({ ...paire, ...evenement })),
         })),
       )
-      modifier({ tirage: { paires, envoyes: [], vus: [] } })
+      modifier({ tirage: { paires, envoyes: [], vus: [], soiree: false } })
     } catch {
       setErreurChiffrement(true)
     } finally {
@@ -105,14 +104,14 @@ export function Organisateur() {
     setErreurChiffrement(false)
   }
 
-  if (soiree && tirage) {
+  if (tirage?.soiree) {
     return (
       <div className="card">
         <ModeSoiree
           tirage={tirage}
           evenement={evenement}
           onChange={(suite) => modifier({ tirage: suite })}
-          onQuitter={() => setSoiree(false)}
+          onQuitter={() => modifier({ tirage: { ...tirage, soiree: false } })}
         />
       </div>
     )
@@ -247,7 +246,7 @@ export function Organisateur() {
           tirage={tirage}
           onChange={(suite) => modifier({ tirage: suite })}
           onRefaire={refaireTirage}
-          onSoiree={() => setSoiree(true)}
+          onSoiree={() => modifier({ tirage: { ...tirage, soiree: true } })}
         />
       )}
 

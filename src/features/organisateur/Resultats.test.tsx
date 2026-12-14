@@ -12,6 +12,7 @@ const tirageInitial: TirageFait = {
   ],
   envoyes: [],
   vus: [],
+  soiree: false,
 }
 
 function Banc() {
@@ -76,6 +77,7 @@ describe('résultats et partage', () => {
       ],
       envoyes: [],
       vus: [],
+      soiree: false,
     }
     render(
       <Resultats tirage={tirage} onChange={() => {}} onRefaire={() => {}} onSoiree={() => {}} />,
