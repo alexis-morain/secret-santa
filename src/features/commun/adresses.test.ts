@@ -49,3 +49,32 @@ describe('adresses', () => {
     })
   })
 })
+
+describe('pages légales', () => {
+  it('reconnaît les deux pages par leur fragment exact', async () => {
+    const { lirePageLegale } = await import('./adresses')
+    expect(lirePageLegale(new URL('https://x.fr/secretsanta/#mentions-legales'))).toBe(
+      'mentions-legales',
+    )
+    expect(lirePageLegale(new URL('https://x.fr/secretsanta/en/#confidentialite'))).toBe(
+      'confidentialite',
+    )
+  })
+
+  it('ne prend jamais un lien ou une autre ancre pour une page légale', async () => {
+    const { lirePageLegale } = await import('./adresses')
+    const cle = 'k'.repeat(22)
+    for (const hash of [
+      '',
+      '#',
+      '#1.abc.def',
+      `#2.AbCdEf_-0.${cle}`,
+      '#confidentialite.x',
+      '#mentions-legales2',
+      '#Confidentialite',
+      '#haut',
+    ]) {
+      expect(lirePageLegale(new URL(`https://x.fr/secretsanta/${hash}`)), hash).toBeNull()
+    }
+  })
+})

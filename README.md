@@ -47,6 +47,8 @@ _Ce que le serveur reçoit_ : les textes chiffrés, illisibles sans les liens, e
 
 La page ne charge rien d'ailleurs : polices et images hébergées avec le site, aucun script tiers, aucune mesure d'audience. Les en-têtes (`config/_headers`) imposent une CSP stricte (`default-src 'none'`, scripts, styles et requêtes réseau vers le site seulement), `Referrer-Policy: no-referrer`, et interdisent d'afficher l'appli dans une autre page. Les dépendances livrées sont auditées à chaque passage de la CI.
 
+Les mentions légales (`#mentions-legales`) et la page de confidentialité (`#confidentialite`) sont deux vues de l'appli, liées depuis le pied de page, en français et en anglais (`src/i18n/legal.ts`). Chaque affirmation de la confidentialité doit rester vraie : à relire quand le serveur change ce qu'il garde ou ce que Cloudflare journalise.
+
 Limite assumée : l'organisateur a tous les liens entre les mains, il peut donc ouvrir ceux des autres. L'appli ne lui montre jamais les paires en clair, mais elle ne peut pas l'empêcher de tricher. Un mode où chacun s'inscrit lui-même et où personne, organisateur compris, ne voit les paires est en préparation : il passe par un petit serveur qui ne stocke que des données chiffrées qu'il ne peut pas lire.
 
 Le fichier « pour l'an prochain » ne contient ni les liens ni les paires en clair : chaque paire y est une empreinte SHA-256 salée. Elle évite de lire qui a offert à qui d'un coup d'œil, sans être un secret fort : avec la liste des prénoms, on retrouve les paires en essayant toutes les combinaisons.
@@ -90,7 +92,7 @@ Déploiement : Cloudflare Workers (assets statiques), `npm run deploy`. La confi
 
 - `src/domain/` : règles pures (tirage, exclusions, noms, hasard, idées de cadeau), sans dépendance à l'interface.
 - `src/crypto/` : liens chiffrés, lecture des anciens liens Base64, empreintes des paires passées.
-- `src/features/` : écrans (organisateur, révélation, mode soirée) et composants communs.
+- `src/features/` : écrans (organisateur, révélation, mode soirée, pages légales) et composants communs.
 - `src/i18n/` : textes français et anglais, langue, dates.
 - `src/styles.css` : jetons de couleur, typographie et styles.
 - `e2e/` : parcours Playwright.

@@ -1,5 +1,6 @@
 import { formaterDateEn, formaterDateFr } from './dates'
 import type { Langue } from './langue'
+import { legalEn, legalFr } from './legal'
 
 const N = ' '
 
@@ -30,6 +31,7 @@ export const fr = {
         'Le tirage se fait dans ton navigateur. Aucun prénom ne part vers un serveur : chaque cible est chiffrée ici, avec une clé qui reste dans son lien, et le serveur ne garde que le papier chiffré qu’elle ouvre.',
       nuance:
         'Le serveur voit quand même le nombre de participants, les horaires et la date d’effacement (30 jours après l’événement). Il ne voit ni prénoms, ni clés, ni paires. Le mode soirée ne lui envoie rien de plus.',
+      nuanceSuite: 'Tous les détails sont sur la page [Confidentialité](#confidentialite).',
       avant: 'Pour toi, qui organises',
       chacun: 'Pour chacun des autres',
       lignes: {
@@ -54,7 +56,11 @@ export const fr = {
     vers: 'vers ',
     domainePublic: 'domaine public',
     imageDe: 'Le père Noël, photographie de 1895.',
+    menuLegal: 'Informations légales',
+    mentions: 'Mentions légales',
+    confidentialite: 'Confidentialité',
   },
+  legal: legalFr,
   evenement: {
     date: 'Date',
     lieu: 'Lieu',
@@ -229,6 +235,7 @@ export const en: Textes = {
         'The draw happens in your browser. No name is sent to a server: each target is encrypted here, with a key that stays in its link, and the server only keeps the encrypted note that key opens.',
       nuance:
         'The server still sees the number of participants, the times and the deletion date (30 days after the event). It sees no names, no keys and no pairs. Party mode sends it nothing more.',
+      nuanceSuite: 'Every detail is on the [Privacy](#confidentialite) page.',
       avant: 'For you, the organiser',
       chacun: 'For everyone else',
       lignes: {
@@ -253,7 +260,11 @@ export const en: Textes = {
     vers: 'c. ',
     domainePublic: 'public domain',
     imageDe: 'Father Christmas, a photograph from 1895.',
+    menuLegal: 'Legal information',
+    mentions: 'Legal notice',
+    confidentialite: 'Privacy',
   },
+  legal: legalEn,
   evenement: {
     date: 'Date',
     lieu: 'Venue',

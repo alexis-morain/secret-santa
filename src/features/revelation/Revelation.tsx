@@ -55,14 +55,14 @@ export function Revelation({ lien }: { lien: Lien }) {
 
   const cadre = (contenu: ReactNode, avecImage = false) => (
     <>
-      <div className="cadre vue">
+      <main className="cadre vue">
         <div className={avecImage ? 'lien' : undefined}>
           {contenu}
           {avecImage && (
             <Planche className="entree" image={images.carteAnge} alt={accueil.imageAnge} />
           )}
         </div>
-      </div>
+      </main>
       <PiedDePage />
     </>
   )
