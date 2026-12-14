@@ -1,6 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "secret-santa",
+  // Compte MORAIN : wrangler en voit deux, il ne doit pas deviner.
+  "account_id": "bc7a2bc9600d0480905605c8c0690309",
   "compatibility_date": "2026-12-01",
   // Site 100 % statique : le build Vite range tout sous dist/secretsanta/,
   // ce qui donne les adresses /secretsanta/... servies telles quelles.

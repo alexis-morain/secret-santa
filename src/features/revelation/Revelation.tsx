@@ -55,7 +55,7 @@ export function Revelation({ lien }: { lien: Lien }) {
           <span className="emoji">🎄</span> Tu as reçu une mission !
         </h1>
         <p style={{ fontSize: '1.2rem', marginBottom: '30px' }}>
-          Quelqu'un t'a désigné pour le Secret Santa...
+          Quelqu’un t’a désigné pour le Secret Santa…
         </p>
         {data.de && (
           <p className="pour-qui">
@@ -76,7 +76,7 @@ export function Revelation({ lien }: { lien: Lien }) {
   return (
     <div className="card reveal-card-open">
       <h3 className="reveal-subtitle">
-        <span className="emoji">🎅</span> Ta cible est...
+        <span className="emoji">🎅</span> Ta cible est…
       </h3>
 
       <div className="nom-cible">{data.pour}</div>
@@ -84,7 +84,7 @@ export function Revelation({ lien }: { lien: Lien }) {
       <InfosEvenement evenement={data} />
 
       <p className="footer-note">
-        Chut... c'est un secret ! <span className="emoji">🤫</span>
+        Chut… c’est un secret&nbsp;! <span className="emoji">🤫</span>
       </p>
 
       {/* --- NOUVEAU BOUTON ICI --- */}
