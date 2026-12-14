@@ -157,8 +157,7 @@ h3 {
 
 .input-field:focus,
 .input-group input:focus {
-  outline: none;
-  border-color: #0fb9b1;
+  border-color: #0a7d77;
   box-shadow: 0 0 0 4px rgba(15, 185, 177, 0.2);
 }
 
@@ -186,13 +185,14 @@ button:active {
 }
 
 .input-group button {
-  background: #0fb9b1;
+  background: #0a7d77;
   color: white;
   width: 100%;
 }
 
 .btn-lancer {
-  background: linear-gradient(45deg, #ff3f34, #ff7f50);
+  /* Rouge et orange foncés : texte blanc lisible (4,5:1) sur tout le dégradé. */
+  background: linear-gradient(45deg, #d63031, #c2410c);
   color: white;
   font-size: 1.5rem;
   width: 100%;
@@ -202,7 +202,7 @@ button:active {
 
 .btn-reset {
   background: transparent;
-  color: #888;
+  color: #636e72;
   margin-top: 20px;
 }
 
@@ -255,7 +255,7 @@ li {
 .btn-cadeau {
   font-size: 1.5rem;
   padding: 20px 40px;
-  background: linear-gradient(45deg, #ff3f34, #ff0000);
+  background: linear-gradient(45deg, #d63031, #c0392b);
   color: white;
   margin-top: 20px;
   animation: shiver 0.5s infinite;
@@ -293,10 +293,9 @@ li {
   font-size: 0.85rem;
   color: #636e72;
   font-family: 'Poppins', sans-serif;
-  opacity: 0.8;
 }
 .footer-credits a {
-  color: #ff3f34;
+  color: #c0392b;
   text-decoration: none;
   font-weight: 700;
 }
@@ -485,11 +484,6 @@ li {
   color: white;
   transform: none;
 }
-.btn-mini:focus-visible,
-.coche-envoye input:focus-visible {
-  outline: 3px solid #ffd32a;
-  outline-offset: 2px;
-}
 .btn-mini-principal {
   background: #0a7d77;
   color: white;
@@ -566,4 +560,10 @@ li {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Focus clavier toujours visible, sur fond clair comme sombre. */
+:focus-visible {
+  outline: 3px solid #0a7d77;
+  outline-offset: 3px;
 }

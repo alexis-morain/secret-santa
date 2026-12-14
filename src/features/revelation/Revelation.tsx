@@ -52,7 +52,10 @@ export function Revelation({ lien }: { lien: Lien }) {
     return (
       <div className="card reveal-card-closed">
         <h1>
-          <span className="emoji">🎄</span> Tu as reçu une mission !
+          <span className="emoji" aria-hidden="true">
+            🎄
+          </span>{' '}
+          Tu as reçu une mission !
         </h1>
         <p style={{ fontSize: '1.2rem', marginBottom: '30px' }}>
           Quelqu’un t’a désigné pour le Secret Santa…
@@ -64,7 +67,13 @@ export function Revelation({ lien }: { lien: Lien }) {
         )}
 
         <button className="btn-cadeau" onClick={() => setOuvert(true)}>
-          <span className="emoji">🎁</span> OUVRIR VITE ! <span className="emoji">🎁</span>
+          <span className="emoji" aria-hidden="true">
+            🎁
+          </span>{' '}
+          OUVRIR VITE !{' '}
+          <span className="emoji" aria-hidden="true">
+            🎁
+          </span>
         </button>
 
         <PiedDePage />
@@ -75,21 +84,30 @@ export function Revelation({ lien }: { lien: Lien }) {
   // CADEAU OUVERT
   return (
     <div className="card reveal-card-open">
-      <h3 className="reveal-subtitle">
-        <span className="emoji">🎅</span> Ta cible est…
-      </h3>
+      <h1 className="reveal-subtitle">
+        <span className="emoji" aria-hidden="true">
+          🎅
+        </span>{' '}
+        Ta cible est…
+      </h1>
 
       <div className="nom-cible">{data.pour}</div>
 
       <InfosEvenement evenement={data} />
 
       <p className="footer-note">
-        Chut… c’est un secret&nbsp;! <span className="emoji">🤫</span>
+        Chut… c’est un secret&nbsp;!{' '}
+        <span className="emoji" aria-hidden="true">
+          🤫
+        </span>
       </p>
 
       {/* --- NOUVEAU BOUTON ICI --- */}
       <button className="btn-create-own" onClick={allerAccueil}>
-        <span className="emoji">✨</span> Organiser mon Secret Santa
+        <span className="emoji" aria-hidden="true">
+          ✨
+        </span>{' '}
+        Organiser mon Secret Santa
       </button>
 
       <PiedDePage />

@@ -7,19 +7,28 @@ export function InfosEvenement({ evenement }: { evenement: Partial<Evenement> })
     <div className="infos-event">
       <p>
         <strong>
-          <span className="emoji">📅</span> Date :
+          <span className="emoji" aria-hidden="true">
+            📅
+          </span>{' '}
+          Date :
         </strong>{' '}
         {formaterDateFr(evenement.date)}
       </p>
       <p>
         <strong>
-          <span className="emoji">📍</span> Lieu :
+          <span className="emoji" aria-hidden="true">
+            📍
+          </span>{' '}
+          Lieu :
         </strong>{' '}
         {evenement.lieu || 'Surprise'}
       </p>
       <p>
         <strong>
-          <span className="emoji">💰</span> Budget :
+          <span className="emoji" aria-hidden="true">
+            💰
+          </span>{' '}
+          Budget :
         </strong>{' '}
         {evenement.budget || 'Libre'}
       </p>
@@ -28,7 +37,10 @@ export function InfosEvenement({ evenement }: { evenement: Partial<Evenement> })
         <div className="infos-notes">
           <p>
             <strong>
-              <span className="emoji">📝</span> Notes :
+              <span className="emoji" aria-hidden="true">
+                📝
+              </span>{' '}
+              Notes :
             </strong>
           </p>
           <p className="infos-notes-texte">{evenement.notes}</p>
