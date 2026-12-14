@@ -12,7 +12,7 @@ describe('tirage quand le chiffrement échoue', () => {
     const user = userEvent.setup()
     render(<Organisateur />)
     for (const nom of ['Alice', 'Bob'])
-      await user.type(screen.getByPlaceholderText('Nom du participant'), `${nom}{Enter}`)
+      await user.type(screen.getByLabelText('Nom du participant'), `${nom}{Enter}`)
     vi.spyOn(crypto.subtle, 'generateKey').mockRejectedValue(new Error('pas de WebCrypto'))
     await user.click(screen.getByRole('button', { name: /Lancer le tirage/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/navigateur récent/)

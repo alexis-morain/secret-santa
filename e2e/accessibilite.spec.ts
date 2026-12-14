@@ -44,7 +44,7 @@ test('résultats, mode soirée et lien ouvert', async ({ page, context }) => {
   await onglet.emulateMedia({ reducedMotion: 'reduce' })
   await onglet.goto(url)
   await auditer(onglet, 'lien fermé')
-  await onglet.getByRole('button', { name: /OUVRIR VITE/ }).click()
+  await onglet.getByRole('button', { name: /Déplier le papier/ }).click()
   await auditer(onglet, 'lien ouvert')
 })
 

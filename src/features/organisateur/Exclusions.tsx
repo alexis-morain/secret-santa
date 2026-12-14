@@ -27,22 +27,12 @@ export function Exclusions({ participants, exclusions, onChange }: Props) {
   }
 
   return (
-    <div className="section-block exclusions-section">
-      <h2>
-        <span className="emoji" aria-hidden="true">
-          🚫
-        </span>{' '}
-        Exclusions
-      </h2>
+    <section className="bloc" aria-labelledby="titre-exclusions">
+      <h2 id="titre-exclusions">Exclusions</h2>
       <p className="aide">Pour éviter qu’un couple ou deux colocs se tirent entre eux.</p>
 
       <div className="exclusion-form">
-        <select
-          className="input-field"
-          aria-label="Qui"
-          value={deChoisi}
-          onChange={(e) => setDe(e.target.value)}
-        >
+        <select aria-label="Qui" value={deChoisi} onChange={(e) => setDe(e.target.value)}>
           <option value="">Qui…</option>
           {participants.map((p) => (
             <option key={p} value={p}>
@@ -52,7 +42,6 @@ export function Exclusions({ participants, exclusions, onChange }: Props) {
         </select>
         <span className="exclusion-verbe">ne tire pas</span>
         <select
-          className="input-field"
           aria-label="Personne à ne pas tirer"
           value={pourChoisi}
           onChange={(e) => setPour(e.target.value)}
@@ -70,7 +59,7 @@ export function Exclusions({ participants, exclusions, onChange }: Props) {
           <input type="checkbox" checked={couple} onChange={(e) => setCouple(e.target.checked)} />
           Dans les deux sens (couple)
         </label>
-        <button className="btn-exclure" onClick={ajouter} disabled={!valide}>
+        <button className="bouton-secondaire" onClick={ajouter} disabled={!valide}>
           Ajouter l’exclusion
         </button>
       </div>
@@ -85,7 +74,7 @@ export function Exclusions({ participants, exclusions, onChange }: Props) {
               <li key={`${ligne.de}\u0000${ligne.pour}`}>
                 {texte}
                 <button
-                  className="btn-remove"
+                  className="retirer"
                   aria-label={`Retirer : ${texte}`}
                   onClick={() => onChange(retirerLigne(exclusions, ligne))}
                 >
@@ -96,6 +85,6 @@ export function Exclusions({ participants, exclusions, onChange }: Props) {
           })}
         </ul>
       )}
-    </div>
+    </section>
   )
 }

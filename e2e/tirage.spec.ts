@@ -27,7 +27,7 @@ test('6 personnes, 2 couples : chaque lien montre une cible valide, et un rechar
     await onglet.emulateMedia({ reducedMotion: 'reduce' })
     await onglet.goto(url)
     await expect(onglet.getByText(`Ce lien est pour ${nom}.`)).toBeVisible()
-    await onglet.getByRole('button', { name: /OUVRIR VITE/ }).click()
+    await onglet.getByRole('button', { name: /Déplier le papier/ }).click()
     await expect(onglet.locator('.nom-cible')).not.toBeEmpty()
     const cible = (await onglet.locator('.nom-cible').innerText()).trim()
     await expect(onglet.getByText('Chez Zoé')).toBeVisible()
@@ -76,7 +76,7 @@ test('mode soirée : chacun voit sa cible à son tour sur le même téléphone',
 
 test('les exclusions impossibles sont signalées avant le tirage', async ({ page }) => {
   await page.goto(ACCUEIL)
-  const champ = page.getByPlaceholder('Nom du participant')
+  const champ = page.getByLabel('Nom du participant')
   for (const nom of ['Alice', 'Bob']) {
     await champ.fill(nom)
     await champ.press('Enter')
@@ -93,7 +93,7 @@ test('un ancien lien Base64 de 2025 s’ouvre encore', async ({ page }) => {
   const code = Buffer.from(JSON.stringify(mission), 'utf8').toString('base64')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(`${ACCUEIL}?data=${code}`)
-  await page.getByRole('button', { name: /OUVRIR VITE/ }).click()
+  await page.getByRole('button', { name: /Déplier le papier/ }).click()
   await expect(page.locator('.nom-cible')).toHaveText('Zoé')
   await expect(page.getByText('Le 24 décembre 2025')).toBeVisible()
 })

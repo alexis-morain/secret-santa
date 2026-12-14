@@ -9,7 +9,7 @@ describe('App', () => {
   it('affiche l’écran organisateur sans lien', () => {
     window.history.replaceState(null, '', '/secretsanta/')
     render(<App />)
-    expect(screen.getByPlaceholderText('Nom du participant')).toBeInTheDocument()
+    expect(screen.getByLabelText('Nom du participant')).toBeInTheDocument()
   })
 
   it('révèle la mission d’un lien chiffré', async () => {
@@ -18,7 +18,7 @@ describe('App', () => {
     const user = userEvent.setup()
     render(<App />)
     expect(await screen.findByText(/Ce lien est pour Bastien/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /OUVRIR VITE/ }))
+    await user.click(screen.getByRole('button', { name: /Déplier le papier/ }))
     expect(screen.getByText('Zoé')).toBeInTheDocument()
     expect(screen.getByText(/Chez Maman/)).toBeInTheDocument()
   })
@@ -34,14 +34,14 @@ describe('App', () => {
     window.history.replaceState(null, '', `/secretsanta/?data=${encodeURIComponent(code)}`)
     const user = userEvent.setup()
     render(<App />)
-    await user.click(await screen.findByRole('button', { name: /OUVRIR VITE/ }))
+    await user.click(await screen.findByRole('button', { name: /Déplier le papier/ }))
     expect(screen.getByText('Zoé')).toBeInTheDocument()
   })
 
   it('signale un lien chiffré abîmé', async () => {
     window.history.replaceState(null, '', '/secretsanta/#1.abc.def')
     render(<App />)
-    expect(await screen.findByText(/Lien invalide ou cassé/)).toBeInTheDocument()
+    expect(await screen.findByText(/Ce lien est illisible/)).toBeInTheDocument()
   })
 
   it('prévient quand le navigateur ne sait pas déchiffrer', async () => {

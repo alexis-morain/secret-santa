@@ -12,9 +12,9 @@ export interface Groupe {
 /** Saisit le groupe et lance le tirage. */
 export async function tirer(page: Page, { noms, couples = [], lieu, budget }: Groupe) {
   await page.goto(ACCUEIL)
-  if (lieu) await page.getByPlaceholder(/^Lieu/).fill(lieu)
-  if (budget) await page.getByPlaceholder(/^Budget/).fill(budget)
-  const champ = page.getByPlaceholder('Nom du participant')
+  if (lieu) await page.getByLabel('Lieu', { exact: true }).fill(lieu)
+  if (budget) await page.getByLabel('Budget', { exact: true }).fill(budget)
+  const champ = page.getByLabel('Nom du participant')
   for (const nom of noms) {
     await champ.fill(nom)
     await champ.press('Enter')

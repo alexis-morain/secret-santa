@@ -61,12 +61,12 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
           </p>
         )}
         <button
-          className="btn-lancer"
+          className="bouton-principal"
           onClick={() => setEtape({ ecran: 'revelation', nom: etape.nom })}
         >
           Oui, c’est moi
         </button>
-        <button className="btn-reset" onClick={() => setEtape({ ecran: 'liste' })}>
+        <button className="bouton-discret" onClick={() => setEtape({ ecran: 'liste' })}>
           Non, retour
         </button>
       </div>
@@ -84,11 +84,13 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
         <h1 ref={titre} tabIndex={-1} className="soiree-titre">
           {etape.nom}, tu offres à…
         </h1>
-        <div className="nom-cible" data-testid="cible">
-          {paire?.pour}
+        <div className="papier papier-revele">
+          <div className="nom-cible" data-testid="cible">
+            {paire?.pour}
+          </div>
         </div>
         <InfosEvenement evenement={evenement} />
-        <button className="btn-lancer" onClick={vuEtCache}>
+        <button className="bouton-principal" onClick={vuEtCache}>
           J’ai vu, je cache
         </button>
       </div>
@@ -98,9 +100,6 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
   return (
     <div className="soiree">
       <h1 ref={titre} tabIndex={-1} className="soiree-titre">
-        <span className="emoji" aria-hidden="true">
-          🎉
-        </span>{' '}
         Mode soirée
       </h1>
       {vus < total ? (
@@ -113,7 +112,7 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
           Tout le monde a vu sa cible. Bonne soirée !
         </p>
       )}
-      <p className="compteur-envois" aria-live="polite">
+      <p className="compteur" aria-live="polite">
         {vus} sur {total} ont vu leur cible
       </p>
       <div className="soiree-noms">
@@ -122,7 +121,7 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
           return (
             <button
               key={de}
-              className={dejaVu ? 'soiree-nom deja-vu' : 'soiree-nom'}
+              className={dejaVu ? 'papier prenom soiree-nom deja-vu' : 'papier prenom soiree-nom'}
               aria-label={dejaVu ? `${de}, déjà vu` : de}
               onClick={() => setEtape({ ecran: 'confirmation', nom: de })}
             >
@@ -132,7 +131,7 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
           )
         })}
       </div>
-      <button className="btn-reset" onClick={onQuitter}>
+      <button className="bouton-discret" onClick={onQuitter}>
         Quitter le mode soirée
       </button>
     </div>

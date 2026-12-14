@@ -43,19 +43,13 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
   }
 
   return (
-    <div className="resultats-section">
-      <h2>
-        <span className="emoji" aria-hidden="true">
-          🎁
-        </span>{' '}
-        Tirage prêt !
-      </h2>
-      <p className="aide">
+    <>
+      <h1>Tirage prêt</h1>
+      <p className="chapo">
         Envoie à chacun son lien : il ne montre que sa cible à lui. Coche « Envoyé » une fois le
-        message parti. Sur ordinateur, « Copier le lien » marche partout. Le tirage reste dans ce
-        navigateur jusqu’à ce que tu l’effaces.
+        message parti. Sur ordinateur, « Copier le lien » marche partout.
       </p>
-      <p className="compteur-envois" aria-live="polite">
+      <p className="compteur" aria-live="polite">
         {compteur(tirage.envoyes.length, tirage.paires.length)}
       </p>
 
@@ -73,10 +67,10 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
               key={paire.de}
               role="group"
               aria-label={paire.de}
-              className={envoye ? 'carte-partage envoye' : 'carte-partage'}
+              className={envoye ? 'papier carte-partage envoye' : 'papier carte-partage'}
             >
               <div className="carte-partage-tete">
-                <span className="carte-partage-nom">{paire.de}</span>
+                <span className="prenom carte-partage-nom">{paire.de}</span>
                 <label className="coche-envoye">
                   <input
                     type="checkbox"
@@ -89,7 +83,7 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
               <div className="actions-partage">
                 {partageNatif && (
                   <button
-                    className="btn-mini btn-mini-principal"
+                    className="bouton-secondaire premier"
                     onClick={() => void partager(paire)}
                   >
                     Partager
@@ -98,14 +92,14 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
                 {canaux.map((canal) => (
                   <a
                     key={canal.nom}
-                    className="btn-mini"
+                    className="bouton bouton-secondaire"
                     href={canal.href}
                     {...(canal.nouvelOnglet && { target: '_blank', rel: 'noopener noreferrer' })}
                   >
                     {canal.nom}
                   </a>
                 ))}
-                <button className="btn-mini" onClick={() => void copier(paire)}>
+                <button className="bouton-secondaire" onClick={() => void copier(paire)}>
                   Copier le lien
                 </button>
               </div>
@@ -115,12 +109,7 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
               {copie?.de === paire.de && !copie.ok && (
                 <label className="retour-copie">
                   Copie impossible, sélectionne le lien :
-                  <input
-                    className="input-field"
-                    readOnly
-                    value={paire.lien}
-                    onFocus={(e) => e.target.select()}
-                  />
+                  <input readOnly value={paire.lien} onFocus={(e) => e.target.select()} />
                 </label>
               )}
             </div>
@@ -129,20 +118,18 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
       </div>
 
       <div className="bloc-soiree">
-        <p className="aide">
-          Tout le monde est dans la même pièce ? Pas besoin d’envoyer de liens.
-        </p>
-        <button className="btn-lancer" onClick={onSoiree}>
-          <span className="emoji" aria-hidden="true">
-            🎉
-          </span>{' '}
-          Mode soirée (un seul téléphone)
+        <h2>Tout le monde est dans la même pièce ?</h2>
+        <p className="aide">Pas besoin d’envoyer de liens : le téléphone passe de main en main.</p>
+        <button className="bouton-principal" onClick={onSoiree}>
+          Mode soirée
         </button>
       </div>
 
-      <button className="btn-reset" onClick={onRefaire}>
-        🔄 Refaire le tirage
-      </button>
-    </div>
+      <div className="pied-actions">
+        <button className="bouton-discret" onClick={onRefaire}>
+          Refaire le tirage
+        </button>
+      </div>
+    </>
   )
 }

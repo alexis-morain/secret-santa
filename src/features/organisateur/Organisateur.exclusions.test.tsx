@@ -6,7 +6,7 @@ import { Organisateur } from './Organisateur'
 async function groupe(noms: string[]) {
   const user = userEvent.setup()
   render(<Organisateur />)
-  const champ = screen.getByPlaceholderText('Nom du participant')
+  const champ = screen.getByLabelText('Nom du participant')
   for (const nom of noms) await user.type(champ, `${nom}{Enter}`)
   return user
 }
