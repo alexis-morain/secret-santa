@@ -1,32 +1,39 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Organisateur } from './features/organisateur/Organisateur'
 import { Revelation } from './features/revelation/Revelation'
-import { lireLien } from './features/commun/adresses'
+import { lireLien, lirePageLegale } from './features/commun/adresses'
 import { GroupeOrganisateur } from './features/groupe/GroupeOrganisateur'
 import { Invitation } from './features/groupe/Invitation'
 import { lireLienGroupe } from './features/groupe/liens'
 import { NouveauGroupe } from './features/groupe/NouveauGroupe'
 import { PagePerso } from './features/groupe/PagePerso'
+import { PageLegale } from './features/legal/PageLegale'
 import { ContexteTextes } from './i18n/contexte'
 import { cheminLangue, choisirLangue, langueDeLUrl, retenirLangue } from './i18n/langue'
 import { en, fr } from './i18n/textes'
 import './styles.css'
 
-export default function App() {
-  // L'adresse décide de l'écran : les liens changent la page sans la recharger.
-  const [adresse, setAdresse] = useState(() => new URL(window.location.href))
+/** L'adresse ouverte, remise à jour quand seul le fragment change (pied de page, retour du navigateur). */
+function useAdresse(): URL {
+  const [href, setHref] = useState(window.location.href)
   useEffect(() => {
-    const suivre = () => {
-      setAdresse(new URL(window.location.href))
-      window.scrollTo(0, 0)
-    }
+    const suivre = () => setHref(window.location.href)
     window.addEventListener('hashchange', suivre)
     return () => window.removeEventListener('hashchange', suivre)
   }, [])
+  return useMemo(() => new URL(href), [href])
+}
+
+export default function App() {
+  const adresse = useAdresse()
   const lien = lireLien(adresse)
   const lienGroupe = lireLienGroupe(adresse.hash)
+  const pageLegale = lirePageLegale(adresse)
   const [langue] = useState(() => choisirLangue(window.location.pathname, navigator.languages))
   const textes = langue === 'en' ? en : fr
+  const titrePage = pageLegale
+    ? `${pageLegale === 'mentions-legales' ? textes.legal.mentions.titre : textes.legal.confidentialite.titre} · Secret Santa`
+    : textes.titrePage
 
   // L'adresse dit la langue : /en/ si l'anglais a été choisi ailleurs que par l'adresse.
   useEffect(() => {
@@ -35,11 +42,12 @@ export default function App() {
       window.history.replaceState(null, '', `${cheminLangue(langue)}${search}${hash}`)
     }
     document.documentElement.lang = langue
-    document.title = textes.titrePage
-  }, [langue, textes.titrePage])
+    document.title = titrePage
+  }, [langue, titrePage])
 
   const autre = textes.autreLangue
   const ecran = () => {
+    if (pageLegale) return <PageLegale page={pageLegale} />
     if (lien) return <Revelation lien={lien} />
     // « key » : un autre groupe ou un autre rôle repart d'un écran neuf.
     switch (lienGroupe?.type) {
@@ -71,7 +79,7 @@ export default function App() {
           {autre.nom}
         </a>
       </header>
-      <main className="page">{ecran()}</main>
+      <div className="page">{ecran()}</div>
     </ContexteTextes.Provider>
   )
 }

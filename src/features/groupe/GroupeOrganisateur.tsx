@@ -149,7 +149,7 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
 
   return (
     <>
-      <div className="cadre vue">
+      <main className="cadre vue">
         <h1>{t.orgaTitre}</h1>
         <p className="chapo">{t.orgaChapo}</p>
         {cleIllisible && (
@@ -313,7 +313,7 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
             {t.retourAccueil}
           </Bouton>
         </div>
-      </div>
+      </main>
       <PiedDePage mode="inscription" />
     </>
   )

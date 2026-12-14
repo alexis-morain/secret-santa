@@ -57,7 +57,7 @@ export function NouveauGroupe() {
 
   return (
     <>
-      <div className="cadre vue">
+      <main className="cadre vue">
         <div className="organisateur groupe-creation">
           <div>
             <h1>{t.creerTitre}</h1>
@@ -179,7 +179,7 @@ export function NouveauGroupe() {
             {t.retourAccueil}
           </Bouton>
         </div>
-      </div>
+      </main>
       <PiedDePage mode="inscription" />
     </>
   )
