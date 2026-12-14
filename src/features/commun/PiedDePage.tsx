@@ -1,7 +1,10 @@
+import { useTextes } from '../../i18n/contexte'
+
 export function PiedDePage() {
+  const { pied } = useTextes()
   return (
     <footer className="pied">
-      Un projet d’
+      {pied.avant}
       <a
         href="https://www.linkedin.com/in/alexis-morain/"
         target="_blank"
@@ -9,15 +12,15 @@ export function PiedDePage() {
       >
         Alexis Morain
       </a>
-      . Rien n’est envoyé à un serveur, le{' '}
+      {pied.apres}
       <a
         href="https://github.com/alexis-morain/secret-santa"
         target="_blank"
         rel="noopener noreferrer"
       >
-        code est ouvert
+        {pied.code}
       </a>
-      .
+      {pied.fin}
     </footer>
   )
 }

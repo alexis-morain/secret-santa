@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Exclusion } from '../../domain/tirage'
 import { ajouterExclusion, regrouperExclusions, retirerLigne } from '../../domain/exclusions'
 import { Bouton } from '../commun/ui'
+import { useTextes } from '../../i18n/contexte'
 
 interface Props {
   participants: readonly string[]
@@ -10,6 +11,7 @@ interface Props {
 }
 
 export function Exclusions({ participants, exclusions, onChange }: Props) {
+  const { exclusions: t } = useTextes()
   const [de, setDe] = useState('')
   const [pour, setPour] = useState('')
   const [couple, setCouple] = useState(true)
@@ -29,25 +31,21 @@ export function Exclusions({ participants, exclusions, onChange }: Props) {
 
   return (
     <section className="bloc" aria-labelledby="titre-exclusions">
-      <h2 id="titre-exclusions">Exclusions</h2>
-      <p className="aide">Pour éviter qu’un couple ou deux colocs se tirent entre eux.</p>
+      <h2 id="titre-exclusions">{t.titre}</h2>
+      <p className="aide">{t.aide}</p>
 
       <div className="exclusion-form">
-        <select aria-label="Qui" value={deChoisi} onChange={(e) => setDe(e.target.value)}>
-          <option value="">Qui…</option>
+        <select aria-label={t.qui} value={deChoisi} onChange={(e) => setDe(e.target.value)}>
+          <option value="">{t.quiChoix}</option>
           {participants.map((p) => (
             <option key={p} value={p}>
               {p}
             </option>
           ))}
         </select>
-        <span className="exclusion-verbe">ne tire pas</span>
-        <select
-          aria-label="Personne à ne pas tirer"
-          value={pourChoisi}
-          onChange={(e) => setPour(e.target.value)}
-        >
-          <option value="">Personne…</option>
+        <span className="exclusion-verbe">{t.verbe}</span>
+        <select aria-label={t.cible} value={pourChoisi} onChange={(e) => setPour(e.target.value)}>
+          <option value="">{t.cibleChoix}</option>
           {participants
             .filter((p) => p !== deChoisi)
             .map((p) => (
@@ -58,10 +56,10 @@ export function Exclusions({ participants, exclusions, onChange }: Props) {
         </select>
         <label className="exclusion-couple">
           <input type="checkbox" checked={couple} onChange={(e) => setCouple(e.target.checked)} />
-          Dans les deux sens (couple)
+          {t.couple}
         </label>
         <Bouton variante="secondaire" onClick={ajouter} disabled={!valide}>
-          Ajouter l’exclusion
+          {t.ajouter}
         </Bouton>
       </div>
 
@@ -69,14 +67,14 @@ export function Exclusions({ participants, exclusions, onChange }: Props) {
         <ul className="liste-exclusions">
           {regrouperExclusions(exclusions).map((ligne) => {
             const texte = ligne.couple
-              ? `${ligne.de} et ${ligne.pour} ne se tirent pas`
-              : `${ligne.de} ne tire pas ${ligne.pour}`
+              ? t.ligneCouple(ligne.de, ligne.pour)
+              : t.ligneSimple(ligne.de, ligne.pour)
             return (
               <li key={`${ligne.de}\u0000${ligne.pour}`}>
                 {texte}
                 <button
                   className="retirer"
-                  aria-label={`Retirer : ${texte}`}
+                  aria-label={t.retirer(texte)}
                   onClick={() => onChange(retirerLigne(exclusions, ligne))}
                 >
                   ×

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { PaireLien, TirageFait } from './groupe'
 import { lienMail, lienSms, lienWhatsApp, messagePartage } from './partage'
 import { Bouton, Papier } from '../commun/ui'
+import { useTextes } from '../../i18n/contexte'
 
 interface Props {
   tirage: TirageFait
@@ -10,12 +11,9 @@ interface Props {
   onSoiree: () => void
 }
 
-function compteur(envoyes: number, total: number): string {
-  const pluriel = envoyes > 1 ? 's' : ''
-  return `${envoyes} lien${pluriel} envoyé${pluriel} sur ${total}`
-}
-
 export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
+  const textes = useTextes()
+  const t = textes.resultats
   // Retour du bouton « Copier » : copié, ou lien à copier à la main.
   const [copie, setCopie] = useState<{ de: string; ok: boolean } | null>(null)
   const partageNatif = typeof navigator.share === 'function'
@@ -27,7 +25,10 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
 
   const partager = async (paire: PaireLien) => {
     try {
-      await navigator.share({ title: 'Secret Santa', text: messagePartage(paire.de, paire.lien) })
+      await navigator.share({
+        title: textes.partage.titre,
+        text: messagePartage(paire.de, paire.lien, textes),
+      })
       marquer(paire.de, true)
     } catch {
       // Partage annulé : rien n'est parti.
@@ -45,23 +46,20 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
 
   return (
     <>
-      <h1>Tirage prêt</h1>
-      <p className="chapo">
-        Envoie à chacun son lien : il ne montre que sa cible à lui. Coche « Envoyé » une fois le
-        message parti. Sur ordinateur, « Copier le lien » marche partout.
-      </p>
+      <h1>{t.titre}</h1>
+      <p className="chapo">{t.chapo}</p>
       <p className="compteur" aria-live="polite">
-        {compteur(tirage.envoyes.length, tirage.paires.length)}
+        {t.compteur(tirage.envoyes.length, tirage.paires.length)}
       </p>
 
       <div className="liste-partages">
         {tirage.paires.map((paire) => {
-          const message = messagePartage(paire.de, paire.lien)
+          const message = messagePartage(paire.de, paire.lien, textes)
           const envoye = tirage.envoyes.includes(paire.de)
           const canaux = [
             { nom: 'WhatsApp', href: lienWhatsApp(message), nouvelOnglet: true },
             { nom: 'SMS', href: lienSms(message), nouvelOnglet: false },
-            { nom: 'Mail', href: lienMail(message), nouvelOnglet: false },
+            { nom: t.mail, href: lienMail(message, textes), nouvelOnglet: false },
           ]
           return (
             <Papier
@@ -78,7 +76,7 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
                     checked={envoye}
                     onChange={(e) => marquer(paire.de, e.target.checked)}
                   />
-                  Envoyé
+                  {t.envoye}
                 </label>
               </div>
               <div className="actions-partage">
@@ -88,7 +86,7 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
                     className="premier"
                     onClick={() => void partager(paire)}
                   >
-                    Partager
+                    {t.partager}
                   </Bouton>
                 )}
                 {canaux.map((canal) => (
@@ -102,15 +100,15 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
                   </Bouton>
                 ))}
                 <Bouton variante="secondaire" onClick={() => void copier(paire)}>
-                  Copier le lien
+                  {t.copier}
                 </Bouton>
               </div>
               <p className="retour-copie" role="status">
-                {copie?.de === paire.de && copie.ok ? 'Lien copié' : ''}
+                {copie?.de === paire.de && copie.ok ? t.copie : ''}
               </p>
               {copie?.de === paire.de && !copie.ok && (
                 <label className="retour-copie">
-                  Copie impossible, sélectionne le lien :
+                  {t.copieImpossible}
                   <input readOnly value={paire.lien} onFocus={(e) => e.target.select()} />
                 </label>
               )}
@@ -120,16 +118,16 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree }: Props) {
       </div>
 
       <div className="bloc-soiree">
-        <h2>Tout le monde est dans la même pièce ?</h2>
-        <p className="aide">Pas besoin d’envoyer de liens : le téléphone passe de main en main.</p>
+        <h2>{t.memePiece}</h2>
+        <p className="aide">{t.memePieceAide}</p>
         <Bouton variante="principal" onClick={onSoiree}>
-          Mode soirée
+          {t.soiree}
         </Bouton>
       </div>
 
       <div className="pied-actions">
         <Bouton variante="discret" onClick={onRefaire}>
-          Refaire le tirage
+          {t.refaire}
         </Bouton>
       </div>
     </>

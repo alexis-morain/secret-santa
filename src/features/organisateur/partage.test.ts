@@ -6,7 +6,7 @@ const url = 'https://alexis.morain.fr/secretsanta/#1.abc_-.def'
 describe('partage', () => {
   it('écrit un message qui nomme le destinataire et contient le lien', () => {
     expect(messagePartage('Zoé', url)).toBe(
-      `Zoé, ton papier du Secret Santa est arrivé. Il dit à qui tu offres un cadeau, ouvre-le seul :\n${url}`,
+      `Zoé, ton papier du Secret Santa est arrivé. Il dit à qui tu offres un cadeau, ouvre-le seul\u00a0:\n${url}`,
     )
   })
 

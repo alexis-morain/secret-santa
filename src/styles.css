@@ -616,3 +616,9 @@ button:disabled {
     transition: none !important;
   }
 }
+
+.autre-langue {
+  margin-left: auto;
+  color: var(--encre);
+  font-weight: 650;
+}

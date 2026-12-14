@@ -3,6 +3,7 @@ import type { Evenement } from '../../domain/evenement'
 import { InfosEvenement } from '../commun/InfosEvenement'
 import { marquerVu, type TirageFait } from '../organisateur/groupe'
 import { Bouton, Papier } from '../commun/ui'
+import { useTextes } from '../../i18n/contexte'
 
 interface Props {
   tirage: TirageFait
@@ -37,6 +38,7 @@ function useEcranAllume() {
 }
 
 export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
+  const { soiree: t } = useTextes()
   const [etape, setEtape] = useState<Etape>({ ecran: 'liste' })
   const titre = useRef<HTMLHeadingElement>(null)
   useEcranAllume()
@@ -54,21 +56,17 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
     return (
       <div className="soiree">
         <h1 ref={titre} tabIndex={-1} className="soiree-titre">
-          Tu es bien {etape.nom} ?
+          {t.question(etape.nom)}
         </h1>
-        {dejaVu && (
-          <p className="aide">
-            {etape.nom} a déjà vu sa cible. Tu peux la revoir si tu l’as oubliée.
-          </p>
-        )}
+        {dejaVu && <p className="aide">{t.dejaVu(etape.nom)}</p>}
         <Bouton
           variante="principal"
           onClick={() => setEtape({ ecran: 'revelation', nom: etape.nom })}
         >
-          Oui, c’est moi
+          {t.oui}
         </Bouton>
         <Bouton variante="discret" onClick={() => setEtape({ ecran: 'liste' })}>
-          Non, retour
+          {t.non}
         </Bouton>
       </div>
     )
@@ -83,7 +81,7 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
     return (
       <div className="soiree">
         <h1 ref={titre} tabIndex={-1} className="soiree-titre">
-          {etape.nom}, tu offres à…
+          {t.tuOffres(etape.nom)}
         </h1>
         <Papier className="papier-revele">
           <div className="nom-cible" data-testid="cible">
@@ -92,7 +90,7 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
         </Papier>
         <InfosEvenement evenement={evenement} />
         <Bouton variante="principal" onClick={vuEtCache}>
-          J’ai vu, je cache
+          {t.cacher}
         </Bouton>
       </div>
     )
@@ -101,20 +99,17 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
   return (
     <div className="soiree">
       <h1 ref={titre} tabIndex={-1} className="soiree-titre">
-        Mode soirée
+        {t.titre}
       </h1>
       {vus < total ? (
-        <p className="aide">
-          Passe le téléphone. Chacun touche son prénom, regarde sa cible sans la montrer, puis la
-          cache avant de passer au suivant.
-        </p>
+        <p className="aide">{t.aide}</p>
       ) : (
         <p className="soiree-fin" role="status">
-          Tout le monde a vu sa cible. Bonne soirée !
+          {t.fin}
         </p>
       )}
       <p className="compteur" aria-live="polite">
-        {vus} sur {total} ont vu leur cible
+        {t.compteur(vus, total)}
       </p>
       <div className="soiree-noms">
         {tirage.paires.map(({ de }) => {
@@ -125,7 +120,7 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
               type="button"
               key={de}
               className={dejaVu ? 'prenom soiree-nom deja-vu' : 'prenom soiree-nom'}
-              aria-label={dejaVu ? `${de}, déjà vu` : de}
+              aria-label={dejaVu ? t.dejaVuEtiquette(de) : de}
               onClick={() => setEtape({ ecran: 'confirmation', nom: de })}
             >
               {de}
@@ -135,7 +130,7 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
         })}
       </div>
       <Bouton variante="discret" onClick={onQuitter}>
-        Quitter le mode soirée
+        {t.quitter}
       </Bouton>
     </div>
   )

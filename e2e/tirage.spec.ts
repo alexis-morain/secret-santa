@@ -54,7 +54,7 @@ test('mode soirée : chacun voit sa cible à son tour sur le même téléphone',
   const cibles: string[] = []
   for (const nom of NOMS) {
     await page.getByRole('button', { name: nom, exact: true }).click()
-    await expect(page.getByRole('heading', { name: `Tu es bien ${nom} ?` })).toBeVisible()
+    await expect(page.getByRole('heading', { name: `Tu es bien ${nom}\u00a0?` })).toBeVisible()
     await page.getByRole('button', { name: 'Oui, c’est moi' }).click()
     await expect(page.getByTestId('cible')).not.toBeEmpty()
     const cible = (await page.getByTestId('cible').innerText()).trim()
