@@ -19,9 +19,19 @@
   },
   // Un Durable Object (stockage SQLite) par groupe : isole les groupes et rend le tirage atomique.
   "durable_objects": {
-    "bindings": [{ "name": "GROUPES", "class_name": "Groupe" }],
+    "bindings": [
+      { "name": "GROUPES", "class_name": "Groupe" },
+      { "name": "TIRAGES", "class_name": "Tirage" },
+    ],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Groupe"] }],
+  // v1 : groupes du mode inscription. v2 : tirages des liens courts. Chaque migration ne se joue qu'une fois.
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Groupe"] },
+    { "tag": "v2", "new_sqlite_classes": ["Tirage"] },
+  ],
+  // « 1 » coupe la limitation de débit (e2e locaux, où toutes les requêtes viennent de la même adresse).
+  // Jamais posé en production : seul `wrangler dev --var` le change.
+  "vars": { "SANS_LIMITE_DEBIT": "0" },
   // Limitation de débit (fenêtre de 60 s). Création : par adresse ; inscription et message : par groupe et par adresse.
   "ratelimits": [
     { "name": "LIMITE_CREATION", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
@@ -31,6 +41,9 @@
       "simple": { "limit": 20, "period": 60 },
     },
     { "name": "LIMITE_MESSAGE", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } },
+    // Liens courts : publications de tirage et lectures de mission, par adresse.
+    { "name": "LIMITE_TIRAGE", "namespace_id": "1004", "simple": { "limit": 10, "period": 60 } },
+    { "name": "LIMITE_LECTURE", "namespace_id": "1005", "simple": { "limit": 60, "period": 60 } },
   ],
   "observability": { "enabled": true },
   // Deux routes précises : seul ce chemin quitte le site vitrine (Vercel).
