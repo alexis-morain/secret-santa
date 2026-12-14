@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "secret-santa",
+  "compatibility_date": "2026-12-01",
+  // Site 100 % statique : le build Vite range tout sous dist/secretsanta/,
+  // ce qui donne les adresses /secretsanta/... servies telles quelles.
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+  },
+  // Deux routes précises : seul ce chemin quitte le site vitrine (Vercel).
+  "routes": [
+    { "pattern": "alexis.morain.fr/secretsanta", "zone_name": "morain.fr" },
+    { "pattern": "alexis.morain.fr/secretsanta/*", "zone_name": "morain.fr" },
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+}

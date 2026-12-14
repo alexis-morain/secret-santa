@@ -3,6 +3,7 @@ import type { Mission } from '../../domain/evenement'
 import { decoderBase64 } from '../../crypto/lienBase64'
 import { formaterDateFr } from '../../i18n/dates'
 import { PiedDePage } from '../commun/PiedDePage'
+import { adresseAccueil } from '../commun/adresses'
 
 function lireMission(): Mission | null {
   const code = new URLSearchParams(window.location.search).get('data')
@@ -13,10 +14,8 @@ export function Revelation() {
   const [data] = useState<Mission | null>(lireMission)
   const [ouvert, setOuvert] = useState(false)
 
-  // Fonction pour retourner à l'accueil
   const allerAccueil = () => {
-    // Redirige vers la racine du site (la page de création)
-    window.location.href = '/'
+    window.location.href = adresseAccueil()
   }
 
   if (!data) return <div className="card">❌ Lien invalide ou cassé.</div>
