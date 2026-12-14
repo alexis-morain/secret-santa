@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { hasardCrypto } from '../src/domain/hasard'
+import { empreinteJeton } from '../src/crypto/groupe'
 import { tirer } from '../src/domain/tirage'
 import { rappelsPossibles } from '../src/domain/rappels'
 import { DELAI_CONFIRMATION, MoteurRappels, type LangueMail } from './rappels'
@@ -85,8 +86,19 @@ type LigneParticipant = {
   mail_confirme: number
   mail_demande_le: number | null
   langue: string | null
+  /**
+   * Secret du lien de désinscription, gardé en clair : le Worker reconstruit le lien (page `#r.` et
+   * en-tête List-Unsubscribe) à chaque rappel, des jours après l'inscription, donc il doit le relire.
+   * Il ne sert qu'à retirer cette adresse, il part avec elle (après le rappel de la veille, à la
+   * désinscription, au retrait) et ne donne accès à rien d'autre. Une empreinte ne permettrait pas
+   * d'écrire le lien ; le dériver par HMAC d'un secret du Worker serait possible, mais ajouterait un
+   * second secret à tenir pour un gain nul : qui lit la base lit déjà l'adresse.
+   */
   jeton_rappel: string | null
+  /** Ancienne colonne : le secret en clair, vidée par `migrerSecrets`. N'est plus jamais écrite. */
   jeton_confirmation: string | null
+  /** SHA-256 du secret du mail de confirmation : le clair ne vit que dans le mail. */
+  empreinte_confirmation: string | null
 }
 
 /**
@@ -97,6 +109,33 @@ type LigneParticipant = {
 export class Groupe extends DurableObject<Env> {
   private sql = this.ctx.storage.sql
   private rappels = new MoteurRappels(this.ctx, this.env)
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env)
+    // Un groupe créé avant l'empreinte garde son secret de confirmation en clair : converti au réveil.
+    ctx.blockConcurrencyWhile(() => this.migrerSecrets())
+  }
+
+  /**
+   * Migration : tout `jeton_confirmation` encore en clair devient son empreinte SHA-256, puis la
+   * colonne en clair est vidée. Sans effet sur un groupe inconnu ou déjà migré.
+   */
+  async migrerSecrets(): Promise<void> {
+    if (!this.existe()) return
+    this.assurerSchema()
+    const anciens = this.sql
+      .exec<{ id: string; jeton_confirmation: string }>(
+        'SELECT id, jeton_confirmation FROM participants WHERE jeton_confirmation IS NOT NULL',
+      )
+      .toArray()
+    for (const a of anciens) {
+      this.sql.exec(
+        'UPDATE participants SET empreinte_confirmation = ?, jeton_confirmation = NULL WHERE id = ?',
+        await empreinteJeton(a.jeton_confirmation),
+        a.id,
+      )
+    }
+  }
 
   // Le schéma n'est créé qu'à la création du groupe : sonder un id inconnu n'écrit rien.
   private existe(): boolean {
@@ -125,6 +164,7 @@ export class Groupe extends DurableObject<Env> {
       ['langue', 'TEXT'],
       ['jeton_rappel', 'TEXT'],
       ['jeton_confirmation', 'TEXT'],
+      ['empreinte_confirmation', 'TEXT'],
     ] as const
     for (const [c, type] of aAjouter) {
       if (!colonnes('participants').includes(c))
@@ -219,7 +259,8 @@ export class Groupe extends DurableObject<Env> {
           mail_demande_le INTEGER,
           langue TEXT,
           jeton_rappel TEXT,
-          jeton_confirmation TEXT
+          jeton_confirmation TEXT,
+          empreinte_confirmation TEXT
         )`)
       this.sql.exec('CREATE UNIQUE INDEX mail_unique ON participants (mail_cle)')
       this.sql.exec(`
@@ -314,7 +355,7 @@ export class Groupe extends DurableObject<Env> {
     const confirmation = p.mail === null ? null : this.rappels.nouveauJeton()
     this.sql.exec(
       `INSERT INTO participants (id, jeton, prenom, idee, cle_publique, cree_le,
-         mail, mail_cle, mail_confirme, mail_demande_le, langue, jeton_rappel, jeton_confirmation)
+         mail, mail_cle, mail_confirme, mail_demande_le, langue, jeton_rappel, empreinte_confirmation)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
       p.id,
       p.empreinte,
@@ -327,7 +368,7 @@ export class Groupe extends DurableObject<Env> {
       p.mail === null ? null : maintenant,
       p.mail === null ? null : p.langue,
       p.mail === null ? null : this.rappels.nouveauJeton(),
-      confirmation,
+      confirmation === null ? null : await empreinteJeton(confirmation),
     )
     if (p.mail !== null && confirmation !== null) {
       try {
@@ -498,13 +539,13 @@ export class Groupe extends DurableObject<Env> {
     const confirmation = this.rappels.nouveauJeton()
     this.sql.exec(
       `UPDATE participants SET mail = ?, mail_cle = ?, mail_confirme = 0, mail_demande_le = ?,
-         langue = ?, jeton_rappel = ?, jeton_confirmation = ? WHERE id = ?`,
+         langue = ?, jeton_rappel = ?, empreinte_confirmation = ? WHERE id = ?`,
       p.mail,
       p.mail.trim().toLowerCase(),
       Date.now(),
       p.langue,
       this.rappels.nouveauJeton(),
-      confirmation,
+      await empreinteJeton(confirmation),
       moi.id,
     )
     try {
@@ -531,17 +572,17 @@ export class Groupe extends DurableObject<Env> {
     if (!g) return echec('introuvable')
     const ligne = this.sql
       .exec<{
-        jeton_confirmation: string | null
+        empreinte_confirmation: string | null
         mail_demande_le: number | null
         mail_confirme: number
       }>(
-        'SELECT jeton_confirmation, mail_demande_le, mail_confirme FROM participants WHERE id = ? AND mail IS NOT NULL',
+        'SELECT empreinte_confirmation, mail_demande_le, mail_confirme FROM participants WHERE id = ? AND mail IS NOT NULL',
         participant,
       )
       .toArray()[0]
     if (
-      !ligne?.jeton_confirmation ||
-      !(await egalEnTempsConstant(ligne.jeton_confirmation, jeton))
+      !ligne?.empreinte_confirmation ||
+      !(await egalEnTempsConstant(ligne.empreinte_confirmation, await empreinteJeton(jeton)))
     ) {
       return echec('jeton')
     }

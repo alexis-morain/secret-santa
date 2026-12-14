@@ -202,7 +202,7 @@ app.post('/groupes/:groupe/participants', async (c) => {
       ? null
       : champChiffre(corps.idee, BORNES.chaineIdee)
   const cle = clePublique(corps.clePublique)
-  // Facultative : gardée en clair seulement pour envoyer les rappels, effacée avec le groupe.
+  // Facultative : gardée en clair seulement pour envoyer les rappels, effacée après le rappel de la veille (48 h si elle n'est pas confirmée).
   const mail = corps.mail === undefined ? null : adresseMail(corps.mail)
   const langue = corps.langue === undefined ? 'fr' : langueMail(corps.langue)
   const prenomMail = corps.prenomMail === undefined ? undefined : prenomPourMail(corps.prenomMail)
@@ -269,7 +269,7 @@ app.put('/groupes/:groupe/evenement', async (c) => {
 
 // ---------- Rappels par mail ----------
 
-/** Ajoute ou remplace l'adresse des rappels de son porteur (facultative, effacée avec le groupe). */
+/** Ajoute ou remplace l'adresse des rappels de son porteur (facultative, effacée après le rappel de la veille). */
 app.put('/groupes/:groupe/moi/mail', async (c) => {
   const groupe = groupeDe(c)
   const empreinte = await empreinteDe(c)

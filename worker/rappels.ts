@@ -134,7 +134,7 @@ type LigneInscrit = {
 }
 
 const EFFACER_ADRESSE = `mail = NULL, mail_cle = NULL, langue = NULL, jeton_rappel = NULL,
-  jeton_confirmation = NULL, mail_demande_le = NULL, mail_confirme = 0`
+  jeton_confirmation = NULL, empreinte_confirmation = NULL, mail_demande_le = NULL, mail_confirme = 0`
 
 /** Le moteur des rappels d'un groupe : lit et écrit dans le stockage SQLite du Durable Object. */
 export class MoteurRappels {

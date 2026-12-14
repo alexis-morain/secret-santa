@@ -2,6 +2,7 @@ import { env, exports } from 'cloudflare:workers'
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { chiffrerChamp, genererCleGroupe, genererPaireMessagerie } from '../src/crypto/groupe'
+import { empreinteJeton } from '../src/crypto/groupe'
 import { neufHeuresParis } from '../src/domain/rappels'
 import { definirClientMail, type MailSortant } from './mail'
 
@@ -464,6 +465,86 @@ describe('confirmation de l’adresse', () => {
   })
 })
 
+describe('secret de confirmation : jamais en clair dans la base', () => {
+  it('seule l’empreinte SHA-256 du secret est gardée, avant et après la confirmation', async () => {
+    const { envoyes } = fauxClient()
+    const c = await creer()
+    const mail = adresse('alice')
+    await rejoindre(c, 'Alice', { mail })
+    const secret = lienConfirmation(envoyes, mail)!.jeton
+    const lire = () =>
+      sqlGroupe<{ jeton_confirmation: string | null; empreinte_confirmation: string | null }>(
+        c.groupe,
+        'SELECT jeton_confirmation, empreinte_confirmation FROM participants',
+      )
+    expect(await lire()).toEqual([
+      { jeton_confirmation: null, empreinte_confirmation: await empreinteJeton(secret) },
+    ])
+    expect((await confirmer(envoyes, mail)).statut).toBe(204)
+    expect(await lire()).toEqual([
+      { jeton_confirmation: null, empreinte_confirmation: await empreinteJeton(secret) },
+    ])
+    expect(JSON.stringify(await sqlGroupe(c.groupe, 'SELECT * FROM participants'))).not.toContain(
+      secret,
+    )
+  })
+
+  it('migration : un secret resté en clair (ancienne version) est converti en empreinte, puis vidé', async () => {
+    const { envoyes } = fauxClient()
+    const c = await creer()
+    const attente = adresse('attente')
+    const confirmee = adresse('confirmee')
+    await rejoindre(c, 'Alice', { mail: attente })
+    await rejoindre(c, 'Bastien', { mail: confirmee })
+    await confirmer(envoyes, confirmee)
+    const clairA = 'a'.repeat(43)
+    const clairB = 'b'.repeat(43)
+    // L'état d'avant : secret en clair, pas d'empreinte (la confirmée l'a gardé, jamais vidé).
+    await runInDurableObject(env.GROUPES.getByName(c.groupe), (_i, e) => {
+      const ids = e.storage.sql
+        .exec<{ id: string }>('SELECT id FROM participants ORDER BY cree_le, id')
+        .toArray()
+      e.storage.sql.exec(
+        'UPDATE participants SET jeton_confirmation = ?, empreinte_confirmation = NULL WHERE id = ?',
+        clairA,
+        ids[0]!.id,
+      )
+      e.storage.sql.exec(
+        'UPDATE participants SET jeton_confirmation = ?, empreinte_confirmation = NULL WHERE id = ?',
+        clairB,
+        ids[1]!.id,
+      )
+    })
+    await runInDurableObject(env.GROUPES.getByName(c.groupe), (i) => i.migrerSecrets())
+    const lignes = await sqlGroupe<{
+      id: string
+      jeton_confirmation: string | null
+      empreinte_confirmation: string | null
+    }>(
+      c.groupe,
+      'SELECT id, jeton_confirmation, empreinte_confirmation FROM participants ORDER BY cree_le, id',
+    )
+    expect(lignes.map((l) => l.jeton_confirmation)).toEqual([null, null])
+    expect(lignes.map((l) => l.empreinte_confirmation).sort()).toEqual(
+      [await empreinteJeton(clairA), await empreinteJeton(clairB)].sort(),
+    )
+    // Le lien d'avant marche toujours : la non confirmée se confirme, la confirmée répond 409.
+    const [premier, second] = lignes
+    expect(
+      (await appeler('POST', `/groupes/${c.groupe}/confirmations/${premier!.id}/${clairA}`)).statut,
+    ).toBeOneOf([204, 409])
+    expect(
+      (await appeler('POST', `/groupes/${c.groupe}/confirmations/${second!.id}/${clairB}`)).statut,
+    ).toBeOneOf([204, 409])
+    // Rejouer la migration ne change rien.
+    await runInDurableObject(env.GROUPES.getByName(c.groupe), (i) => i.migrerSecrets())
+    expect(await sqlGroupe(c.groupe, 'SELECT jeton_confirmation FROM participants')).toEqual([
+      { jeton_confirmation: null },
+      { jeton_confirmation: null },
+    ])
+  })
+})
+
 describe('une adresse par groupe', () => {
   it('refuse clairement la même adresse pour un autre inscrit, sans tenir compte de la casse', async () => {
     fauxClient()
@@ -569,9 +650,17 @@ describe('désinscription en un clic', () => {
     ).toBe(204)
     expect(
       (
-        await sqlGroupe(c.groupe, 'SELECT mail, jeton_rappel, jeton_confirmation FROM participants')
+        await sqlGroupe(
+          c.groupe,
+          'SELECT mail, jeton_rappel, jeton_confirmation, empreinte_confirmation FROM participants',
+        )
       )[0],
-    ).toEqual({ mail: null, jeton_rappel: null, jeton_confirmation: null })
+    ).toEqual({
+      mail: null,
+      jeton_rappel: null,
+      jeton_confirmation: null,
+      empreinte_confirmation: null,
+    })
   })
 
   it('refuse un faux secret, un autre inscrit, un groupe inconnu ; le secret ne donne accès à rien d’autre', async () => {
@@ -734,10 +823,17 @@ describe('alarme : rappels J-7 et J-1, puis effacement', () => {
     expect(
       await sqlGroupe(
         c.groupe,
-        'SELECT mail, mail_cle, langue, jeton_rappel, jeton_confirmation FROM participants',
+        'SELECT mail, mail_cle, langue, jeton_rappel, jeton_confirmation, empreinte_confirmation FROM participants',
       ),
     ).toEqual([
-      { mail: null, mail_cle: null, langue: null, jeton_rappel: null, jeton_confirmation: null },
+      {
+        mail: null,
+        mail_cle: null,
+        langue: null,
+        jeton_rappel: null,
+        jeton_confirmation: null,
+        empreinte_confirmation: null,
+      },
     ])
     expect(await runInDurableObject(stub, (_i, e) => e.storage.getAlarm())).toBe(
       Date.parse(`${c.date}T00:00:00Z`) + 31 * JOUR,

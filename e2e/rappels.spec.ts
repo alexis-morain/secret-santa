@@ -154,9 +154,8 @@ test('page de confirmation du mail : rien à l’ouverture, un clic, lien périm
   await auditer(page, 'confirmation')
   await sansDebordement(page)
   await capturer(page, 'rappels-4-confirmation')
-  // (Le site en ligne peut encore avoir l'ancien texte de cette page : on accepte les deux.)
   await page.getByRole('button', { name: 'Oui, je confirme' }).click()
-  await expect(page.getByRole('alert')).toContainText(/a déjà servi ou a expiré|n’est plus valable/)
+  await expect(page.getByRole('alert')).toContainText(/a déjà servi ou a expiré/)
   expect(requetes).toEqual(['POST'])
 })
 
