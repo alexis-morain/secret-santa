@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Organisateur } from './Organisateur'
 
 async function liensAffiches(user: ReturnType<typeof userEvent.setup>, noms: string[]) {
   const liens: string[] = []
   for (const nom of noms) {
-    await user.click(screen.getByRole('button', { name: new RegExp(`${nom} : lui partager`) }))
+    await user.click(
+      within(screen.getByRole('group', { name: nom })).getByRole('button', {
+        name: 'Copier le lien',
+      }),
+    )
     liens.push(await navigator.clipboard.readText())
   }
   return liens
