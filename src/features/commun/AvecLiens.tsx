@@ -10,7 +10,7 @@ export function AvecLiens({ texte }: { texte: string }) {
     const [tout, nom = '', adresse = ''] = m
     morceaux.push(texte.slice(fin, m.index))
     morceaux.push(
-      adresse.startsWith('#') ? (
+      adresse.startsWith('#') || adresse.startsWith('mailto:') ? (
         <a key={m.index} href={adresse}>
           {nom}
         </a>

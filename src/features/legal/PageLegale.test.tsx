@@ -25,9 +25,10 @@ describe('mentions légales', () => {
     expect(page).toHaveTextContent('+1 888 993 5273')
     expect(page).toHaveTextContent('Directeur de la publication')
     expect(page).toHaveTextContent('Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107')
-    expect(
-      within(page).getByRole('link', { name: /mentions légales de alexis\.morain\.fr/ }),
-    ).toHaveAttribute('href', 'https://alexis.morain.fr/mentions-legales/')
+    const mail = within(page).getByRole('link', { name: 'alexis@morain.fr' })
+    expect(mail).toHaveAttribute('href', 'mailto:alexis@morain.fr')
+    // Un lien de mail ouvre la messagerie, pas un nouvel onglet.
+    expect(mail).not.toHaveAttribute('target')
     expect(within(page).getByRole('link', { name: 'GitHub' })).toHaveAttribute(
       'href',
       'https://github.com/alexis-morain/secret-santa',
@@ -43,6 +44,9 @@ describe('mentions légales', () => {
     expect(screen.getByRole('article')).toHaveTextContent('Editorial director: Alexis Morain')
     expect(screen.getByRole('article')).not.toHaveTextContent('Publication director')
     expect(screen.getByRole('article')).toHaveTextContent('+1 888 993 5273')
+    expect(
+      within(screen.getByRole('article')).getByRole('link', { name: 'alexis@morain.fr' }),
+    ).toHaveAttribute('href', 'mailto:alexis@morain.fr')
     expect(document.title).toBe('Legal notice · Secret Santa')
     expect(document.documentElement.lang).toBe('en')
   })
@@ -119,7 +123,7 @@ describe('confidentialité', () => {
 })
 
 describe('contenu des deux langues', () => {
-  it('a les mêmes sections, sans tiret cadratin ni adresse mail', () => {
+  it('a les mêmes sections, sans tiret cadratin, et une seule adresse mail : le contact', () => {
     for (const page of ['mentions', 'confidentialite'] as const) {
       expect(en.legal[page].sections.map((s) => s.blocs.length)).toEqual(
         fr.legal[page].sections.map((s) => s.blocs.length),
@@ -128,7 +132,10 @@ describe('contenu des deux langues', () => {
     for (const t of [fr.legal, en.legal]) {
       const texte = JSON.stringify(t)
       expect(texte).not.toContain('—')
-      expect(texte).not.toContain('@')
+      expect(texte.match(/[\w.+-]+@[\w.-]+/g) ?? []).toEqual(
+        expect.arrayContaining(['alexis@morain.fr']),
+      )
+      expect(new Set(texte.match(/[\w.+-]+@[\w.-]+/g))).toEqual(new Set(['alexis@morain.fr']))
     }
   })
 })
