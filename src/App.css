@@ -2,11 +2,11 @@
 @import url('https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Poppins:wght@400;600;700&display=swap');
 
 :root {
-  --bg-color: #1e293b; 
-  --text-color: #2d3436; 
-  --primary-red: #ff3f34; 
-  --primary-green: #0fb9b1; 
-  --gold-accent: #ffd32a; 
+  --bg-color: #1e293b;
+  --text-color: #2d3436;
+  --primary-red: #ff3f34;
+  --primary-green: #0fb9b1;
+  --gold-accent: #ffd32a;
 }
 
 body {
@@ -19,7 +19,9 @@ body {
   overflow-x: hidden;
 }
 
-h1, h2, h3 {
+h1,
+h2,
+h3 {
   font-family: 'Mountains of Christmas', cursive;
   font-weight: 700;
   letter-spacing: 1px;
@@ -27,23 +29,38 @@ h1, h2, h3 {
 
 /* --- LA NEIGE AU PREMIER PLAN --- */
 .snow-layer {
-    position: fixed;
-    top: 0; left: 0; right: 0; bottom: 0;
-    pointer-events: none; 
-    z-index: 9999;
-    background-image: 
-        radial-gradient(4px 4px at 20% 30%, rgba(255,255,255,0.8), transparent),
-        radial-gradient(6px 6px at 40% 70%, rgba(255,255,255,0.8), transparent),
-        radial-gradient(3px 3px at 60% 20%, rgba(255,255,255,0.8), transparent),
-        radial-gradient(4px 4px at 80% 50%, rgba(255,255,255,0.8), transparent);
-    background-size: 400px 400px;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 9999;
+  background-image:
+    radial-gradient(4px 4px at 20% 30%, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(6px 6px at 40% 70%, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(3px 3px at 60% 20%, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(4px 4px at 80% 50%, rgba(255, 255, 255, 0.8), transparent);
+  background-size: 400px 400px;
 }
-.layer-1 { animation: snowfall 30s linear infinite; background-size: 600px 600px; opacity: 0.9; }
-.layer-2 { animation: snowfall 20s linear infinite; background-size: 300px 300px; opacity: 0.6; }
+.layer-1 {
+  animation: snowfall 30s linear infinite;
+  background-size: 600px 600px;
+  opacity: 0.9;
+}
+.layer-2 {
+  animation: snowfall 20s linear infinite;
+  background-size: 300px 300px;
+  opacity: 0.6;
+}
 
 @keyframes snowfall {
-    0% { background-position: 0 0; }
-    100% { background-position: 100px 600px; }
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 100px 600px;
+  }
 }
 
 /* --- CONTENEUR & CARTE --- */
@@ -53,7 +70,7 @@ h1, h2, h3 {
   padding: 20px;
   text-align: center;
   position: relative;
-  z-index: 10; 
+  z-index: 10;
 }
 
 .card {
@@ -72,7 +89,7 @@ h1, h2, h3 {
 .section-block {
   margin-bottom: 40px;
   padding-bottom: 20px;
-  border-bottom: 1px dashed rgba(0,0,0,0.1);
+  border-bottom: 1px dashed rgba(0, 0, 0, 0.1);
 }
 .section-block:last-child {
   border-bottom: none;
@@ -80,7 +97,7 @@ h1, h2, h3 {
 }
 
 .emoji {
-  font-family: "Segoe UI Emoji", "Noto Color Emoji", "Apple Color Emoji", sans-serif;
+  font-family: 'Segoe UI Emoji', 'Noto Color Emoji', 'Apple Color Emoji', sans-serif;
   font-style: normal;
   display: inline-block;
 }
@@ -90,11 +107,16 @@ h1 {
   font-size: 3rem;
   font-weight: 700;
   margin-bottom: 0.5em;
-  color: #ff3f34; 
+  color: #ff3f34;
   text-shadow: 2px 2px 0px #ffd32a;
   line-height: 1.2;
 }
-h2, h3 { font-family: 'Fredoka', sans-serif; color: #0fb9b1; font-weight: 600; }
+h2,
+h3 {
+  font-family: 'Fredoka', sans-serif;
+  color: #0fb9b1;
+  font-weight: 600;
+}
 
 /* --- FORMULAIRES --- */
 .input-group {
@@ -130,16 +152,20 @@ h2, h3 { font-family: 'Fredoka', sans-serif; color: #0fb9b1; font-weight: 600; }
   transition: all 0.3s ease;
   width: 100%;
   box-sizing: border-box;
-  margin-bottom: 0; 
+  margin-bottom: 0;
 }
 
-.input-field:focus, .input-group input:focus {
+.input-field:focus,
+.input-group input:focus {
   outline: none;
   border-color: #0fb9b1;
   box-shadow: 0 0 0 4px rgba(15, 185, 177, 0.2);
 }
 
-textarea.input-field { min-height: 80px; resize: vertical; }
+textarea.input-field {
+  min-height: 80px;
+  resize: vertical;
+}
 
 /* --- BOUTONS --- */
 button {
@@ -152,10 +178,18 @@ button {
   font-size: 1rem;
   transition: all 0.3s;
 }
-button:hover { transform: translateY(-3px); }
-button:active { transform: translateY(-1px); }
+button:hover {
+  transform: translateY(-3px);
+}
+button:active {
+  transform: translateY(-1px);
+}
 
-.input-group button { background: #0fb9b1; color: white; width: 100%; }
+.input-group button {
+  background: #0fb9b1;
+  color: white;
+  width: 100%;
+}
 
 .btn-lancer {
   background: linear-gradient(45deg, #ff3f34, #ff7f50);
@@ -172,16 +206,31 @@ button:active { transform: translateY(-1px); }
   border: 2px solid #0fb9b1;
   width: 100%;
   margin-bottom: 10px;
-  display: flex; 
+  display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
 }
-.btn-share:hover { background: #0fb9b1; color: white; }
-.btn-reset { background: transparent; color: #888; margin-top: 20px; }
+.btn-share:hover {
+  background: #0fb9b1;
+  color: white;
+}
+.btn-reset {
+  background: transparent;
+  color: #888;
+  margin-top: 20px;
+}
 
 /* --- LISTE --- */
-ul { padding: 0; list-style: none; margin-top: 20px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+ul {
+  padding: 0;
+  list-style: none;
+  margin-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
 li {
   background: white;
   display: inline-flex;
@@ -191,10 +240,10 @@ li {
   border-radius: 20px;
   font-weight: 600;
   border-bottom: 3px solid #ffd32a;
-  box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
 }
 .btn-remove {
-  background: #ffeb3b; 
+  background: #ffeb3b;
   color: #ff3f34;
   width: 24px;
   height: 24px;
@@ -207,7 +256,11 @@ li {
   line-height: 1;
   cursor: pointer;
 }
-.btn-remove:hover { background: #ff3f34; color: white; transform: scale(1.1); }
+.btn-remove:hover {
+  background: #ff3f34;
+  color: white;
+  transform: scale(1.1);
+}
 
 /* --- REVEAL STYLES --- */
 .reveal-card-closed {
@@ -222,8 +275,14 @@ li {
   margin-top: 20px;
   animation: shiver 0.5s infinite;
 }
-.reveal-card-open { background: white; }
-.reveal-subtitle { font-size: 2.2rem; margin-bottom: 10px; color: #0fb9b1; }
+.reveal-card-open {
+  background: white;
+}
+.reveal-subtitle {
+  font-size: 2.2rem;
+  margin-bottom: 10px;
+  color: #0fb9b1;
+}
 .nom-cible {
   font-size: 3.5rem;
   font-weight: 900;
@@ -240,7 +299,9 @@ li {
   text-align: left;
   border: 1px dashed #ccc;
 }
-.infos-event p { margin: 10px 0; }
+.infos-event p {
+  margin: 10px 0;
+}
 
 .footer-credits {
   margin-top: 40px;
@@ -249,13 +310,50 @@ li {
   font-family: 'Poppins', sans-serif;
   opacity: 0.8;
 }
-.footer-credits a { color: #ff3f34; text-decoration: none; font-weight: 700; }
-.footer-credits a:hover { text-decoration: underline; }
+.footer-credits a {
+  color: #ff3f34;
+  text-decoration: none;
+  font-weight: 700;
+}
+.footer-credits a:hover {
+  text-decoration: underline;
+}
 
 /* Animations */
-@keyframes slideUpSpring { 0% { transform: translateY(100px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
-@keyframes popIn { 0% { transform: scale(0.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-@keyframes shiver { 0% { transform: rotate(0deg); } 25% { transform: rotate(2deg); } 75% { transform: rotate(-2deg); } 100% { transform: rotate(0deg); } }
+@keyframes slideUpSpring {
+  0% {
+    transform: translateY(100px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes popIn {
+  0% {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes shiver {
+  0% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(2deg);
+  }
+  75% {
+    transform: rotate(-2deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
 
 /* --- BOUTON RETOUR HOME (Reveal Page) --- */
 .btn-create-own {
@@ -273,5 +371,5 @@ li {
   background: #2d3436;
   color: white;
   transform: translateY(-2px);
-  box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
 }
