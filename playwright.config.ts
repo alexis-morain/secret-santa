@@ -2,7 +2,9 @@ import { defineConfig, devices } from '@playwright/test'
 
 // Par défaut : le build local servi par vite preview. E2E_URL=https://… : le site en ligne.
 const enLigne = process.env.E2E_URL
-const adresse = enLigne ?? 'http://localhost:4173/secretsanta/'
+// E2E_PORT : un autre port quand plusieurs copies du dépôt lancent leurs e2e en même temps.
+const PORT = process.env.E2E_PORT ?? '4173'
+const adresse = enLigne ?? `http://localhost:${PORT}/secretsanta/`
 
 export default defineConfig({
   testDir: 'e2e',
@@ -23,8 +25,7 @@ export default defineConfig({
         webServer: {
           // wrangler dev (local) : mêmes assets et mêmes en-têtes qu'en production, plus l'API des liens courts.
           // La limitation de débit est coupée : toutes les requêtes locales viennent de la même adresse.
-          command:
-            'npm run build && npx wrangler dev --local --ip localhost --port 4173 --var SANS_LIMITE_DEBIT:1',
+          command: `npm run build && npx wrangler dev --local --ip localhost --port ${PORT} --var SANS_LIMITE_DEBIT:1`,
           url: adresse,
           timeout: 120_000,
           reuseExistingServer: !process.env.CI,

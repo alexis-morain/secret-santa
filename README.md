@@ -30,6 +30,7 @@ Tirage au sort Secret Santa en ligne, gratuit et sans compte. L'organisateur sai
 - Idées de cadeau : une idée ou un lien de liste par personne, vu seulement par celui qui la tire. Les liens ne s'ouvrent qu'en `http` ou `https`, avec le domaine affiché.
 - Le groupe et le tirage restent dans le navigateur de l'organisateur : un rechargement ne perd rien. Un bouton efface tout, serveur compris.
 - D'une année sur l'autre : « Garder ce groupe pour l'an prochain » télécharge un fichier (prénoms, exclusions, paires tirées). L'année suivante, on le reprend et on coche « Pas la même personne que l'an dernier ».
+- Mode « chacun s'inscrit lui-même » : rappels par mail facultatifs, 7 jours et la veille de l'événement, sans cible ni lien dans le mail, désinscription en un clic ; l'adresse est gardée en clair pour l'envoi et effacée avec le groupe.
 - En français et en anglais britannique, selon la langue du navigateur ou au choix.
 - Animations coupées quand le système demande moins de mouvement.
 

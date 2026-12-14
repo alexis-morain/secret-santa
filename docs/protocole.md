@@ -73,6 +73,38 @@ Le navigateur garde aussi ces valeurs dans son stockage local. La clé éphémè
 du fil « à ma cible » n'existe que dans le navigateur où le Santa a écrit : ouvrir
 le lien personnel ailleurs ne rouvre pas ce fil (l'interface le dit).
 
+## Rappels par mail (mode inscription)
+
+Un mail 7 jours avant et la veille de l'événement, pour ceux qui le demandent, via Resend (domaine
+vérifié `santa.morain.fr`).
+
+- **Adresse facultative**, saisie par l'inscrit lui-même (à l'inscription, ou plus tard sur sa page
+  personnelle), jamais par l'organisateur. Elle est gardée **en clair** dans la base du groupe,
+  seulement parce que le serveur doit pouvoir envoyer le mail : c'est la seule donnée en clair avec la
+  date de l'événement. Elle n'est jamais renvoyée par l'API (l'état dit seulement `rappel: true`), et
+  elle part avec l'inscrit (retrait, désinscription) ou avec le groupe (`DELETE`, alarme d'effacement).
+- **Le mail ne contient aucun secret** : ni prénom, ni cible, ni lien personnel (le lien contient la clé
+  de groupe). Il dit que l'événement approche, donne la date, renvoie vers le lien personnel que
+  l'inscrit a gardé, et porte un lien de désinscription.
+- **Désinscription en un clic** : un secret propre à chaque adresse (`jeton_rappel`, 256 bits, qui ne
+  sert qu'à cela). Le lien du mail ouvre `/#r.<groupe>.<participant>.<secret>` : une page qui ne fait
+  rien à l'ouverture (un aperçu de lien ne désinscrit personne) et désinscrit d'un clic
+  (`POST /groupes/:g/rappels/:participant/:secret`). L'en-tête `List-Unsubscribe` (RFC 8058, un `POST`)
+  permet aussi le « un clic » des messageries. Le secret est comparé en temps constant.
+- **Alarme du Durable Object** : une seule alarme sert à tout. Elle sonne au prochain rappel (8 h UTC),
+  envoie à ceux qui ont une adresse et ne l'ont pas encore reçu (table `envois`), puis se reprogramme
+  au rappel suivant ou à l'effacement. Un envoi raté est retenté une heure plus tard, trois fois au
+  plus. Un rappel en retard après l'événement est abandonné. Sans date d'événement : aucun rappel.
+- **Limites d'envoi** : au plus deux mails par inscrit et par groupe (J-7, J-1), jamais deux fois le
+  même ; 5 changements d'adresse par minute, par groupe et par adresse IP ; 10 désinscriptions par
+  minute et par adresse IP ; adresse de 254 caractères au plus, sans espace ni saut de ligne (pas
+  d'injection d'en-têtes).
+- **Aucun envoi réel hors production** : la clé Resend (`RESEND_API_KEY`) est un secret Wrangler.
+  Sans elle (local, tests), le client « sans envoi » journalise qu'un rappel aurait été envoyé, sans
+  adresse ni texte ; les tests injectent un faux client.
+- **Ce que Resend et l'opérateur voient** : l'adresse du destinataire, l'heure et le texte du mail
+  (date de l'événement, lien de désinscription). Pas de prénom, pas de cible.
+
 ## Chiffrement
 
 - Champs : AES-GCM 256, vecteur de 12 octets neuf à chaque chiffrement, données

@@ -37,6 +37,7 @@ async function capturer(page: Page, nom: string) {
 const dans = (jours: number) => new Date(Date.now() + jours * 86_400_000).toISOString().slice(0, 10)
 
 test('adresse mail à l’inscription, rappels activés puis arrêtés, désinscription par le mail', async ({
+  browser,
   page,
   context,
 }) => {
@@ -51,6 +52,7 @@ test('adresse mail à l’inscription, rappels activés puis arrêtés, désinsc
   // Un groupe avec une date, créé comme l'organisateur le fait.
   await page.goto(ACCUEIL)
   await page.getByRole('link', { name: 'Chacun s’inscrit lui-même' }).click()
+  await expect(page.getByRole('heading', { name: 'Crée ton groupe' })).toBeVisible()
   await page.getByLabel('Date', { exact: true }).fill(dans(20))
   await page.getByRole('button', { name: 'Créer le groupe' }).click()
   await expect(page.getByRole('heading', { name: 'Ton groupe' })).toBeVisible()
@@ -63,13 +65,13 @@ test('adresse mail à l’inscription, rappels activés puis arrêtés, désinsc
   expect(invitation).toContain('#g.')
 
   // Une invitée laisse son adresse en s'inscrivant.
-  const invitee = await context
-    .browser()!
-    .newPage({
-      locale: 'fr-FR',
-      reducedMotion: 'reduce',
-      ...(page.viewportSize() && { viewport: page.viewportSize()! }),
-    })
+  const taille = page.viewportSize()
+  const contexteInvitee = await browser.newContext({
+    locale: 'fr-FR',
+    reducedMotion: 'reduce',
+    ...(taille && { viewport: taille }),
+  })
+  const invitee = await contexteInvitee.newPage()
   invitee.on('request', (r) => {
     if (r.url().includes('/secretsanta/api/'))
       requetes.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`)
@@ -103,7 +105,7 @@ test('adresse mail à l’inscription, rappels activés puis arrêtés, désinsc
   await bloc.getByLabel(/Ton adresse mail/).fill('zoe2@exemple.test')
   await bloc.getByRole('button', { name: 'Activer les rappels' }).click()
   await expect(bloc.getByText(/Rappels activés/)).toBeVisible()
-  await invitee.close()
+  await contexteInvitee.close()
 })
 
 test('page de désinscription du mail : rien à l’ouverture, un clic, lien périmé expliqué', async ({
