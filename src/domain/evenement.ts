@@ -6,7 +6,17 @@ export interface Evenement {
   notes: string
 }
 
-/** Ce que lit un participant en ouvrant son lien. */
+/** Ce que lit un participant en ouvrant son lien. `de` absent des liens de 2025. */
 export interface Mission extends Partial<Evenement> {
+  de?: string
   pour: string
+}
+
+export function estMission(valeur: unknown): valeur is Mission {
+  if (typeof valeur !== 'object' || valeur === null) return false
+  const v = valeur as Record<string, unknown>
+  if (typeof v.pour !== 'string') return false
+  return ['de', 'date', 'lieu', 'budget', 'notes'].every(
+    (champ) => v[champ] === undefined || typeof v[champ] === 'string',
+  )
 }

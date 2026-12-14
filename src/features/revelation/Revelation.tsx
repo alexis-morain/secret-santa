@@ -1,24 +1,36 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Mission } from '../../domain/evenement'
 import { decoderBase64 } from '../../crypto/lienBase64'
+import { dechiffrerMission } from '../../crypto/lienChiffre'
 import { formaterDateFr } from '../../i18n/dates'
 import { PiedDePage } from '../commun/PiedDePage'
-import { adresseAccueil } from '../commun/adresses'
+import { adresseAccueil, type Lien } from '../commun/adresses'
 
-function lireMission(): Mission | null {
-  const code = new URLSearchParams(window.location.search).get('data')
-  return code ? decoderBase64(code) : null
+async function chargerMission(lien: Lien): Promise<Mission | null> {
+  return lien.type === 'chiffre' ? dechiffrerMission(lien.fragment) : decoderBase64(lien.code)
 }
 
-export function Revelation() {
-  const [data] = useState<Mission | null>(lireMission)
+export function Revelation({ lien }: { lien: Lien }) {
+  // undefined : déchiffrement en cours ; null : lien illisible.
+  const [data, setData] = useState<Mission | null | undefined>(undefined)
   const [ouvert, setOuvert] = useState(false)
+
+  useEffect(() => {
+    let actif = true
+    void chargerMission(lien).then((mission) => {
+      if (actif) setData(mission)
+    })
+    return () => {
+      actif = false
+    }
+  }, [lien])
 
   const allerAccueil = () => {
     window.location.href = adresseAccueil()
   }
 
-  if (!data) return <div className="card">❌ Lien invalide ou cassé.</div>
+  if (data === undefined) return <div className="card">Ouverture du lien…</div>
+  if (data === null) return <div className="card">❌ Lien invalide ou cassé.</div>
 
   // CADEAU FERMÉ
   if (!ouvert) {
@@ -30,6 +42,11 @@ export function Revelation() {
         <p style={{ fontSize: '1.2rem', marginBottom: '30px' }}>
           Quelqu'un t'a désigné pour le Secret Santa...
         </p>
+        {data.de && (
+          <p className="pour-qui">
+            Ce lien est pour {data.de}. Si ce n’est pas toi, ne l’ouvre pas.
+          </p>
+        )}
 
         <button className="btn-cadeau" onClick={() => setOuvert(true)}>
           <span className="emoji">🎁</span> OUVRIR VITE ! <span className="emoji">🎁</span>

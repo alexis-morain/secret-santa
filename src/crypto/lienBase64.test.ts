@@ -24,4 +24,13 @@ describe('liens Base64 (format historique)', () => {
     expect(decoderBase64('pas du base64 !')).toBeNull()
     expect(decoderBase64(btoa('{"sans":"pour"}'))).toBeNull()
   })
+
+  it('lit un ancien lien dont les « + » sont devenus des espaces dans l’URL', () => {
+    // Le Base64 n'était pas échappé : ?data=ab+c se lit « ab c » côté navigateur.
+    const avecPlus = { pour: '>>>?', notes: '~~~~' }
+    const code = encoderBase64(avecPlus)
+    expect(code).toContain('+')
+    const recu = new URLSearchParams(`data=${code}`).get('data') ?? ''
+    expect(decoderBase64(recu)).toEqual(avecPlus)
+  })
 })

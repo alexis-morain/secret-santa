@@ -1,4 +1,4 @@
-import type { Mission } from '../domain/evenement'
+import { estMission, type Mission } from '../domain/evenement'
 
 /**
  * Format des liens de décembre 2025 : JSON encodé en Base64 dans `?data=`.
@@ -13,20 +13,12 @@ export function encoderBase64(mission: Mission): string {
 
 export function decoderBase64(code: string): Mission | null {
   try {
-    const binaire = atob(code)
+    // L'ancien code ne l'échappait pas : un « + » de l'URL arrive en espace.
+    const binaire = atob(code.replace(/ /g, '+'))
     const octets = Uint8Array.from(binaire, (c) => c.charCodeAt(0))
     const valeur: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(octets))
     return estMission(valeur) ? valeur : null
   } catch {
     return null
   }
-}
-
-function estMission(valeur: unknown): valeur is Mission {
-  return (
-    typeof valeur === 'object' &&
-    valeur !== null &&
-    'pour' in valeur &&
-    typeof valeur.pour === 'string'
-  )
 }
