@@ -26,7 +26,7 @@ test('captures', async ({ page, context }, info) => {
     couples: [['Alice', 'Bastien']],
     lieu: 'Chez Zoé',
     budget: '20 €',
-  }).catch(() => {})
+  })
   await page.screenshot({ path: nom('2-resultats'), fullPage: true })
   const url = (await liens(page, noms)).get('Alice') ?? ''
   await page.getByRole('button', { name: /Mode soirée/ }).click()
