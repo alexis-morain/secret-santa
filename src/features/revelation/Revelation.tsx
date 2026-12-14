@@ -8,6 +8,7 @@ import type { Lien } from '../commun/adresses'
 import { cheminLangue } from '../../i18n/langue'
 import { Bouton, Papier, Planche } from '../commun/ui'
 import { images } from '../commun/images'
+import { PiedDePage } from '../commun/PiedDePage'
 import { useTextes } from '../../i18n/contexte'
 
 type Chargement = Mission | 'illisible' | 'navigateur'
@@ -37,19 +38,17 @@ export function Revelation({ lien }: { lien: Lien }) {
   }, [lien])
 
   const cadre = (contenu: ReactNode, avecImage = false) => (
-    <div className="cadre vue">
-      <div className={avecImage ? 'lien' : undefined}>
-        {contenu}
-        {avecImage && (
-          <Planche
-            className="entree"
-            image={images.carteAnge}
-            alt={accueil.imageAnge}
-            prioritaire
-          />
-        )}
+    <>
+      <div className="cadre vue">
+        <div className={avecImage ? 'lien' : undefined}>
+          {contenu}
+          {avecImage && (
+            <Planche className="entree" image={images.carteAnge} alt={accueil.imageAnge} />
+          )}
+        </div>
       </div>
-    </div>
+      <PiedDePage />
+    </>
   )
 
   if (chargement === undefined) {

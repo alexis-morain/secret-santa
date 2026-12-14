@@ -9,6 +9,7 @@ import { LONGUEUR_ENVIE, nettoyerDebut, nettoyerEnvie } from '../../domain/envie
 import { Exclusions } from './Exclusions'
 import { Resultats } from './Resultats'
 import { Bouton, Champ, Papier, Planche, Revele } from '../commun/ui'
+import { PiedDePage } from '../commun/PiedDePage'
 import { images } from '../commun/images'
 import { useTextes } from '../../i18n/contexte'
 import { ModeSoiree } from '../soiree/ModeSoiree'
@@ -185,14 +186,17 @@ export function Organisateur() {
 
   if (tirage?.soiree) {
     return (
-      <div className="cadre vue">
-        <ModeSoiree
-          tirage={tirage}
-          evenement={evenement}
-          onChange={(suite) => modifier({ tirage: suite })}
-          onQuitter={() => modifier({ tirage: { ...tirage, soiree: false } })}
-        />
-      </div>
+      <>
+        <div className="cadre vue">
+          <ModeSoiree
+            tirage={tirage}
+            evenement={evenement}
+            onChange={(suite) => modifier({ tirage: suite })}
+            onQuitter={() => modifier({ tirage: { ...tirage, soiree: false } })}
+          />
+        </div>
+        <PiedDePage />
+      </>
     )
   }
 
@@ -215,16 +219,19 @@ export function Organisateur() {
 
   if (tirage) {
     return (
-      <div className="cadre vue">
-        <Resultats
-          tirage={tirage}
-          onChange={(suite) => modifier({ tirage: suite })}
-          onRefaire={refaireTirage}
-          onSoiree={() => modifier({ tirage: { ...tirage, soiree: true } })}
-          onGarder={() => void garder()}
-        />
-        {piedDeGroupe}
-      </div>
+      <>
+        <div className="cadre vue">
+          <Resultats
+            tirage={tirage}
+            onChange={(suite) => modifier({ tirage: suite })}
+            onRefaire={refaireTirage}
+            onSoiree={() => modifier({ tirage: { ...tirage, soiree: true } })}
+            onGarder={() => void garder()}
+          />
+          {piedDeGroupe}
+        </div>
+        <PiedDePage />
+      </>
     )
   }
 
@@ -476,27 +483,25 @@ export function Organisateur() {
           <Revele className="ticket">
             <h3>{f.avant}</h3>
             <ul>
-              {[l.ecrire, l.tirer, l.envoyer].map(([texte, duree], i) => (
-                <li key={texte} data-duree={duree} style={{ '--ligne': i } as CSSProperties}>
+              {[l.ecrire, l.tirer, l.envoyer].map((texte, i) => (
+                <li key={texte} style={{ '--ligne': i } as CSSProperties}>
                   <span>{texte}</span>
                 </li>
               ))}
             </ul>
             <h3>{f.chacun}</h3>
             <ul>
-              {[l.ouvrir, l.deplier].map(([texte, duree], i) => (
-                <li key={texte} data-duree={duree} style={{ '--ligne': i + 3 } as CSSProperties}>
+              {[l.ouvrir, l.deplier].map((texte, i) => (
+                <li key={texte} style={{ '--ligne': i + 3 } as CSSProperties}>
                   <span>{texte}</span>
                 </li>
               ))}
             </ul>
-            <p className="total">
-              <span>{f.fin}</span>
-              <span>{f.total}</span>
-            </p>
+            <p className="total">{f.fin}</p>
           </Revele>
         </div>
       </section>
+      <PiedDePage photo />
     </>
   )
 }

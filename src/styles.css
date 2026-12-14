@@ -103,6 +103,11 @@ body {
   color: var(--voile);
   font-size: 1rem;
 }
+@media (max-width: 40rem) {
+  .marque-sous-titre {
+    display: none;
+  }
+}
 .autre-langue {
   margin-left: auto;
   color: var(--ivoire);
@@ -212,15 +217,6 @@ p {
   bottom: 12%;
   width: 50%;
   rotate: -3deg;
-  animation: flotter 9s ease-in-out infinite alternate;
-}
-@keyframes flotter {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    transform: translateY(-7px);
-  }
 }
 @media (max-width: 40rem) {
   .planche-grande {
@@ -361,8 +357,8 @@ button:disabled {
   padding: 0.55rem 1.1rem;
   text-decoration: none;
   border: 0;
-  background: var(--nuit-clair);
-  color: var(--ivoire);
+  background: var(--voile);
+  color: var(--encre);
 }
 .bouton-secondaire:disabled {
   opacity: 0.55;
@@ -756,28 +752,18 @@ button:disabled {
   perspective: 900px;
 }
 .papier-revele {
-  padding: 2.5rem 1.75rem 2.75rem 2.75rem;
+  padding: 2.5rem 1.75rem 2.75rem;
   clip-path: none;
   transform-origin: top center;
   animation: deplier 780ms var(--sortie) both;
 }
-.papier-revele::before {
-  content: '';
-  position: absolute;
-  left: 1rem;
-  top: 50%;
-  width: 0.7rem;
-  height: 0.7rem;
-  margin-top: -0.35rem;
-  border-radius: 50%;
-  background: var(--nuit);
-}
 .papier-revele::after {
-  /* Le pli : une demi-hauteur plus sombre, posée sur la feuille. */
+  /* Le pli : un trait fin à mi-hauteur. */
   content: '';
   position: absolute;
-  inset: 50% 0 0;
-  background: color-mix(in srgb, var(--encre) 6%, transparent);
+  inset: calc(50% - 1px) 0 auto;
+  height: 2px;
+  background: color-mix(in srgb, var(--encre) 14%, transparent);
   pointer-events: none;
 }
 .nom-cible {
@@ -964,36 +950,9 @@ button:disabled {
   list-style: none;
 }
 .ticket li {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.5rem;
   padding: 0.3rem 0;
-  font-variant-numeric: tabular-nums;
-}
-.ticket li::after {
-  content: attr(data-duree);
-  order: 3;
-  white-space: nowrap;
-  font-weight: 650;
-}
-.ticket li span {
-  order: 1;
-}
-.ticket li::before {
-  content: '';
-  order: 2;
-  flex: 1;
-  min-width: 1rem;
-  margin-bottom: 0.45em;
-  border-bottom: 4px dotted #8c93b0;
-}
-.ticket .total span:last-child {
-  white-space: nowrap;
 }
 .ticket .total {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
   margin-top: 1.75rem;
   padding: 0.6rem 0.9rem;
   background: var(--encre);
@@ -1028,7 +987,7 @@ button:disabled {
   font-size: 1rem;
 }
 @media (min-width: 56rem) {
-  .pied {
+  .pied-avec-photo {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   }
   .pied-photo img {
@@ -1116,8 +1075,6 @@ button:disabled {
 }
 .ticket.vu li {
   animation: monter 520ms var(--sortie) both;
-}
-.ticket.vu li {
   animation-delay: calc(240ms + var(--ligne, 0) * 90ms);
 }
 .liste-partages > * {

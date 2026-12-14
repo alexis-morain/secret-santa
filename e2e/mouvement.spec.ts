@@ -1,0 +1,102 @@
+import { expect, test, type Page } from '@playwright/test'
+import { ACCUEIL, liens, tirer } from './outils'
+
+/** Tout ce qui peut entrer en mouvement est entièrement visible et à sa place. */
+async function toutEstVisible(page: Page) {
+  const h = await page.evaluate(() => document.documentElement.scrollHeight)
+  // Parcourt la page : un contenu qui ne se révèle qu'au défilement serait resté caché.
+  for (let y = 0; y < h; y += 400) await page.evaluate((v) => window.scrollTo(0, v), y)
+  const cachés = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.revele, .entree, .attente, .nom-cible, .papier')]
+      .filter((e) => {
+        const s = getComputedStyle(e)
+        return Number(s.opacity) < 1 || (s.transform !== 'none' && e.classList.contains('attente'))
+      })
+      .map((e) => e.className),
+  )
+  expect(cachés).toEqual([])
+}
+
+test('mouvement réduit : aucun contenu caché sur l’accueil', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(ACCUEIL)
+  await expect(page.getByRole('heading', { name: 'Comment ça marche' })).toBeVisible()
+  await toutEstVisible(page)
+})
+
+test('mouvement réduit : aucun contenu caché sur la page d’un lien', async ({ page, context }) => {
+  const noms = ['Alice', 'Bastien', 'Chloé']
+  await tirer(page, { noms })
+  const url = (await liens(page, noms)).get('Alice') ?? ''
+  const onglet = await context.newPage()
+  await onglet.emulateMedia({ reducedMotion: 'reduce' })
+  await onglet.goto(url)
+  await expect(onglet.getByRole('button', { name: /Déplier le papier/ })).toBeVisible()
+  await toutEstVisible(onglet)
+  await onglet.getByRole('button', { name: /Déplier le papier/ }).click()
+  await expect(onglet.locator('.nom-cible')).toBeVisible()
+  await toutEstVisible(onglet)
+})
+
+test('le papier déplié finit net : nom visible, sans rotation ni transparence', async ({
+  page,
+  context,
+}) => {
+  const noms = ['Alice', 'Bastien', 'Chloé']
+  await tirer(page, { noms })
+  const url = (await liens(page, noms)).get('Alice') ?? ''
+  const onglet = await context.newPage()
+  await onglet.goto(url)
+  await onglet.getByRole('button', { name: /Déplier le papier/ }).click()
+  const nom = onglet.locator('.nom-cible')
+  await expect(nom).toBeVisible()
+  await onglet.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== 'running'),
+  )
+  const etat = await onglet.evaluate(() => {
+    const lire = (sel: string) => {
+      const e = document.querySelector<HTMLElement>(sel)
+      const s = e ? getComputedStyle(e) : null
+      return {
+        opacite: s?.opacity,
+        transform: s?.transform,
+        largeur: e?.getBoundingClientRect().width,
+      }
+    }
+    return { papier: lire('.papier-revele'), nom: lire('.nom-cible') }
+  })
+  for (const e of [etat.papier, etat.nom]) {
+    expect(e.opacite).toBe('1')
+    // Pas de translation ni de rotation restante : « none » ou la matrice identité.
+    expect(['none', 'matrix(1, 0, 0, 1, 0, 0)']).toContain(e.transform)
+    expect(e.largeur ?? 0).toBeGreaterThan(100)
+  }
+  // Le papier n'a pas de moitié teintée : le pli est un trait de 2 px.
+  const pli = await onglet.evaluate(() => {
+    const s = getComputedStyle(document.querySelector('.papier-revele') as Element, '::after')
+    return s.height
+  })
+  expect(pli).toBe('2px')
+})
+
+test('écrans de travail : pas de grande photo en pied, focus visible sur fond nuit', async ({
+  page,
+}) => {
+  const noms = ['Alice', 'Bastien', 'Chloé']
+  await page.goto(ACCUEIL)
+  await expect(page.locator('.pied-photo')).toHaveCount(1)
+  await page.getByLabel('Nom du participant').fill('Alice')
+  await page.keyboard.press('Tab')
+  const bouton = page.getByRole('button', { name: 'Ajouter', exact: true })
+  await expect(bouton).toBeFocused()
+  const contour = await bouton.evaluate((e) => {
+    const s = getComputedStyle(e)
+    return { largeur: s.outlineWidth, style: s.outlineStyle }
+  })
+  expect(contour).toEqual({ largeur: '3px', style: 'solid' })
+
+  await tirer(page, { noms })
+  await expect(page.locator('.pied-photo')).toHaveCount(0)
+  await page.getByRole('button', { name: /Mode soirée/ }).click()
+  await expect(page.locator('.pied-photo')).toHaveCount(0)
+})

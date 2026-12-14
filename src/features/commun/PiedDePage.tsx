@@ -3,21 +3,23 @@ import { credits, images } from './images'
 import { Revele } from './ui'
 
 /** Le dos de la carte : une photographie ancienne, le projet, les crédits des images. */
-export function PiedDePage() {
+export function PiedDePage({ photo: avecPhoto = false }: { photo?: boolean }) {
   const { pied } = useTextes()
   const photo = images.pereNoel
   return (
-    <footer className="pied">
-      <Revele as="figure" className="pied-photo">
-        <img
-          src={photo.src}
-          width={photo.width}
-          height={photo.height}
-          alt={pied.imageDe}
-          loading="lazy"
-          decoding="async"
-        />
-      </Revele>
+    <footer className={avecPhoto ? 'pied pied-avec-photo' : 'pied'}>
+      {avecPhoto && (
+        <Revele as="figure" className="pied-photo">
+          <img
+            src={photo.src}
+            width={photo.width}
+            height={photo.height}
+            alt={pied.imageDe}
+            loading="lazy"
+            decoding="async"
+          />
+        </Revele>
+      )}
       <Revele className="pied-texte" rang={1}>
         <p className="pied-marque">Secret Santa</p>
         <p>
