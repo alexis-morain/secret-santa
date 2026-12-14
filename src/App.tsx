@@ -1,16 +1,33 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Organisateur } from './features/organisateur/Organisateur'
 import { Revelation } from './features/revelation/Revelation'
-import { lireLien } from './features/commun/adresses'
+import { lireLien, lirePageLegale } from './features/commun/adresses'
+import { PageLegale } from './features/legal/PageLegale'
 import { ContexteTextes } from './i18n/contexte'
 import { cheminLangue, choisirLangue, langueDeLUrl, retenirLangue } from './i18n/langue'
 import { en, fr } from './i18n/textes'
 import './styles.css'
 
+/** L'adresse ouverte, remise à jour quand seul le fragment change (pied de page, retour du navigateur). */
+function useAdresse(): URL {
+  const [href, setHref] = useState(window.location.href)
+  useEffect(() => {
+    const suivre = () => setHref(window.location.href)
+    window.addEventListener('hashchange', suivre)
+    return () => window.removeEventListener('hashchange', suivre)
+  }, [])
+  return useMemo(() => new URL(href), [href])
+}
+
 export default function App() {
-  const [lien] = useState(() => lireLien(new URL(window.location.href)))
+  const adresse = useAdresse()
+  const lien = lireLien(adresse)
+  const pageLegale = lirePageLegale(adresse)
   const [langue] = useState(() => choisirLangue(window.location.pathname, navigator.languages))
   const textes = langue === 'en' ? en : fr
+  const titrePage = pageLegale
+    ? `${pageLegale === 'mentions-legales' ? textes.legal.mentions.titre : textes.legal.confidentialite.titre} · Secret Santa`
+    : textes.titrePage
 
   // L'adresse dit la langue : /en/ si l'anglais a été choisi ailleurs que par l'adresse.
   useEffect(() => {
@@ -19,8 +36,8 @@ export default function App() {
       window.history.replaceState(null, '', `${cheminLangue(langue)}${search}${hash}`)
     }
     document.documentElement.lang = langue
-    document.title = textes.titrePage
-  }, [langue, textes.titrePage])
+    document.title = titrePage
+  }, [langue, titrePage])
 
   const autre = textes.autreLangue
   return (
@@ -41,7 +58,15 @@ export default function App() {
           {autre.nom}
         </a>
       </header>
-      <main className="page">{lien ? <Revelation lien={lien} /> : <Organisateur />}</main>
+      <main className="page">
+        {pageLegale ? (
+          <PageLegale page={pageLegale} />
+        ) : lien ? (
+          <Revelation lien={lien} />
+        ) : (
+          <Organisateur />
+        )}
+      </main>
     </ContexteTextes.Provider>
   )
 }

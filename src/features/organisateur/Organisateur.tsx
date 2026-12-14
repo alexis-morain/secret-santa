@@ -9,6 +9,7 @@ import { LONGUEUR_ENVIE, nettoyerDebut, nettoyerEnvie } from '../../domain/envie
 import { Exclusions } from './Exclusions'
 import { Resultats } from './Resultats'
 import { Bouton, Champ, Papier, Planche, Revele } from '../commun/ui'
+import { AvecLiens } from '../commun/AvecLiens'
 import { PiedDePage } from '../commun/PiedDePage'
 import { images } from '../commun/images'
 import { useTextes } from '../../i18n/contexte'
@@ -544,7 +545,9 @@ export function Organisateur() {
               <p className="chapo">{f.chapo}</p>
             </Revele>
             <Revele rang={2}>
-              <p className="nuance">{f.nuance}</p>
+              <p className="nuance">
+                {f.nuance} <AvecLiens texte={f.nuanceSuite} />
+              </p>
             </Revele>
             <Revele rang={3}>
               <Planche image={images.gravureHarpers} alt={textes.accueil.imageGravure} />
