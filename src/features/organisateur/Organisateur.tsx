@@ -4,7 +4,8 @@ import { retirerExclusionsDe } from '../../domain/exclusions'
 import { Exclusions } from './Exclusions'
 import { hasardCrypto } from '../../domain/hasard'
 import { messageEchec } from './messages'
-import { encoderBase64 } from '../../crypto/lienBase64'
+import { chiffrerMission } from '../../crypto/lienChiffre'
+import { adresseLien } from '../commun/adresses'
 import { PiedDePage } from '../commun/PiedDePage'
 
 export function Organisateur() {
@@ -16,7 +17,11 @@ export function Organisateur() {
   const [nom, setNom] = useState('')
   const [participants, setParticipants] = useState<string[]>([])
   const [exclusions, setExclusions] = useState<Exclusion[]>([])
-  const [resultats, setResultats] = useState<Paire[] | null>(null)
+  /** Chaque paire avec le lien chiffré de son donneur, prêt à partager. */
+  const [resultats, setResultats] = useState<(Paire & { lien: string })[] | null>(null)
+
+  const [enCours, setEnCours] = useState(false)
+  const [erreurChiffrement, setErreurChiffrement] = useState(false)
 
   // Vérifié à chaque changement : on sait que le tirage est impossible avant de cliquer.
   const echec = participants.length >= 2 ? verifierFaisable(participants, exclusions) : null
@@ -34,18 +39,30 @@ export function Organisateur() {
     if (nomRetire !== undefined) setExclusions(retirerExclusionsDe(exclusions, nomRetire))
   }
 
-  const lancerTirage = () => {
+  const lancerTirage = async () => {
+    if (enCours) return
     const resultat = tirer(participants, exclusions, hasardCrypto)
-    if (resultat.ok) setResultats(resultat.paires)
+    if (!resultat.ok) return
+    setEnCours(true)
+    setErreurChiffrement(false)
+    try {
+      // Liens chiffrés tout de suite : le partage au clic reste synchrone (exigé par Safari).
+      const avecLiens = await Promise.all(
+        resultat.paires.map(async (paire) => ({
+          ...paire,
+          lien: adresseLien(await chiffrerMission({ ...paire, date, lieu, budget, notes })),
+        })),
+      )
+      setResultats(avecLiens)
+    } catch {
+      setErreurChiffrement(true)
+    } finally {
+      setEnCours(false)
+    }
   }
 
-  const partager = async (paire: Paire) => {
-    const codeSecret = encoderBase64({ pour: paire.pour, date, budget, lieu, notes })
-
-    // --- CORRECTION ICI : ON UTILISE VOTRE URL DE PROD FIXE ---
-    const domain = 'https://secret-santa-tau-sage.vercel.app'
-    const url = `${domain}/?data=${codeSecret}`
-
+  const partager = async (paire: Paire & { lien: string }) => {
+    const url = paire.lien
     const message = `🎅 Ho ho ho ${paire.de} !\n\nTa mission Secret Santa t'attend ici :\n${url}`
 
     if (navigator.share) {
@@ -163,13 +180,23 @@ export function Organisateur() {
 
           {/* BLOC 3 : Bouton Lancer */}
           <div className="section-block" style={{ border: 'none' }}>
+            {erreurChiffrement && (
+              <p className="message-erreur" role="alert">
+                Ce navigateur ne sait pas chiffrer les liens. Ouvre la page dans un navigateur
+                récent (Safari, Chrome, Firefox).
+              </p>
+            )}
             {echec && (
               <p className="message-erreur" role="alert">
                 {messageEchec(echec)}
               </p>
             )}
             {participants.length > 1 && (
-              <button className="btn-lancer" onClick={lancerTirage} disabled={echec !== null}>
+              <button
+                className="btn-lancer"
+                onClick={() => void lancerTirage()}
+                disabled={echec !== null || enCours}
+              >
                 <span className="emoji">🎲</span> Lancer le tirage !
               </button>
             )}

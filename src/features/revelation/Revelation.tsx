@@ -1,24 +1,51 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Mission } from '../../domain/evenement'
 import { decoderBase64 } from '../../crypto/lienBase64'
+import { dechiffrerMission } from '../../crypto/lienChiffre'
 import { formaterDateFr } from '../../i18n/dates'
 import { PiedDePage } from '../commun/PiedDePage'
-import { adresseAccueil } from '../commun/adresses'
+import { adresseAccueil, type Lien } from '../commun/adresses'
 
-function lireMission(): Mission | null {
-  const code = new URLSearchParams(window.location.search).get('data')
-  return code ? decoderBase64(code) : null
+type Chargement = Mission | 'illisible' | 'navigateur'
+
+async function chargerMission(lien: Lien): Promise<Chargement> {
+  if (lien.type === 'ancien') return decoderBase64(lien.code) ?? 'illisible'
+  if (!crypto?.subtle) return 'navigateur'
+  return (await dechiffrerMission(lien.fragment)) ?? 'illisible'
 }
 
-export function Revelation() {
-  const [data] = useState<Mission | null>(lireMission)
+export function Revelation({ lien }: { lien: Lien }) {
+  // undefined : déchiffrement en cours.
+  const [chargement, setChargement] = useState<Chargement | undefined>(undefined)
   const [ouvert, setOuvert] = useState(false)
+
+  useEffect(() => {
+    let actif = true
+    chargerMission(lien)
+      .catch((): Chargement => 'illisible')
+      .then((resultat) => {
+        if (actif) setChargement(resultat)
+      })
+    return () => {
+      actif = false
+    }
+  }, [lien])
 
   const allerAccueil = () => {
     window.location.href = adresseAccueil()
   }
 
-  if (!data) return <div className="card">❌ Lien invalide ou cassé.</div>
+  if (chargement === undefined) return <div className="card">Ouverture du lien…</div>
+  if (chargement === 'illisible') return <div className="card">❌ Lien invalide ou cassé.</div>
+  if (chargement === 'navigateur') {
+    return (
+      <div className="card">
+        Ce navigateur ne sait pas ouvrir ce lien. Ouvre-le dans un navigateur récent (Safari,
+        Chrome, Firefox).
+      </div>
+    )
+  }
+  const data = chargement
 
   // CADEAU FERMÉ
   if (!ouvert) {
@@ -30,6 +57,11 @@ export function Revelation() {
         <p style={{ fontSize: '1.2rem', marginBottom: '30px' }}>
           Quelqu'un t'a désigné pour le Secret Santa...
         </p>
+        {data.de && (
+          <p className="pour-qui">
+            Ce lien est pour {data.de}. Si ce n’est pas toi, ne l’ouvre pas.
+          </p>
+        )}
 
         <button className="btn-cadeau" onClick={() => setOuvert(true)}>
           <span className="emoji">🎁</span> OUVRIR VITE ! <span className="emoji">🎁</span>
