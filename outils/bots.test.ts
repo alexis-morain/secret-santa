@@ -29,6 +29,7 @@ describe('telegram-webhook', () => {
     for (const c of commandes)
       expect(c.commands.map((x: { command: string }) => x.command)).toEqual([
         'secretsanta',
+        'help',
         'start',
       ])
   })
