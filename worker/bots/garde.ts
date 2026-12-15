@@ -29,7 +29,7 @@ export class GardeBots extends DurableObject<Env> {
     const deja = this.sql.exec('SELECT 1 FROM vus WHERE cle = ?', cle).toArray().length > 0
     if (deja) return false
     this.sql.exec('INSERT INTO vus (cle, vu_le) VALUES (?, ?)', cle, maintenant)
-    await this.ctx.storage.setAlarm(maintenant + JOUR)
+    await this.reveilAuPlusTard(maintenant + JOUR)
     return true
   }
 
@@ -45,8 +45,17 @@ export class GardeBots extends DurableObject<Env> {
       .one()
     if (n >= max) return false
     this.sql.exec('INSERT INTO creations (cle, cree_le) VALUES (?, ?)', cle, maintenant)
-    await this.ctx.storage.setAlarm(maintenant + fenetre + 1000)
+    await this.reveilAuPlusTard(maintenant + fenetre + 1000)
     return true
+  }
+
+  /**
+   * Pose l'alarme de purge seulement s'il n'y en a pas déjà une plus proche : une alarme est unique,
+   * la repousser à chaque appel l'empêcherait de sonner tant que le trafic continue.
+   */
+  private async reveilAuPlusTard(quand: number): Promise<void> {
+    const prevue = await this.ctx.storage.getAlarm()
+    if (prevue === null || prevue > quand) await this.ctx.storage.setAlarm(quand)
   }
 
   override async alarm(): Promise<void> {

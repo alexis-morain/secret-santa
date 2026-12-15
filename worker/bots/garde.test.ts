@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers'
-import { runDurableObjectAlarm } from 'cloudflare:test'
+import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enParallele, lireAction } from './commun'
 
@@ -23,6 +23,24 @@ describe('garde des bots : déduplication', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 4 * 24 * HEURE })
     await runDurableObjectAlarm(g)
     expect(await g.nouveau('tg:9')).toBe(true)
+  })
+})
+
+describe('garde des bots : purge', () => {
+  // Une alarme de Durable Object est unique : la repousser à chaque appel l'empêcherait de sonner
+  // tant que le trafic continue, et les tables grossiraient sans fin.
+  it('un nouvel appel ne repousse pas l’alarme déjà posée', async () => {
+    const g = garde()
+    const alarme = () => runInDurableObject(g, (_o, etat) => etat.storage.getAlarm())
+    await g.nouveau('tg:1')
+    const premiere = await alarme()
+    expect(premiere).not.toBeNull()
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 12 * HEURE })
+    await g.nouveau('tg:2')
+    expect(await alarme()).toBe(premiere)
+    // Une échéance plus proche avance l'alarme ; jamais l'inverse.
+    await g.autoriserCreation('tg:1', 5, HEURE)
+    expect(await alarme()).toBeLessThanOrEqual(premiere!)
   })
 })
 
