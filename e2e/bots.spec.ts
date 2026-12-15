@@ -57,16 +57,16 @@ test('« Comment ça marche » du mode inscription renvoie vers la page des bots
   await expect(page.getByRole('heading', { name: 'Avec Telegram ou Discord' })).toBeVisible()
 })
 
-test('les routes des bots répondent 503 sans secrets, jamais une page ni une erreur obscure', async ({
+test('routes des bots : 503 sans secret, 401 sans signature, jamais une page ni une erreur obscure', async ({
   request,
 }) => {
-  test.skip(
-    EN_LIGNE,
-    'sur le site en ligne les secrets seront posés : la route répondra 401 sans signature',
-  )
-  for (const chemin of ['telegram', 'discord']) {
-    const r = await request.post(`${ACCUEIL}api/${chemin}`, { data: { update_id: 1 } })
-    expect(r.status(), chemin).toBe(503)
-    expect(await r.json()).toEqual({ erreur: 'bot-non-configure' })
-  }
+  test.skip(EN_LIGNE, 'vérifié sur le serveur de test, dont on connaît les variables')
+  // Telegram : pas de secret de webhook sur le serveur de test, le bot est « non configuré ».
+  const telegram = await request.post(`${ACCUEIL}api/telegram`, { data: { update_id: 1 } })
+  expect(telegram.status()).toBe(503)
+  expect(await telegram.json()).toEqual({ erreur: 'bot-non-configure' })
+  // Discord : clé publique et (faux) jeton posés, une requête non signée est refusée.
+  const discord = await request.post(`${ACCUEIL}api/discord`, { data: { type: 1 } })
+  expect(discord.status()).toBe(401)
+  expect(discord.headers()['content-type']).toContain('application/json')
 })
