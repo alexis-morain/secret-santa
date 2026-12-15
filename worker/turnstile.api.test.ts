@@ -111,6 +111,24 @@ describe('Turnstile sur les actions qui peuvent servir à abuser', () => {
     }
   })
 
+  it('un bot nommé mais sans jeton posé n’est pas annoncé (il ne pourrait pas répondre)', async () => {
+    const e = env as {
+      TELEGRAM_BOT_TOKEN?: string | undefined
+      DISCORD_BOT_TOKEN?: string | undefined
+    }
+    const t = e.TELEGRAM_BOT_TOKEN
+    const d = e.DISCORD_BOT_TOKEN
+    try {
+      e.TELEGRAM_BOT_TOKEN = ''
+      e.DISCORD_BOT_TOKEN = ''
+      const r = await appeler('GET', '/config', { turnstile: null })
+      expect(r.json).toMatchObject({ telegram: null, discord: null })
+    } finally {
+      e.TELEGRAM_BOT_TOKEN = t
+      e.DISCORD_BOT_TOKEN = d
+    }
+  })
+
   it('création de groupe : refusée sans jeton, avec un mauvais jeton ; acceptée avec un bon', async () => {
     const kg = await genererCleGroupe()
     const corps = {
