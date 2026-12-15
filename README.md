@@ -22,6 +22,23 @@ Tirage au sort Secret Santa en ligne, gratuit et sans compte. L'organisateur sai
 | :------------------------------------------------------------------: | :-----------------------------------------------------------------: | :-----------------------------------------------------------------: | :----------------------------------------------------------------------------: |
 | ![Mode soirée : chacun touche son prénom](docs/captures/soiree.webp) | ![Mode soirée : la cible affichée](docs/captures/soiree-cible.webp) | ![Lien reçu : le papier encore plié](docs/captures/lien-ferme.webp) | ![Lien ouvert : la cible sur le papier déplié](docs/captures/lien-ouvert.webp) |
 
+## Chacun s'inscrit lui-même
+
+Pour un groupe où personne, organisateur compris, ne doit voir les paires :
+
+1. **L'organisateur crée le groupe** (date, lieu, budget, notes, exclusions) et partage un lien d'invitation. Il garde son lien d'organisateur : rien ne permet de le récupérer.
+2. **Chacun s'inscrit** avec son prénom, son idée de cadeau et, s'il veut, son adresse pour les rappels. Il reçoit son lien personnel.
+3. **L'organisateur lance le tirage** quand tout le monde est là. Il peut participer lui aussi et modifier les infos de l'événement à tout moment ; il ne voit jamais qui offre à qui.
+4. **Chacun ouvre son lien personnel** : sa cible, l'idée de cadeau à jour, et une **messagerie anonyme** pour poser une question à sa cible ou répondre à son Santa.
+
+Prénoms, idées et messages sont chiffrés dans le navigateur avec une clé qui reste dans le lien d'invitation. Le serveur voit la date de l'événement, le nombre d'inscrits, les horaires et des identifiants anonymes, jamais un prénom. Tout est effacé 30 jours après l'événement.
+
+|                                                L'invitation                                                 |                                        Sa cible                                         |                                    La messagerie anonyme                                     |
+| :---------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------: |
+| ![Invitation : prénom, idée de cadeau, adresse pour les rappels](docs/captures/inscription-invitation.webp) | ![Page personnelle : la cible et ses infos](docs/captures/inscription-perso-cible.webp) | ![Messagerie : un message du Santa et la réponse](docs/captures/inscription-messagerie.webp) |
+
+![Page de l'organisateur : infos, lien d'invitation, inscrits, exclusions](docs/captures/inscription-organisateur.webp)
+
 ## Ce que fait l'appli
 
 - Tirage équitable avec exclusions, et diagnostic clair quand elles bloquent.
@@ -51,7 +68,7 @@ La page ne charge rien d'ailleurs : polices et images hébergées avec le site, 
 
 Les mentions légales (`#mentions-legales`) et la page de confidentialité (`#confidentialite`) sont deux vues de l'appli, liées depuis le pied de page, en français et en anglais (`src/i18n/legal.ts`). Chaque affirmation de la confidentialité doit rester vraie : à relire quand le serveur change ce qu'il garde ou ce que Cloudflare journalise.
 
-Limite assumée : l'organisateur a tous les liens entre les mains, il peut donc ouvrir ceux des autres. L'appli ne lui montre jamais les paires en clair, mais elle ne peut pas l'empêcher de tricher. Un mode où chacun s'inscrit lui-même et où personne, organisateur compris, ne voit les paires est en préparation : il passe par un petit serveur qui ne stocke que des données chiffrées qu'il ne peut pas lire.
+Limite assumée du mode « j'écris tous les prénoms » : l'organisateur a tous les liens entre les mains, il peut donc ouvrir ceux des autres. L'appli ne lui montre jamais les paires en clair, mais elle ne peut pas l'empêcher de tricher. Pour un tirage où personne ne voit les paires, il y a le mode « chacun s'inscrit lui-même » (plus haut).
 
 Le fichier « pour l'an prochain » ne contient ni les liens ni les paires en clair : chaque paire y est une empreinte SHA-256 salée. Elle évite de lire qui a offert à qui d'un coup d'œil, sans être un secret fort : avec la liste des prénoms, on retrouve les paires en essayant toutes les combinaisons.
 
@@ -77,6 +94,11 @@ Les mêmes parcours sont rejoués sur le site en ligne après chaque déploiemen
 
 ## Bots Telegram et Discord
 
+<img src="docs/bots/logo.webp" alt="Logo des bots : un cadeau rouge, ruban doré, sous la neige" width="96" align="right">
+
+- **Telegram** : [@SecretSantaTirageBot](https://t.me/SecretSantaTirageBot). Ajoute-le à un groupe et écris `/secretsanta`.
+- **Discord** : [ajouter « Secret Santa » à un serveur](https://discord.com/oauth2/authorize?client_id=1582285738668466360&scope=bot%20applications.commands&permissions=0) (aucune permission demandée), puis `/secretsanta` dans un salon.
+
 Dans un groupe Telegram ou un serveur Discord, `/secretsanta [budget] [date] [fr|en]` poste un message avec « Je participe », « Je me retire », « Tirer » et « Annuler » ; celui qui a lancé, ou un administrateur du salon, tire (3 inscrits au moins) avec le moteur du site, et chacun reçoit sa cible en message privé. Le groupe voit seulement que le tirage est fait. Pas d'exclusions ni de messagerie dans cette version.
 
 **Contrairement au site, un bot voit les prénoms et les paires en clair** (c'est un serveur, il doit pouvoir renvoyer un message). Un Durable Object par partie (`Partie`) garde identifiants, prénoms, budget, date et paires, et efface tout 30 jours après le jour de l'événement, ou 60 jours après la création sans date. Aucun journal ne contient de prénom. Telegram et Discord sont des services tiers, avec leurs propres règles.
@@ -98,7 +120,9 @@ DISCORD_BOT_TOKEN=… DISCORD_APPLICATION_ID=… node outils/discord-commandes.t
 # portail Discord : « Interactions Endpoint URL » = https://alexis.morain.fr/secretsanta/api/discord
 ```
 
-Le site a une page « Avec Telegram ou Discord » (`#bots`, chargée à la demande) : elle ne montre les liens d'ajout que si les variables publiques existent.
+Le site a une page « Avec Telegram ou Discord » (`#bots`, chargée à la demande) : elle ne montre les liens d'ajout que si le bot est configuré (nom ou identifiant, et jeton posé). Logo et bannière des bots : dessins vectoriels aux couleurs du site.
+
+![La bannière des bots](docs/bots/banniere.webp)
 
 ## Développer
 
@@ -130,7 +154,7 @@ Secrets du Worker, posés avec `wrangler secret put` et jamais dans le dépôt :
 
 ## Images
 
-Aucune image générée. Toutes sont du domaine public ou en CC0, et créditées en pied de page :
+Aucune image générée. Les illustrations du site sont du domaine public ou en CC0, et créditées en pied de page :
 
 - _Merry Christmas! (Frohe Weihnachten!)_, Moriz Jung, Wiener Werkstätte, 1907, The Metropolitan Museum of Art ;
 - _Merry Christmas (Fröhliche Weihnachten)_, Fritz Zeymer, Wiener Werkstätte, 1910, The Metropolitan Museum of Art ;
