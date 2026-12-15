@@ -25,6 +25,8 @@
       { "name": "ADRESSES", "class_name": "Adresses" },
       // Une partie de Secret Santa lancée par un bot Telegram ou Discord.
       { "name": "PARTIES", "class_name": "Partie" },
+      // Déduplication des mises à jour Telegram et plafond de parties par utilisateur.
+      { "name": "GARDE_BOTS", "class_name": "GardeBots" },
     ],
   },
   // v1 : groupes du mode inscription. v2 : tirages des liens courts. Chaque migration ne se joue qu'une fois.
@@ -33,6 +35,7 @@
     { "tag": "v2", "new_sqlite_classes": ["Tirage"] },
     { "tag": "v3", "new_sqlite_classes": ["Adresses"] },
     { "tag": "v4", "new_sqlite_classes": ["Partie"] },
+    { "tag": "v5", "new_sqlite_classes": ["GardeBots"] },
   ],
   // « 1 » coupe la limitation de débit (e2e locaux, où toutes les requêtes viennent de la même adresse).
   // Jamais posé en production : seul `wrangler dev --var` le change.

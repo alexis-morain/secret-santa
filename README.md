@@ -77,12 +77,12 @@ Les mêmes parcours sont rejoués sur le site en ligne après chaque déploiemen
 
 ## Bots Telegram et Discord
 
-Dans un groupe Telegram ou un serveur Discord, `/secretsanta [budget] [date]` poste un message avec « Je participe », « Je me retire », « Tirer » et « Annuler » ; celui qui a lancé tire (3 inscrits au moins) avec le moteur du site, et chacun reçoit sa cible en message privé. Le groupe voit seulement que le tirage est fait. Pas d'exclusions ni de messagerie dans cette version.
+Dans un groupe Telegram ou un serveur Discord, `/secretsanta [budget] [date] [fr|en]` poste un message avec « Je participe », « Je me retire », « Tirer » et « Annuler » ; celui qui a lancé, ou un administrateur du salon, tire (3 inscrits au moins) avec le moteur du site, et chacun reçoit sa cible en message privé. Le groupe voit seulement que le tirage est fait. Pas d'exclusions ni de messagerie dans cette version.
 
-**Contrairement au site, un bot voit les prénoms et les paires en clair** (c'est un serveur, il doit pouvoir renvoyer un message). Un Durable Object par partie (`Partie`) garde identifiants, prénoms, budget, date et paires, et efface tout 30 jours après la date, ou 60 jours après la création sans date. Aucun journal ne contient de prénom. Telegram et Discord sont des services tiers, avec leurs propres règles.
+**Contrairement au site, un bot voit les prénoms et les paires en clair** (c'est un serveur, il doit pouvoir renvoyer un message). Un Durable Object par partie (`Partie`) garde identifiants, prénoms, budget, date et paires, et efface tout 30 jours après le jour de l'événement, ou 60 jours après la création sans date. Aucun journal ne contient de prénom. Telegram et Discord sont des services tiers, avec leurs propres règles.
 
-- Telegram : webhook `POST /secretsanta/api/telegram`, en-tête `X-Telegram-Bot-Api-Secret-Token` comparé en temps constant. Le bot n'écrit qu'à ceux qui l'ont ouvert en privé : il le vérifie avant de tirer et donne le lien `t.me/<bot>?start=…`.
-- Discord : endpoint d'interactions `POST /secretsanta/api/discord`, signature Ed25519 vérifiée (WebCrypto), PING répondu. Les messages privés passent par l'API REST ; l'inscription vérifie d'abord qu'on peut écrire à la personne.
+- Telegram : webhook `POST /secretsanta/api/telegram`, en-tête `X-Telegram-Bot-Api-Secret-Token` comparé en temps constant. Le bot n'écrit qu'à ceux qui l'ont ouvert en privé : il le vérifie avant de tirer (cinq à la fois, sans accuser quiconque en cas de limite de débit) et donne, dans un seul message édité, le lien `t.me/<bot>?start=…`. Il répond tout de suite au webhook, travaille ensuite (`waitUntil`), et ne traite qu'une fois chaque `update_id`.
+- Discord : endpoint d'interactions `POST /secretsanta/api/discord`, signature Ed25519 vérifiée (WebCrypto), PING répondu. La requête doit dater de moins de 5 minutes. Le tirage est acquitté tout de suite (type 6), les messages privés partent ensuite et le message du salon est mis à jour par le webhook de suivi ; un message qui ne part pas est nommé, avec sa raison, et « Renvoyer les messages » le renvoie.
 - Sans les secrets, ces routes répondent 503 `bot-non-configure`. Aucun test ne fait de vraie requête vers Telegram ou Discord : les clients sont injectés.
 
 Mise en place au déploiement :

@@ -41,6 +41,20 @@ const COMMANDE = [
           'en-GB': 'Exchange date, YYYY-MM-DD or DD/MM/YYYY',
         },
       },
+      {
+        name: 'langue',
+        type: 3,
+        required: false,
+        description: 'Langue du message du salon (par défaut, la tienne)',
+        description_localizations: {
+          'en-US': 'Language of the channel message (default: yours)',
+          'en-GB': 'Language of the channel message (default: yours)',
+        },
+        choices: [
+          { name: 'Français', value: 'fr' },
+          { name: 'English', value: 'en' },
+        ],
+      },
     ],
   },
 ]

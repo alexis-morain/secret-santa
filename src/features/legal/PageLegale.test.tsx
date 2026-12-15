@@ -71,7 +71,7 @@ describe('confidentialité', () => {
     expect(page).toHaveTextContent('Bots Telegram et Discord')
     expect(page).toHaveTextContent('un bot est un serveur')
     expect(page).toHaveTextContent(
-      'Tout est effacé 30 jours après la date de l’échange, ou 60 jours après la création',
+      'Tout est effacé 30 jours après le jour de l’événement, ou 60 jours après la création',
     )
     expect(page).toHaveTextContent('Telegram et Discord sont des services tiers')
     expect(page).toHaveTextContent('Vérification anti-robots')

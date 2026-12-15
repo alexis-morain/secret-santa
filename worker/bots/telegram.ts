@@ -1,17 +1,23 @@
 import { versBase64Url } from '../../src/crypto/base64url'
 import { clientTelegramPour, type ClientTelegram } from './clients'
+import { enParallele, executer, lireAction, valider, type Acteur, type Transport } from './commun'
 import { lireOptions } from './options'
-import { langueDe, messagePartie, messagePrive, textesBot } from './textes'
-import { nomPartie, type ActionBot, type EtatPartie, type LangueBot } from './types'
+import { langueDe, messagePartie, textesBot } from './textes'
+import { chargeStart, lireChargeStart, nomPartie, type EtatPartie } from './types'
 
 /**
  * Le bot Telegram, appelé par le webhook (`POST /secretsanta/api/telegram`, déjà authentifié par
- * l'en-tête secret). Pur Telegram : le jeu vit dans le Durable Object `Partie`.
+ * l'en-tête secret et dédupliqué sur `update_id`). Pur Telegram : le jeu vit dans `Partie`, ce que
+ * Telegram et Discord partagent dans `commun.ts`.
  */
+
+const PARTIES_PAR_HEURE = 5
+const HEURE = 3_600_000
 
 interface Utilisateur {
   id: number
   first_name?: string
+  last_name?: string
   username?: string
   language_code?: string
 }
@@ -19,19 +25,46 @@ interface Utilisateur {
 const objet = (v: unknown): Record<string, unknown> | null =>
   typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null
 
+const chaine = (v: unknown) => (typeof v === 'string' ? v : undefined)
+
 const utilisateur = (v: unknown): Utilisateur | null => {
   const o = objet(v)
   if (!o || typeof o.id !== 'number') return null
+  const prenom = chaine(o.first_name)
+  const nom = chaine(o.last_name)
+  const pseudo = chaine(o.username)
+  const langue = chaine(o.language_code)
   return {
     id: o.id,
-    ...(typeof o.first_name === 'string' && { first_name: o.first_name }),
-    ...(typeof o.username === 'string' && { username: o.username }),
-    ...(typeof o.language_code === 'string' && { language_code: o.language_code }),
+    ...(prenom !== undefined && { first_name: prenom }),
+    ...(nom !== undefined && { last_name: nom }),
+    ...(pseudo !== undefined && { username: pseudo }),
+    ...(langue !== undefined && { language_code: langue }),
   }
 }
 
-const prenomDe = (u: Utilisateur) => u.first_name || u.username || '?'
-const identifiant = (octets = 6) => versBase64Url(crypto.getRandomValues(new Uint8Array(octets)))
+/**
+ * Prénom ; si un homonyme est déjà inscrit, prénom et initiale du nom, puis prénom et @pseudo.
+ * Sans prénom : @pseudo. Sans rien : le Durable Object dit « Participant n ».
+ */
+export function nomsTelegram(u: Utilisateur): string[] {
+  const prenom = (u.first_name ?? '').trim()
+  const pseudo = u.username ? `@${u.username}` : ''
+  if (prenom === '') return pseudo ? [pseudo] : []
+  const initiale = (u.last_name ?? '').trim().slice(0, 1)
+  return [
+    prenom,
+    ...(initiale ? [`${prenom} ${initiale}.`] : []),
+    ...(pseudo ? [`${prenom} (${pseudo})`] : []),
+  ]
+}
+
+const identifiant = () => versBase64Url(crypto.getRandomValues(new Uint8Array(6)))
+
+const lienBot = (env: Env, etat: Pick<EtatPartie, 'id' | 'chat'>) => {
+  const bot: string = env.TELEGRAM_BOT_NOM
+  return bot ? `https://t.me/${bot}?start=${chargeStart(etat.id, etat.chat)}` : null
+}
 
 export async function traiterTelegram(
   env: Env,
@@ -59,161 +92,135 @@ async function traiterMessage(env: Env, client: ClientTelegram, message: Record<
   const langue = langueDe(de.language_code)
   const t = textesBot(langue)
   const salon = String(chat.id)
+  const fil =
+    typeof message.message_thread_id === 'number' ? String(message.message_thread_id) : null
+  const prive = chat.type === 'private'
+  const commandeNom = nom.toLowerCase()
 
-  if (nom.toLowerCase() === 'start' && chat.type === 'private') {
-    await client.envoyer(salon, arguments_.trim() ? t.ok : t.bienvenue)
+  if (commandeNom === 'help' || commandeNom === 'aide') {
+    await client.envoyer(salon, t.aide, { fil })
     return
   }
-  if (nom.toLowerCase() !== 'secretsanta') return
-  if (chat.type === 'private') {
+  if (commandeNom === 'start' && prive) {
+    await accueillir(env, client, salon, arguments_.trim(), langue)
+    return
+  }
+  if (commandeNom !== 'secretsanta') return
+  if (prive) {
     await client.envoyer(salon, t.dansUnGroupe)
     return
   }
   const options = lireOptions(arguments_, Date.now())
   if (options.aide) {
-    await client.envoyer(salon, t.aide)
+    await client.envoyer(salon, t.aide, { fil })
     return
   }
+  const garde = env.GARDE_BOTS.getByName('central')
+  if (!(await garde.autoriserCreation(`tg:${de.id}`, PARTIES_PAR_HEURE, HEURE))) {
+    await client.envoyer(salon, t.limite, { fil })
+    return
+  }
+  const langueMessage = options.langue ?? langue
   const id = identifiant()
   const partie = env.PARTIES.getByName(nomPartie('tg', salon, id))
   await partie.creer({
     plateforme: 'tg',
     chat: salon,
     id,
-    organisateur: { id: String(de.id), nom: prenomDe(de) },
+    organisateur: { id: String(de.id), nom: nomsTelegram(de)[0] ?? '?' },
     budget: options.budget,
     date: options.date,
-    langue,
+    langue: langueMessage,
+    fil,
   })
   const etat = await partie.etat()
   if (!etat) throw new Error('partie-non-creee')
-  const m = messagePartie(etat)
-  const envoye = await client.envoyer(salon, m.texte, m.boutons, id)
-  if (envoye.messageId !== undefined) await partie.definirMessage(String(envoye.messageId))
-  if (options.dateRefusee) await client.envoyer(salon, t.dateRefusee)
+  const m = messagePartie(etat, { lienBot: lienBot(env, etat) })
+  const envoye = await client.envoyer(salon, m.texte, { boutons: m.boutons, partie: id, fil })
+  if (envoye.ok && envoye.messageId !== undefined)
+    await partie.definirMessage(String(envoye.messageId))
+  if (options.dateRefusee)
+    await client.envoyer(salon, textesBot(langueMessage).dateRefusee, { fil })
 }
 
-const ACTIONS = /^ss:([A-Za-z0-9_-]{8}):([jqtar])$/
+/** `/start` en privé : explique ; avec la charge du lien du groupe, confirme seulement si la partie existe. */
+async function accueillir(
+  env: Env,
+  client: ClientTelegram,
+  salon: string,
+  charge: string,
+  langue: 'fr' | 'en',
+) {
+  const t = textesBot(langue)
+  if (charge === '') return void (await client.envoyer(salon, t.bienvenue))
+  const lue = lireChargeStart(charge)
+  const etat = lue ? await env.PARTIES.getByName(nomPartie('tg', lue.chat, lue.id)).etat() : null
+  if (!etat || etat.etat !== 'ouverte') {
+    await client.envoyer(salon, `${t.partieIntrouvable}\n\n${t.bienvenue}`)
+    return
+  }
+  await client.envoyer(salon, t.okPartie(etat.organisateur.nom))
+}
 
 async function traiterBouton(env: Env, client: ClientTelegram, cb: Record<string, unknown>) {
   const idCb = typeof cb.id === 'string' ? cb.id : ''
   const de = utilisateur(cb.from)
   const message = objet(cb.message)
   const chat = objet(message?.chat)
-  const m = typeof cb.data === 'string' ? ACTIONS.exec(cb.data) : null
-  if (!idCb || !de || !m || !message || !chat || typeof chat.id !== 'number') return
+  const lue = lireAction(cb.data)
+  if (!idCb || !de || !lue || !message || !chat || typeof chat.id !== 'number') return
   if (typeof message.message_id !== 'number') return
-  const [, id = '', action = ''] = m
   const langue = langueDe(de.language_code)
   const t = textesBot(langue)
   const salon = String(chat.id)
   const messageId = String(message.message_id)
-  const partie = env.PARTIES.getByName(nomPartie('tg', salon, id))
+  const partie = env.PARTIES.getByName(nomPartie('tg', salon, lue.id))
   const repondre = (texte?: string, alerte = false) => client.repondreCallback(idCb, texte, alerte)
-  const rafraichir = async () => {
-    const e = await partie.etat()
-    if (!e) return
-    const rendu = messagePartie(e)
-    await client.editer(salon, messageId, rendu.texte, rendu.boutons, id)
-  }
 
   const avant = await partie.etat()
   if (!avant) return repondre(t.partieFinie, true)
-  const moi = String(de.id)
-  const refuse = (code: string): string | undefined => {
-    switch (code) {
-      case 'interdit':
-        return t.seulOrganisateur(avant.organisateur.nom)
-      case 'tiree':
-        return t.dejaTiree
-      case 'annulee':
-      case 'introuvable':
-        return t.partieFinie
-      case 'complet':
-        return t.complet
-      case 'trop-peu':
-        return t.trop_peu
-      default:
-        return t.partieFinie
-    }
+
+  const acteur: Acteur = {
+    id: String(de.id),
+    noms: nomsTelegram(de),
+    langue,
+    admin: () => client.estAdmin(salon, String(de.id)),
+  }
+  const transport: Transport = {
+    plateforme: 'tg',
+    envoyerPrive: (id, texte) => client.envoyer(id, texte),
+    verifier: async (ids) => {
+      const rep = await enParallele(ids, 5, async (i) => [i, await client.acces(i)] as const)
+      return new Map(rep)
+    },
+  }
+  const rafraichir = async () => {
+    const e = await partie.etat()
+    if (!e) return
+    const rendu = messagePartie(e, { lienBot: lienBot(env, e) })
+    await client.editer(salon, messageId, rendu.texte, rendu.boutons, lue.id)
   }
 
-  switch (action as ActionBot) {
-    case 'j': {
-      const r = await partie.rejoindre({ id: moi, nom: prenomDe(de), langue })
-      if (!r.ok) return repondre(refuse(r.code), true)
-      await repondre(t.inscritOk)
-      return rafraichir()
+  const { refus, admin } = await valider(lue.action, avant, acteur)
+  if (refus) return repondre(refus, true)
+  const issue = await executer(env, partie, avant, lue.action, acteur, admin, transport)
+  if (issue.type === 'refus') return repondre(issue.texte, true)
+  if (issue.type === 'avis') {
+    await repondre(issue.attente ? t.attente : undefined, issue.attente)
+    if (issue.attente) return
+    // Un seul message « qui doit ouvrir le bot », édité à chaque nouvel appui sur « Tirer ».
+    const texte = t.manquants(issue.manquants.join(', '), lienBot(env, avant))
+    if (avant.avisRef) {
+      await client.editer(salon, avant.avisRef, texte, [], lue.id)
+    } else {
+      const r = await client.envoyer(salon, texte, { fil: avant.fil })
+      if (r.ok && r.messageId !== undefined) await partie.definirAvis(String(r.messageId))
     }
-    case 'q': {
-      const r = await partie.quitter(moi)
-      if (!r.ok) return repondre(refuse(r.code), true)
-      await repondre(t.retire)
-      return rafraichir()
-    }
-    case 'a': {
-      const r = await partie.annuler(moi)
-      if (!r.ok) return repondre(refuse(r.code), true)
-      await repondre()
-      return rafraichir()
-    }
-    case 't':
-      return tirerEtEnvoyer(env, client, partie, avant, moi, id, repondre, refuse, rafraichir)
-    case 'r': {
-      const r = await partie.aRenvoyer(moi)
-      if (!r.ok) return repondre(refuse(r.code), true)
-      await repondre()
-      await envoyerPrives(env, client, partie, avant, r.envois)
-      return rafraichir()
-    }
-  }
-}
-
-type Partie = ReturnType<Env['PARTIES']['getByName']>
-
-async function envoyerPrives(
-  env: Env,
-  client: ClientTelegram,
-  partie: Partie,
-  etat: EtatPartie,
-  envois: { id: string; nom: string; langue: LangueBot; cible: string }[],
-) {
-  for (const e of envois) {
-    const texte = messagePrive(e.langue, e.cible, etat.budget, etat.date, env.URL_PUBLIQUE)
-    if ((await client.envoyer(e.id, texte)).ok) await partie.marquerEnvoye(e.id)
-  }
-}
-
-async function tirerEtEnvoyer(
-  env: Env,
-  client: ClientTelegram,
-  partie: Partie,
-  avant: EtatPartie,
-  moi: string,
-  id: string,
-  repondre: (texte?: string, alerte?: boolean) => Promise<void>,
-  refuse: (code: string) => string | undefined,
-  rafraichir: () => Promise<void>,
-) {
-  const t = textesBot(avant.langue)
-  if (avant.etat === 'tiree') return repondre(t.dejaTiree, true)
-  if (avant.organisateur.id !== moi) return repondre(refuse('interdit'), true)
-  if (avant.inscrits.length < 3) return repondre(t.trop_peu, true)
-  // Telegram : le bot n'écrit qu'à ceux qui ont ouvert le bot en privé. On le vérifie avant de tirer.
-  const injoignables: string[] = []
-  for (const i of avant.inscrits) {
-    if (!(await client.peutEcrire(i.id))) injoignables.push(i.nom)
-  }
-  if (injoignables.length > 0) {
-    await repondre(t.manquants(injoignables.join(', '), null), true)
-    const bot: string = env.TELEGRAM_BOT_NOM
-    const lien = bot ? `https://t.me/${bot}?start=${id}` : null
-    await client.envoyer(avant.chat, t.manquants(injoignables.join(', '), lien))
     return
   }
-  const r = await partie.tirer(moi)
-  if (!r.ok) return repondre(refuse(r.code), true)
-  await repondre()
-  await envoyerPrives(env, client, partie, avant, r.envois)
+  await repondre(issue.toast)
+  if (lue.action === 't' && avant.avisRef) {
+    await client.editer(salon, avant.avisRef, t.avisResolu, [], lue.id)
+  }
   return rafraichir()
 }

@@ -2,10 +2,13 @@ import { env } from 'cloudflare:workers'
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { lireOptions } from './options'
-import { nomPartie } from './types'
+import { chargeStart, lireChargeStart, nomPartie } from './types'
 
 const JOUR = 86_400_000
 const DATE = new Date(Date.now() + 20 * JOUR).toISOString().slice(0, 10)
+const org = { par: '1', admin: false }
+const autre = { par: '2', admin: false }
+const admin = { par: '99', admin: true }
 let n = 0
 const partie = () => env.PARTIES.getByName(nomPartie('tg', '-100', `id${(n += 1)}`))
 
@@ -26,7 +29,9 @@ async function ouverte(date: string | null = null) {
 }
 const inscrire = async (p: ReturnType<typeof partie>, ...noms: string[]) => {
   for (const [i, nom] of noms.entries()) {
-    expect(await p.rejoindre({ id: String(i + 1), nom, langue: 'fr' })).toMatchObject({ ok: true })
+    expect(await p.rejoindre({ id: String(i + 1), noms: [nom], langue: 'fr' })).toMatchObject({
+      ok: true,
+    })
   }
 }
 
@@ -42,6 +47,7 @@ describe('options de /secretsanta', () => {
       date: '2026-12-24',
     })
     expect(lireOptions('', t)).toEqual({
+      langue: null,
       budget: null,
       date: null,
       dateRefusee: false,
@@ -91,7 +97,7 @@ describe('Partie (Durable Object)', () => {
   it('un id inconnu n’écrit rien et se dit introuvable', async () => {
     const p = partie()
     expect(await p.etat()).toBeNull()
-    expect(await p.rejoindre({ id: '1', nom: 'Zoé', langue: 'fr' })).toEqual({
+    expect(await p.rejoindre({ id: '1', noms: ['Zoé'], langue: 'fr' })).toEqual({
       ok: false,
       code: 'introuvable',
     })
@@ -107,8 +113,8 @@ describe('Partie (Durable Object)', () => {
 
   it('s’inscrire et se retirer ; deux fois la même personne ne compte qu’une fois', async () => {
     const p = await ouverte()
-    await p.rejoindre({ id: '7', nom: 'Zoé', langue: 'fr' })
-    await p.rejoindre({ id: '7', nom: 'Zoé', langue: 'fr' })
+    await p.rejoindre({ id: '7', noms: ['Zoé'], langue: 'fr' })
+    await p.rejoindre({ id: '7', noms: ['Zoé'], langue: 'fr' })
     expect((await p.etat())!.inscrits.map((i) => i.nom)).toEqual(['Zoé'])
     expect(await p.quitter('7')).toMatchObject({ ok: true })
     expect((await p.etat())!.inscrits).toEqual([])
@@ -116,34 +122,46 @@ describe('Partie (Durable Object)', () => {
 
   it('deux personnes de même prénom restent distinctes', async () => {
     const p = await ouverte()
-    await p.rejoindre({ id: '1', nom: 'Alex', langue: 'fr' })
-    await p.rejoindre({ id: '2', nom: 'alex', langue: 'fr' })
+    await p.rejoindre({ id: '1', noms: ['Alex'], langue: 'fr' })
+    await p.rejoindre({ id: '2', noms: ['alex'], langue: 'fr' })
     const noms = (await p.etat())!.inscrits.map((i) => i.nom)
     expect(new Set(noms.map((x) => x.toLowerCase())).size).toBe(2)
   })
 
   it('50 inscrits au plus', async () => {
     const p = await ouverte()
-    for (let i = 0; i < 50; i++) await p.rejoindre({ id: `u${i}`, nom: `P${i}`, langue: 'fr' })
-    expect(await p.rejoindre({ id: 'u50', nom: 'P50', langue: 'fr' })).toEqual({
+    for (let i = 0; i < 50; i++) await p.rejoindre({ id: `u${i}`, noms: [`P${i}`], langue: 'fr' })
+    expect(await p.rejoindre({ id: 'u50', noms: ['P50'], langue: 'fr' })).toEqual({
       ok: false,
       code: 'complet',
     })
   })
 
+  it('un administrateur du salon peut aussi tirer, annuler et renvoyer', async () => {
+    const p = await ouverte()
+    await inscrire(p, 'Alice', 'Bob', 'Chloé')
+    expect((await p.tirer(admin)).ok).toBe(true)
+    const q = await ouverte()
+    expect(await q.annuler(admin)).toMatchObject({ ok: true })
+    const r = await ouverte()
+    await inscrire(r, 'Alice', 'Bob', 'Chloé')
+    await r.tirer(org)
+    expect((await r.aRenvoyer(admin)).ok).toBe(true)
+  })
+
   it('seul l’organisateur tire et annule ; trois inscrits au moins', async () => {
     const p = await ouverte()
     await inscrire(p, 'Alice', 'Bob')
-    expect(await p.tirer('1')).toEqual({ ok: false, code: 'trop-peu' })
+    expect(await p.tirer(org)).toEqual({ ok: false, code: 'trop-peu' })
     await inscrire(p, 'Alice', 'Bob', 'Chloé')
-    expect(await p.tirer('2')).toEqual({ ok: false, code: 'interdit' })
-    expect(await p.annuler('2')).toEqual({ ok: false, code: 'interdit' })
+    expect(await p.tirer(autre)).toEqual({ ok: false, code: 'interdit' })
+    expect(await p.annuler(autre)).toEqual({ ok: false, code: 'interdit' })
   })
 
   it('le tirage n’a ni soi-même ni doublon de cible, et donne les envois privés', async () => {
     const p = await ouverte()
     await inscrire(p, 'Alice', 'Bob', 'Chloé', 'David')
-    const r = await p.tirer('1')
+    const r = await p.tirer(org)
     expect(r.ok).toBe(true)
     if (!r.ok) return
     expect(r.envois).toHaveLength(4)
@@ -151,8 +169,8 @@ describe('Partie (Durable Object)', () => {
     expect(new Set(cibles).size).toBe(4)
     for (const e of r.envois) expect(e.cible).not.toBe(e.nom)
     expect((await p.etat())!.etat).toBe('tiree')
-    expect(await p.tirer('1')).toEqual({ ok: false, code: 'tiree' })
-    expect(await p.rejoindre({ id: '9', nom: 'Tard', langue: 'fr' })).toEqual({
+    expect(await p.tirer(org)).toEqual({ ok: false, code: 'tiree' })
+    expect(await p.rejoindre({ id: '9', noms: ['Tard'], langue: 'fr' })).toEqual({
       ok: false,
       code: 'tiree',
     })
@@ -162,7 +180,7 @@ describe('Partie (Durable Object)', () => {
   it('l’état public ne contient jamais une paire', async () => {
     const p = await ouverte()
     await inscrire(p, 'Alice', 'Bob', 'Chloé')
-    const r = await p.tirer('1')
+    const r = await p.tirer(org)
     expect(r.ok).toBe(true)
     const e = JSON.stringify(await p.etat())
     expect(e).not.toContain('cible')
@@ -171,27 +189,27 @@ describe('Partie (Durable Object)', () => {
   it('suit qui a reçu son message, et propose de renvoyer les autres', async () => {
     const p = await ouverte()
     await inscrire(p, 'Alice', 'Bob', 'Chloé')
-    await p.tirer('1')
+    await p.tirer(org)
     await p.marquerEnvoye('1')
     await p.marquerEnvoye('2')
-    const rest = await p.aRenvoyer('1')
+    const rest = await p.aRenvoyer(org)
     expect(rest.ok && rest.envois.map((e) => e.id)).toEqual(['3'])
-    expect(await p.aRenvoyer('2')).toEqual({ ok: false, code: 'interdit' })
+    expect(await p.aRenvoyer(autre)).toEqual({ ok: false, code: 'interdit' })
     await p.marquerEnvoye('3')
-    const fin = await p.aRenvoyer('1')
+    const fin = await p.aRenvoyer(org)
     expect(fin.ok && fin.envois).toEqual([])
   })
 
   it('annuler avant le tirage ; plus rien ensuite', async () => {
     const p = await ouverte()
     await inscrire(p, 'Alice', 'Bob', 'Chloé')
-    expect(await p.annuler('1')).toMatchObject({ ok: true })
+    expect(await p.annuler(org)).toMatchObject({ ok: true })
     expect((await p.etat())!.etat).toBe('annulee')
-    expect(await p.rejoindre({ id: '9', nom: 'Tard', langue: 'fr' })).toEqual({
+    expect(await p.rejoindre({ id: '9', noms: ['Tard'], langue: 'fr' })).toEqual({
       ok: false,
       code: 'annulee',
     })
-    expect(await p.tirer('1')).toEqual({ ok: false, code: 'annulee' })
+    expect(await p.tirer(org)).toEqual({ ok: false, code: 'annulee' })
   })
 
   it('garde la référence du message public', async () => {
@@ -222,5 +240,82 @@ describe('Partie (Durable Object)', () => {
     await p.creer({ ...base, date: hier })
     const a = await runInDurableObject(p, (_i, e) => e.storage.getAlarm())
     expect(a).toBeGreaterThan(Date.now())
+  })
+
+  it('retient pourquoi un message privé n’est pas parti, et l’efface quand il part', async () => {
+    const p = await ouverte()
+    await inscrire(p, 'Alice', 'Bob', 'Chloé')
+    await p.tirer(org)
+    await p.marquerEchec('2', 'ferme')
+    await p.marquerEchec('3', 'erreur')
+    expect((await p.etat())!.inscrits.map((i) => [i.id, i.envoye, i.echec])).toEqual([
+      ['1', false, null],
+      ['2', false, 'ferme'],
+      ['3', false, 'erreur'],
+    ])
+    await p.marquerEnvoye('2')
+    expect((await p.etat())!.inscrits.find((i) => i.id === '2')).toMatchObject({
+      envoye: true,
+      echec: null,
+    })
+  })
+
+  it('garde le sujet (topic) Telegram et le message d’avis', async () => {
+    const p = partie()
+    await p.creer({ ...base, fil: '77' })
+    await p.definirAvis('900')
+    expect(await p.etat()).toMatchObject({ fil: '77', avisRef: '900' })
+  })
+})
+
+describe('noms des inscrits', () => {
+  const inscrireNoms = async (p: ReturnType<typeof partie>, id: string, noms: string[]) => {
+    await p.rejoindre({ id, noms, langue: 'fr' })
+    return (await p.etat())!.inscrits.find((i) => i.id === id)!.nom
+  }
+
+  it('prend le prénom, puis la forme suivante en cas d’homonyme (initiale, @pseudo), jamais « (2) » si une forme est libre', async () => {
+    const p = await ouverte()
+    expect(await inscrireNoms(p, '1', ['Alex', 'Alex D.', 'Alex (@alexd)'])).toBe('Alex')
+    expect(await inscrireNoms(p, '2', ['Alex', 'Alex M.', 'Alex (@alexm)'])).toBe('Alex M.')
+    expect(await inscrireNoms(p, '3', ['alex', 'Alex M.', 'Alex (@alexz)'])).toBe('Alex (@alexz)')
+  })
+
+  it('toutes les formes prises : « (2) », « (3) »', async () => {
+    const p = await ouverte()
+    await inscrireNoms(p, '1', ['Alex'])
+    expect(await inscrireNoms(p, '2', ['Alex'])).toBe('Alex (2)')
+    expect(await inscrireNoms(p, '3', ['Alex'])).toBe('Alex (3)')
+  })
+
+  it('sans nom du tout : « Participant n », distincts', async () => {
+    const p = await ouverte()
+    expect(await inscrireNoms(p, '1', [])).toBe('Participant 1')
+    expect(await inscrireNoms(p, '2', ['  ', ''])).toBe('Participant 2')
+    expect(await inscrireNoms(p, '3', [])).toBe('Participant 3')
+  })
+})
+
+describe('langue et options', () => {
+  const t = Date.parse('2026-12-15T10:00:00Z')
+  it('la langue se demande au lancement : fr, en, langue=en, ou un champ séparé', () => {
+    expect(lireOptions('20 € en', t).langue).toBe('en')
+    expect(lireOptions('FR 20', t).langue).toBe('fr')
+    expect(lireOptions('langue=en', t).langue).toBe('en')
+    expect(lireOptions('20 €', t, undefined, 'en').langue).toBe('en')
+    expect(lireOptions('20 €', t).langue).toBeNull()
+    expect(lireOptions('20 € en', t).budget).toBe('20 €')
+  })
+})
+
+describe('charge du lien /start', () => {
+  it('aller-retour pour un salon de groupe (négatif) et un salon positif', () => {
+    for (const chat of ['-1001234567890', '-42', '777']) {
+      const charge = chargeStart('Ab_-1234', chat)
+      expect(charge).toMatch(/^[A-Za-z0-9_-]{1,64}$/)
+      expect(lireChargeStart(charge)).toEqual({ id: 'Ab_-1234', chat })
+    }
+    expect(lireChargeStart('n’importe quoi')).toBeNull()
+    expect(lireChargeStart('Ab_-1234z1')).toBeNull()
   })
 })

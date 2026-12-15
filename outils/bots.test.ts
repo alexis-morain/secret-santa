@@ -74,7 +74,10 @@ describe('discord-commandes', () => {
     expect(corps[0].options.map((o: { name: string; type: number }) => [o.name, o.type])).toEqual([
       ['budget', 3],
       ['date', 3],
+      ['langue', 3],
     ])
+    const langue = corps[0].options[2]
+    expect(langue.choices.map((c: { value: string }) => c.value)).toEqual(['fr', 'en'])
     expect(corps[0].options.every((o: { required?: boolean }) => !o.required)).toBe(true)
     expect(corps[0].description_localizations['en-GB']).toBeTruthy()
     expect(corps[0].description.length).toBeLessThanOrEqual(100)

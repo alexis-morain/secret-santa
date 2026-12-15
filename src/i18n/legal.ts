@@ -119,7 +119,7 @@ export const legalFr: Legal = {
         titre: 'Bots Telegram et Discord',
         blocs: [
           'Si tu lances ou rejoins un Secret Santa par le bot Telegram ou Discord, la protection est différente de celle du site : un bot est un serveur, il lit en clair les prénoms (ceux de ton profil Telegram ou Discord) et garde en clair les identifiants, le budget, la date et qui offre à qui, pour pouvoir renvoyer un message privé. Rien n’est chiffré avec une clé que seuls les participants détiendraient.',
-          'Tout est effacé 30 jours après la date de l’échange, ou 60 jours après la création quand il n’y a pas de date. Les journaux de l’appli ne contiennent ni prénom ni paire, et rien n’est transmis à personne d’autre que Telegram ou Discord, qui acheminent les messages.',
+          'Tout est effacé 30 jours après le jour de l’événement, ou 60 jours après la création quand il n’y a pas de date. Les journaux de l’appli ne contiennent ni prénom ni paire, et rien n’est transmis à personne d’autre que Telegram ou Discord, qui acheminent les messages.',
           'Telegram et Discord sont des services tiers, avec leurs propres règles : ils voient les messages du groupe et les messages privés du bot, et peuvent traiter des données hors de l’Union européenne. Consulte leurs politiques de confidentialité. Le bot ne tire que si tu le demandes : ce traitement répond au service que tu demandes (RGPD, article 6.1.b). Pour l’effacement ou l’accès, écris à l’adresse de contact.',
         ],
       },
@@ -257,7 +257,7 @@ export const legalEn: Legal = {
         titre: 'Telegram and Discord bots',
         blocs: [
           'If you start or join a Secret Santa through the Telegram or Discord bot, the protection differs from the website: a bot is a server, it reads first names in clear (those of your Telegram or Discord profile) and keeps in clear the identifiers, the budget, the date and who gives to whom, so it can resend a private message. Nothing is encrypted with a key that only participants would hold.',
-          'Everything is deleted 30 days after the exchange date, or 60 days after creation when there is no date. The app’s logs contain no first name and no pair, and nothing is passed on to anyone but Telegram or Discord, which carry the messages.',
+          'Everything is deleted 30 days after the day of the event, or 60 days after creation when there is no date. The app’s logs contain no first name and no pair, and nothing is passed on to anyone but Telegram or Discord, which carry the messages.',
           'Telegram and Discord are third-party services with their own rules: they see the group’s messages and the bot’s private messages, and may process data outside the European Union. See their privacy policies. The bot only draws when you ask it to: this processing is part of the service you request (GDPR, article 6.1.b). For access or deletion, write to the contact address.',
         ],
       },

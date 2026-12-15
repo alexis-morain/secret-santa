@@ -53,7 +53,7 @@ describe('page « Avec Telegram ou Discord »', () => {
     render(<Bots />)
     await screen.findByText(/pas encore disponibles/)
     expect(screen.getByText(/lit les prénoms et garde les paires en clair/)).toBeInTheDocument()
-    expect(screen.getByText(/30 jours après la date/)).toBeInTheDocument()
+    expect(screen.getByText(/30 jours après le jour de l’événement/)).toBeInTheDocument()
     expect(screen.getByText(/60 jours après la création/)).toBeInTheDocument()
     expect(screen.getByText(/Telegram et Discord sont des services tiers/)).toBeInTheDocument()
     expect(screen.getByText(/Pas d’exclusions/)).toBeInTheDocument()

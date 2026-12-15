@@ -289,24 +289,41 @@ la seule partie de l'appli où c'est vrai, et la page « Avec Telegram ou Discor
 confidentialité le disent.
 
 - **Une partie = un Durable Object `Partie`** (nom : plateforme, salon, identifiant de 8 caractères).
-  Il garde l'organisateur, le budget, la date, les inscrits (identifiant de la plateforme, prénom, langue),
-  les paires et qui a reçu son message. Alarme : 30 jours après la date, ou 60 jours après la création
-  sans date ; une partie annulée perd ses inscrits tout de suite. Aucun journal avec des prénoms.
-- **Tirage** : `src/domain/tirage.ts` sans exclusions, 3 inscrits au moins, 50 au plus. L'état renvoyé au
-  salon ne contient jamais une paire ; les paires ne servent qu'à écrire en privé et à renvoyer.
+  Il garde l'organisateur, le budget, la date, la langue du message public, le sujet (topic) Telegram,
+  les inscrits (identifiant de la plateforme, prénom, langue), les paires, qui a reçu son message privé et,
+  sinon, pourquoi (`ferme` ou `erreur`). Alarme : 30 jours après la fin du jour de l'événement (comme le
+  reste du site), ou 60 jours après la création sans date ; une partie annulée perd ses inscrits tout de
+  suite. Aucun journal avec des prénoms.
+- **Droits** : celui qui a lancé, ou un administrateur du salon, tire, annule et renvoie. Telegram :
+  `getChatMember` (creator ou administrator). Discord : ADMINISTRATOR, MANAGE_GUILD ou MANAGE_MESSAGES dans
+  les permissions de l'interaction.
+- **Tirage** : `src/domain/tirage.ts` sans exclusions, 3 participants au moins, 50 au plus. L'état
+  renvoyé au salon ne contient jamais une paire.
+- **Noms** : prénom ; en cas d'homonyme, prénom et initiale du nom, puis prénom et @pseudo ; sans prénom,
+  @pseudo ; sans rien, « Participant n ». « (2) » seulement si toutes les formes sont prises.
+- **Garde central** (`GardeBots`) : déduplique les mises à jour Telegram sur `update_id` (3 jours) et
+  limite à 5 parties par heure et par utilisateur (clé `tg:<id>` ou `dc:<id>`).
+- **Répondre vite** : le webhook Telegram répond 200 tout de suite et travaille après (`waitUntil`).
+  Discord coupe l'attente à 3 s : un appui sur « Tirer » ou « Renvoyer » est acquitté (type 6), les
+  messages privés partent ensuite, puis le message du salon est mis à jour par le webhook de suivi
+  (`PATCH /webhooks/<application>/<jeton>/messages/@original`).
 - **Telegram** : `POST /secretsanta/api/telegram`. L'en-tête `X-Telegram-Bot-Api-Secret-Token` (posé par
   `setWebhook`, secret `TELEGRAM_WEBHOOK_SECRET`) est comparé en temps constant : 401 sinon. Les boutons
   portent `ss:<partie>:<action>` (`j` participe, `q` se retire, `t` tire, `a` annule, `r` renvoie). Avant de
-  tirer, `sendChatAction` vers chaque inscrit dit qui n'a pas ouvert le bot en privé : le bot le dit au
-  salon avec `https://t.me/<bot>?start=<partie>` et ne tire pas.
-- **Discord** : `POST /secretsanta/api/discord`. Signature Ed25519 de `horodatage + corps brut` vérifiée
-  avec `DISCORD_PUBLIC_KEY` avant toute lecture (401 sinon) ; PING répondu. La réponse à l'interaction est
-  le message public (type 4, puis type 7 pour le mettre à jour) ; `allowed_mentions` coupe toute mention et
-  le markdown des prénoms est neutralisé. À l'inscription, un message privé de confirmation prouve qu'on
-  peut écrire à la personne, sinon elle n'est pas inscrite.
+  tirer, `sendChatAction` vers chaque inscrit (cinq à la fois) distingue 403 (jamais ouvert) de 429 (réessayer,
+  personne n'est accusé) ; le salon reçoit un seul message d'avis, édité à chaque appui, avec
+  `https://t.me/<bot>?start=<charge>` (la charge porte l'identifiant de la partie et du salon). `/start
+<charge>` ne confirme que si la partie existe et est ouverte ; `/help` et `/start` donnent l'aide.
+- **Discord** : `POST /secretsanta/api/discord`. L'horodatage doit dater de moins de 5 minutes (rejeu), puis
+  la signature Ed25519 de `horodatage + corps brut` est vérifiée avec `DISCORD_PUBLIC_KEY` avant toute
+  lecture (401 sinon) ; PING répondu. La réponse à l'interaction est le message public (type 4, puis 7 ou 6) ; `allowed_mentions` coupe toute mention, et les prénoms sont neutralisés (markdown, `<@…>`,
+  `<#…>`, `[texte](url)`), de même que le nom du lanceur dans les messages éphémères. Pas de message privé
+  de test à l'inscription : l'envoi est tenté au tirage, un échec est nommé avec sa raison.
 - **Messages privés** : « Tu offres un cadeau à X » avec budget, date et lien du site, dans la langue du
-  client de chacun (`language_code` Telegram, `locale` Discord). Un message qui ne part pas laisse la
-  partie tirée, le dit dans le message public et propose « Renvoyer les messages » (organisateur seul).
+  client de chacun. Si certains ne partent pas, le message public les nomme (prénom et raison) et dit quoi
+  faire ; « Renvoyer les messages » les renvoie sans refaire le tirage.
+- **Langue** : le message public suit la langue demandée au lancement (`fr` ou `en` dans la commande, option
+  `langue` sur Discord), sinon celle du lanceur ; boutons, refus et messages privés suivent chacun.
 - **Sans secrets** : 503 `bot-non-configure`. `GET /api/config` donne `telegram` (nom du bot) et `discord`
   (identifiant d'application) quand les variables existent, sinon `null`.
 - **Clients injectables** (`worker/bots/clients.ts`) : aucun test ne fait de vraie requête.

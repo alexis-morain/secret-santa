@@ -7,6 +7,8 @@ const JOUR = 86_400_000
 const BUDGET_MAX = 40
 
 export interface OptionsPartie {
+  /** Langue demandée au lancement (`fr`, `en`, `langue=en`) ; null : celle de celui qui lance. */
+  langue: 'fr' | 'en' | null
   budget: string | null
   date: string | null
   /** Une date a été donnée mais elle est refusée (passée ou absurde). */
@@ -40,19 +42,24 @@ export function lireOptions(
   ligne: string,
   maintenant: number,
   dateSeparee?: string,
+  langueSeparee?: string,
 ): OptionsPartie {
   const mots = propre(ligne).split(' ').filter(Boolean)
   if (mots.length === 1 && /^(aide|help)$/i.test(mots[0] ?? '')) {
-    return { budget: null, date: null, dateRefusee: false, aide: true }
+    return { langue: null, budget: null, date: null, dateRefusee: false, aide: true }
   }
   let date: string | null = null
   let dateDonnee = false
   const reste: string[] = []
+  let langue: 'fr' | 'en' | null = /^(fr|en)$/.test(langueSeparee ?? '')
+    ? (langueSeparee as 'fr' | 'en')
+    : null
   const candidats = dateSeparee ? [propre(dateSeparee)] : []
   for (const m of mots) {
-    if (!date && lireDate(m) !== null) {
-      candidats.push(m)
-    } else reste.push(m)
+    const l = /^(?:langue=|lang=)?(fr|en)$/i.exec(m)
+    if (l && !langue) langue = (l[1] ?? '').toLowerCase() as 'fr' | 'en'
+    else if (lireDate(m) !== null) candidats.push(m)
+    else reste.push(m)
   }
   for (const c of candidats) {
     const d = lireDate(c)
@@ -64,6 +71,7 @@ export function lireOptions(
   }
   const budget = reste.join(' ').slice(0, BUDGET_MAX).trim()
   return {
+    langue,
     budget: budget === '' ? null : budget,
     date,
     dateRefusee: dateDonnee && date === null,

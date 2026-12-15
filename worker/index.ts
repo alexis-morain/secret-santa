@@ -6,7 +6,13 @@ import { versBase64Url } from '../src/crypto/base64url'
 import { empreinteAdresse, selDe } from './adresses'
 import { egalEnTempsConstant } from './comparer'
 import { verifierTurnstile } from './turnstile'
-import { InteractionInvalide, signatureValide, traiterDiscord } from './bots/discord'
+import {
+  horodatageFrais,
+  InteractionInvalide,
+  signatureValide,
+  traiterDiscord,
+} from './bots/discord'
+import { planifier } from './bots/taches'
 import { traiterTelegram } from './bots/telegram'
 import type { CodeEchec, Echec, Fil, Reglages } from './groupe'
 import {
@@ -33,6 +39,7 @@ import {
 
 export { Groupe } from './groupe'
 export { Adresses } from './adresses'
+export { GardeBots } from './bots/garde'
 export { Partie } from './bots/partie'
 export { Tirage } from './tirage'
 
@@ -164,8 +171,8 @@ const nouvelIdentifiant = (octets: number, hex: boolean) => {
 
 /**
  * Webhook Telegram. L'en-tête secret (posé par `setWebhook`) est comparé en temps constant ; sans
- * jeton ni secret sur le Worker, 503. Telegram réessaie sur toute erreur : une mise à jour qu'on
- * ne sait pas traiter reçoit donc quand même 200.
+ * jeton ni secret sur le Worker, 503. Telegram réessaie sur toute erreur ou lenteur : on répond tout
+ * de suite 200, le travail part après (`waitUntil`), et un même `update_id` n'est traité qu'une fois.
  */
 app.post('/telegram', async (c) => {
   const secret = c.env.TELEGRAM_WEBHOOK_SECRET
@@ -178,30 +185,30 @@ app.post('/telegram', async (c) => {
   } catch {
     return c.json({ ok: true })
   }
-  try {
-    await traiterTelegram(c.env, update)
-  } catch {
-    // Aucun détail : une mise à jour porte des prénoms.
-    console.error(JSON.stringify({ message: 'erreur-bot-telegram' }))
+  const numero = (update as { update_id?: unknown } | null)?.update_id
+  if (
+    typeof numero === 'number' &&
+    !(await c.env.GARDE_BOTS.getByName('central').nouveau(`tg:${numero}`))
+  ) {
+    return c.json({ ok: true })
   }
+  planifier(c, traiterTelegram(c.env, update))
   return c.json({ ok: true })
 })
 
 /**
- * Endpoint d'interactions Discord : signature Ed25519 (en-têtes `X-Signature-Ed25519` et
- * `X-Signature-Timestamp`, corps brut) vérifiée avant toute lecture ; PING répondu ; sans clé
- * publique ni jeton sur le Worker, 503.
+ * Endpoint d'interactions Discord : horodatage récent (5 min) et signature Ed25519 (en-têtes
+ * `X-Signature-Ed25519` et `X-Signature-Timestamp`, corps brut) vérifiés avant toute lecture ; PING
+ * répondu ; sans clé publique ni jeton sur le Worker, 503. Le travail lent part après la réponse.
  */
 app.post('/discord', async (c) => {
   const cle: string = c.env.DISCORD_PUBLIC_KEY
   if (!cle || !c.env.DISCORD_BOT_TOKEN) return c.json({ erreur: 'bot-non-configure' }, 503)
   const corps = await c.req.text()
-  const ok = await signatureValide(
-    cle,
-    c.req.header('X-Signature-Ed25519') ?? '',
-    c.req.header('X-Signature-Timestamp') ?? '',
-    corps,
-  )
+  const horodatage = c.req.header('X-Signature-Timestamp') ?? ''
+  const ok =
+    horodatageFrais(horodatage, Date.now()) &&
+    (await signatureValide(cle, c.req.header('X-Signature-Ed25519') ?? '', horodatage, corps))
   if (!ok) throw new ErreurHttp(401, 'signature')
   let interaction: unknown
   try {
@@ -210,7 +217,9 @@ app.post('/discord', async (c) => {
     throw new ErreurHttp(400, 'requete-invalide')
   }
   try {
-    return c.json(await traiterDiscord(c.env, interaction))
+    const { reponse, apres } = await traiterDiscord(c.env, interaction)
+    if (apres) planifier(c, apres())
+    return c.json(reponse)
   } catch (e) {
     if (e instanceof InteractionInvalide) throw new ErreurHttp(400, 'requete-invalide')
     throw e
