@@ -50,6 +50,7 @@ export async function installerTelegram({
   await api('setMyCommands', {
     commands: [
       { command: 'secretsanta', description: 'Lancer un Secret Santa (budget et date en option)' },
+      { command: 'help', description: 'Comment ça marche' },
       { command: 'start', description: 'Recevoir son tirage en privé' },
     ],
   })
@@ -57,6 +58,7 @@ export async function installerTelegram({
     language_code: 'en',
     commands: [
       { command: 'secretsanta', description: 'Start a Secret Santa (budget and date optional)' },
+      { command: 'help', description: 'How it works' },
       { command: 'start', description: 'Receive your draw in private' },
     ],
   })
