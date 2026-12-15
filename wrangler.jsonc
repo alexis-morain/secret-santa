@@ -50,8 +50,8 @@
     // Bots Telegram et Discord : identifiants publics (vides tant que les bots ne sont pas créés).
     // Les jetons et le secret du webhook sont des secrets : `wrangler secret put`.
     "TELEGRAM_BOT_NOM": "",
-    "DISCORD_PUBLIC_KEY": "",
-    "DISCORD_APPLICATION_ID": "",
+    "DISCORD_PUBLIC_KEY": "4929fff070398caf4f9cb4300580416473c16f8d2a7270e3fe1b1704e7d0609c",
+    "DISCORD_APPLICATION_ID": "1582285738668466360",
     "TURNSTILE_SITEKEY": "0x4AAAAAAGvkF-IiIu-LCe0Z",
     "TURNSTILE_HOTE": "alexis.morain.fr",
   },
