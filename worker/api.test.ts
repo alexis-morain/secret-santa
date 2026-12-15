@@ -1053,7 +1053,7 @@ describe('plafond d’exclusions', () => {
     const t = await appeler('POST', `/groupes/${c.groupe}/tirage`, { jeton: c.organisateur })
     expect(t.statut).toBe(200)
     expect(await cibleDe(c, c.membres[0]!)).toBe(ids[1])
-  })
+  }, 20_000) // Groupe au plafond d’exclusions : lourd, plus de 5 s sur une machine de CI chargée.
 
   it('refuse plus d’exclusions que n × (n - 1) et garde 16 Ko ailleurs', async () => {
     const c = await groupeDe(['A', 'B', 'C'])

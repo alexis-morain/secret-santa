@@ -14,6 +14,12 @@ export default defineConfig({
           TURNSTILE_SECRET: '1x0000000000000000000000000000000AA',
           TURNSTILE_HOTE: 'example.com',
           SEL_ADRESSES: 'sel-de-test',
+          // Bots : de faux secrets, jamais une vraie requête (les clients sont injectés).
+          TELEGRAM_BOT_TOKEN: 'jeton-tg-test',
+          TELEGRAM_WEBHOOK_SECRET: 'secret-webhook-test',
+          TELEGRAM_BOT_NOM: 'SantaTestBot',
+          DISCORD_BOT_TOKEN: 'jeton-dc-test',
+          DISCORD_APPLICATION_ID: '1234567890',
         },
       },
     }),

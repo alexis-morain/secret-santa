@@ -118,6 +118,18 @@ describe.skipIf(!process.env.PARCOURS_LOCAL)('wrangler dev : site et API', () =>
     }
   })
 
+  it('les routes des bots répondent 503 tant que leurs secrets ne sont pas posés', async () => {
+    for (const chemin of ['telegram', 'discord']) {
+      const r = await fetch(`${API}/${chemin}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      })
+      expect(r.status, chemin).toBe(503)
+      expect(await r.json()).toEqual({ erreur: 'bot-non-configure' })
+    }
+  })
+
   it('laisse les assets au site, et l’API au Worker', async () => {
     const inconnu = await fetch(`${RACINE}/secretsanta/page-qui-n-existe-pas`)
     expect(inconnu.status).toBe(404)
@@ -265,6 +277,8 @@ describe.skipIf(!process.env.PARCOURS_LOCAL)('wrangler dev : Turnstile refuse', 
     expect(await creation.json()).toEqual({ erreur: 'verification-echouee' })
     expect((await post('/tirages', { missions: ['x'.repeat(40)] })).status).toBe(403)
     const config = await (await fetch(`${base}/config`)).json()
-    expect(config).toEqual({ turnstile: TURNSTILE_REFUSE.sitekey })
+    expect(config).toMatchObject({ turnstile: TURNSTILE_REFUSE.sitekey })
+    // Bots non créés : variables vides, rien à montrer.
+    expect(config).toMatchObject({ telegram: null, discord: null })
   })
 })

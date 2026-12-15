@@ -23,6 +23,10 @@
       { "name": "GROUPES", "class_name": "Groupe" },
       { "name": "TIRAGES", "class_name": "Tirage" },
       { "name": "ADRESSES", "class_name": "Adresses" },
+      // Une partie de Secret Santa lancée par un bot Telegram ou Discord.
+      { "name": "PARTIES", "class_name": "Partie" },
+      // Déduplication des mises à jour Telegram et plafond de parties par utilisateur.
+      { "name": "GARDE_BOTS", "class_name": "GardeBots" },
     ],
   },
   // v1 : groupes du mode inscription. v2 : tirages des liens courts. Chaque migration ne se joue qu'une fois.
@@ -30,6 +34,8 @@
     { "tag": "v1", "new_sqlite_classes": ["Groupe"] },
     { "tag": "v2", "new_sqlite_classes": ["Tirage"] },
     { "tag": "v3", "new_sqlite_classes": ["Adresses"] },
+    { "tag": "v4", "new_sqlite_classes": ["Partie"] },
+    { "tag": "v5", "new_sqlite_classes": ["GardeBots"] },
   ],
   // « 1 » coupe la limitation de débit (e2e locaux, où toutes les requêtes viennent de la même adresse).
   // Jamais posé en production : seul `wrangler dev --var` le change.
@@ -41,6 +47,11 @@
     "URL_PUBLIQUE": "https://alexis.morain.fr/secretsanta",
     // Turnstile : la clé publique du widget (domaine alexis.morain.fr). Le secret et le sel des
     // adresses sont des secrets du Worker (`wrangler secret put`), jamais ici ; en dev, `--var`.
+    // Bots Telegram et Discord : identifiants publics (vides tant que les bots ne sont pas créés).
+    // Les jetons et le secret du webhook sont des secrets : `wrangler secret put`.
+    "TELEGRAM_BOT_NOM": "",
+    "DISCORD_PUBLIC_KEY": "",
+    "DISCORD_APPLICATION_ID": "",
     "TURNSTILE_SITEKEY": "0x4AAAAAAGvkF-IiIu-LCe0Z",
     "TURNSTILE_HOTE": "alexis.morain.fr",
   },

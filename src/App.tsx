@@ -22,6 +22,7 @@ const Confirmation = lazy(() =>
 const Desinscription = lazy(() =>
   import('./features/groupe/Desinscription').then((m) => ({ default: m.Desinscription })),
 )
+const Bots = lazy(() => import('./features/bots/Bots').then((m) => ({ default: m.Bots })))
 const NouveauGroupe = lazy(() =>
   import('./features/groupe/NouveauGroupe').then((m) => ({ default: m.NouveauGroupe })),
 )
@@ -81,6 +82,7 @@ export default function App() {
         return <GroupeOrganisateur key={lienGroupe.groupe} {...lienGroupe} />
     }
     if (adresse.hash === '#inscription') return <NouveauGroupe />
+    if (adresse.hash === '#bots') return <Bots />
     return <Organisateur />
   }
   return (

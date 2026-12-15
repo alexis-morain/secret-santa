@@ -4,7 +4,16 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { empreinteJeton, genererJeton } from '../src/crypto/groupe'
 import { versBase64Url } from '../src/crypto/base64url'
 import { empreinteAdresse, selDe } from './adresses'
+import { egalEnTempsConstant } from './comparer'
 import { verifierTurnstile } from './turnstile'
+import {
+  horodatageFrais,
+  InteractionInvalide,
+  signatureValide,
+  traiterDiscord,
+} from './bots/discord'
+import { planifier } from './bots/taches'
+import { traiterTelegram } from './bots/telegram'
 import type { CodeEchec, Echec, Fil, Reglages } from './groupe'
 import {
   BORNES,
@@ -30,6 +39,8 @@ import {
 
 export { Groupe } from './groupe'
 export { Adresses } from './adresses'
+export { GardeBots } from './bots/garde'
+export { Partie } from './bots/partie'
 export { Tirage } from './tirage'
 
 /**
@@ -156,8 +167,76 @@ const nouvelIdentifiant = (octets: number, hex: boolean) => {
   return hex ? [...alea].map((o) => o.toString(16).padStart(2, '0')).join('') : versBase64Url(alea)
 }
 
-/** La clé publique du widget Turnstile (une var du Worker : change en dev sans reconstruire le site). */
-app.get('/config', (c) => c.json({ turnstile: c.env.TURNSTILE_SITEKEY }))
+// ---------- Bots ----------
+
+/**
+ * Webhook Telegram. L'en-tête secret (posé par `setWebhook`) est comparé en temps constant ; sans
+ * jeton ni secret sur le Worker, 503. Telegram réessaie sur toute erreur ou lenteur : on répond tout
+ * de suite 200, le travail part après (`waitUntil`), et un même `update_id` n'est traité qu'une fois.
+ */
+app.post('/telegram', async (c) => {
+  const secret = c.env.TELEGRAM_WEBHOOK_SECRET
+  if (!secret || !c.env.TELEGRAM_BOT_TOKEN) return c.json({ erreur: 'bot-non-configure' }, 503)
+  const recu = c.req.header('X-Telegram-Bot-Api-Secret-Token') ?? ''
+  if (!(await egalEnTempsConstant(recu, secret))) throw new ErreurHttp(401, 'signature')
+  let update: unknown = null
+  try {
+    update = await c.req.json()
+  } catch {
+    return c.json({ ok: true })
+  }
+  const numero = (update as { update_id?: unknown } | null)?.update_id
+  if (
+    typeof numero === 'number' &&
+    !(await c.env.GARDE_BOTS.getByName('central').nouveau(`tg:${numero}`))
+  ) {
+    return c.json({ ok: true })
+  }
+  planifier(c, traiterTelegram(c.env, update))
+  return c.json({ ok: true })
+})
+
+/**
+ * Endpoint d'interactions Discord : horodatage récent (5 min) et signature Ed25519 (en-têtes
+ * `X-Signature-Ed25519` et `X-Signature-Timestamp`, corps brut) vérifiés avant toute lecture ; PING
+ * répondu ; sans clé publique ni jeton sur le Worker, 503. Le travail lent part après la réponse.
+ */
+app.post('/discord', async (c) => {
+  const cle: string = c.env.DISCORD_PUBLIC_KEY
+  if (!cle || !c.env.DISCORD_BOT_TOKEN) return c.json({ erreur: 'bot-non-configure' }, 503)
+  const corps = await c.req.text()
+  const horodatage = c.req.header('X-Signature-Timestamp') ?? ''
+  const ok =
+    horodatageFrais(horodatage, Date.now()) &&
+    (await signatureValide(cle, c.req.header('X-Signature-Ed25519') ?? '', horodatage, corps))
+  if (!ok) throw new ErreurHttp(401, 'signature')
+  let interaction: unknown
+  try {
+    interaction = JSON.parse(corps)
+  } catch {
+    throw new ErreurHttp(400, 'requete-invalide')
+  }
+  try {
+    const { reponse, apres } = await traiterDiscord(c.env, interaction)
+    if (apres) planifier(c, apres())
+    return c.json(reponse)
+  } catch (e) {
+    if (e instanceof InteractionInvalide) throw new ErreurHttp(400, 'requete-invalide')
+    throw e
+  }
+})
+
+/** Clé publique du widget Turnstile et identifiants publics des bots (vars du Worker : changent sans reconstruire le site). */
+app.get('/config', (c) => {
+  // Les bots n'ont d'adresse à montrer qu'une fois créés : variables vides, rien à afficher (null).
+  const telegram: string = c.env.TELEGRAM_BOT_NOM
+  const discord: string = c.env.DISCORD_APPLICATION_ID
+  return c.json({
+    turnstile: c.env.TURNSTILE_SITEKEY,
+    telegram: telegram || null,
+    discord: discord || null,
+  })
+})
 
 // ---------- Création et inscription ----------
 
