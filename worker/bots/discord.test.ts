@@ -241,14 +241,16 @@ describe('endpoint d’interactions Discord : accès', () => {
   })
 
   it('503 proprement tant que la clé publique ou le jeton ne sont pas posés', async () => {
-    const cle = env.DISCORD_PUBLIC_KEY
+    // La clé est une var publique : ses types générés sont littéraux, d'où l'écriture élargie.
+    const modifiable = env as { DISCORD_PUBLIC_KEY: string }
+    const cle = modifiable.DISCORD_PUBLIC_KEY
     try {
-      env.DISCORD_PUBLIC_KEY = ''
+      modifiable.DISCORD_PUBLIC_KEY = ''
       const r = await envoyer({ type: 1 })
       expect(r.statut).toBe(503)
       expect(r.json).toEqual({ erreur: 'bot-non-configure' })
     } finally {
-      env.DISCORD_PUBLIC_KEY = cle
+      modifiable.DISCORD_PUBLIC_KEY = cle
     }
     const jeton = env.DISCORD_BOT_TOKEN
     try {
