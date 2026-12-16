@@ -286,7 +286,7 @@ describe('causes du repli', () => {
     const { client } = serveur()
     const user = userEvent.setup()
     render(
-      <ContexteTirages.Provider value={client as ClientTirages}>
+      <ContexteTirages.Provider value={client as unknown as ClientTirages}>
         <Organisateur />
       </ContexteTirages.Provider>,
     )

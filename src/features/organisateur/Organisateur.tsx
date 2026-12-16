@@ -8,6 +8,7 @@ import { ajouterParticipant } from '../../domain/noms'
 import { LONGUEUR_ENVIE, nettoyerDebut, nettoyerEnvie } from '../../domain/envies'
 import { Exclusions } from './Exclusions'
 import { Resultats } from './Resultats'
+import { ajouterRetardataire } from './retardataire'
 import { Bouton, Champ, Papier, Planche, Revele } from '../commun/ui'
 import { AvecLiens } from '../commun/AvecLiens'
 import { PiedDePage } from '../commun/PiedDePage'
@@ -302,6 +303,17 @@ export function Organisateur() {
             onRefaire={refaireTirage}
             onSoiree={() => modifier({ tirage: { ...tirage, soiree: true } })}
             onGarder={() => void garder()}
+            onAjouter={async (demande) => {
+              // Rien n'est écrit tant que le serveur n'a pas répondu : en cas d'échec, le groupe reste tel quel.
+              const r = await ajouterRetardataire({
+                groupe,
+                ...demande,
+                tirages,
+                langue: textes.langue,
+              })
+              if (r.ok) setGroupe(r.groupe)
+              return r
+            }}
           />
           {piedDeGroupe}
         </main>

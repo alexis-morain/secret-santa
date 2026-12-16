@@ -1,7 +1,10 @@
-import { useState, type CSSProperties } from 'react'
+import { useId, useState, type CSSProperties } from 'react'
 import type { PaireLien, TirageFait } from './groupe'
+import type { RaisonAjout, ResultatAjout } from './retardataire'
 import { lienMail, lienSms, lienWhatsApp, messagePartage } from './partage'
-import { Bouton, Papier, Planche, Revele } from '../commun/ui'
+import { nettoyerNom } from '../../domain/noms'
+import { LONGUEUR_ENVIE, nettoyerDebut } from '../../domain/envies'
+import { Bouton, Champ, Papier, Planche, Revele } from '../commun/ui'
 import { images } from '../commun/images'
 import { useTextes } from '../../i18n/contexte'
 
@@ -11,14 +14,22 @@ interface Props {
   onRefaire: () => void
   onSoiree: () => void
   onGarder: () => void
+  /** Quelqu'un arrive après le tirage : à l'appelant de changer le groupe, ou de dire pourquoi pas. */
+  onAjouter: (demande: { nom: string; idee: string; cede: string }) => Promise<ResultatAjout>
 }
 
-export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder }: Props) {
+export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder, onAjouter }: Props) {
   const textes = useTextes()
   const t = textes.resultats
   // Retour du bouton « Copier » : copié, ou lien à copier à la main.
   const [copie, setCopie] = useState<{ de: string; ok: boolean } | null>(null)
   const partageNatif = typeof navigator.share === 'function'
+  const changes = tirage.changes ?? []
+  // Le message d'une cible changée dit de rouvrir le lien, pas de l'ouvrir pour la première fois.
+  const messageDe = (paire: PaireLien) =>
+    changes.includes(paire.de)
+      ? textes.partage.messageChange(paire.de, paire.lien)
+      : messagePartage(paire.de, paire.lien, textes)
 
   const marquer = (de: string, envoye: boolean) => {
     const autres = tirage.envoyes.filter((nom) => nom !== de)
@@ -29,7 +40,7 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder }: P
     try {
       await navigator.share({
         title: textes.partage.titre,
-        text: messagePartage(paire.de, paire.lien, textes),
+        text: messageDe(paire),
       })
       marquer(paire.de, true)
     } catch {
@@ -61,8 +72,9 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder }: P
 
       <div className="liste-partages">
         {tirage.paires.map((paire, rang) => {
-          const message = messagePartage(paire.de, paire.lien, textes)
+          const message = messageDe(paire)
           const envoye = tirage.envoyes.includes(paire.de)
+          const aPrevenir = changes.includes(paire.de) && !envoye
           const canaux = [
             { nom: 'WhatsApp', href: lienWhatsApp(message), nouvelOnglet: true },
             { nom: 'SMS', href: lienSms(message), nouvelOnglet: false },
@@ -78,6 +90,7 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder }: P
             >
               <div className="carte-partage-tete">
                 <span className="prenom carte-partage-nom">{paire.de}</span>
+                {aPrevenir && <span className="badge-change">{t.changeeBadge}</span>}
                 <label className="coche-envoye">
                   <input
                     type="checkbox"
@@ -125,6 +138,8 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder }: P
         })}
       </div>
 
+      <Retardataire tirage={tirage} onAjouter={onAjouter} />
+
       <div className="soiree-bloc">
         <div className="bloc-soiree">
           <h2>{t.memePiece}</h2>
@@ -152,5 +167,111 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder }: P
         </Bouton>
       </div>
     </>
+  )
+}
+
+const MESSAGES_ECHEC: Record<
+  Exclude<RaisonAjout, 'vide' | 'inconnu'>,
+  'tardifInjoignable' | 'tardifRefuse' | 'tardifEfface' | 'tardifChiffrement'
+> = {
+  injoignable: 'tardifInjoignable',
+  refuse: 'tardifRefuse',
+  efface: 'tardifEfface',
+  chiffrement: 'tardifChiffrement',
+}
+
+/**
+ * Quelqu'un arrive après le tirage. L'organisateur choisit qui lui offre ; la liste ne montre
+ * que des donneurs, jamais ce qu'ils tirent, et aucun message d'erreur ne cite une cible.
+ */
+function Retardataire({ tirage, onAjouter }: Pick<Props, 'tirage' | 'onAjouter'>) {
+  const { resultats: t } = useTextes()
+  const idTitre = useId()
+  const [nom, setNom] = useState('')
+  const [idee, setIdee] = useState('')
+  const [cede, setCede] = useState('')
+  const [enCours, setEnCours] = useState(false)
+  const [erreur, setErreur] = useState<string | null>(null)
+  const [fait, setFait] = useState<{ nom: string; cede: string } | null>(null)
+
+  const ajouter = async () => {
+    setFait(null)
+    if (nettoyerNom(nom) === '') return setErreur(t.tardifVide)
+    if (cede === '') return setErreur(t.tardifSansDonneur)
+    setErreur(null)
+    setEnCours(true)
+    try {
+      const r = await onAjouter({ nom, idee, cede })
+      if (r.ok) {
+        setFait({ nom: nettoyerNom(nom), cede })
+        setNom('')
+        setIdee('')
+        setCede('')
+      } else if (r.raison === 'doublon') {
+        setErreur(t.tardifDoublon(r.existant))
+      } else if (r.raison === 'vide') {
+        setErreur(t.tardifVide)
+      } else if (r.raison === 'inconnu') {
+        setErreur(t.tardifSansDonneur)
+      } else {
+        setErreur(t[MESSAGES_ECHEC[r.raison]])
+      }
+    } finally {
+      setEnCours(false)
+    }
+  }
+
+  return (
+    <section className="bloc-soiree bloc-tardif" aria-labelledby={idTitre}>
+      <h2 id={idTitre}>{t.tardifTitre}</h2>
+      <p className="aide">{t.tardifAide}</p>
+      <Champ etiquette={t.tardifNom}>
+        {(props) => (
+          <input
+            {...props}
+            type="text"
+            value={nom}
+            maxLength={40}
+            onChange={(e) => setNom(e.target.value)}
+          />
+        )}
+      </Champ>
+      <Champ etiquette={t.tardifIdee}>
+        {(props) => (
+          <input
+            {...props}
+            type="text"
+            value={idee}
+            maxLength={LONGUEUR_ENVIE}
+            onChange={(e) => setIdee(nettoyerDebut(e.target.value))}
+          />
+        )}
+      </Champ>
+      <Champ etiquette={t.tardifCede} aide={t.tardifCedeAide}>
+        {(props) => (
+          <select {...props} value={cede} onChange={(e) => setCede(e.target.value)}>
+            <option value="">{t.tardifCedeChoix}</option>
+            {tirage.paires.map((p) => (
+              <option key={p.de} value={p.de}>
+                {p.de}
+              </option>
+            ))}
+          </select>
+        )}
+      </Champ>
+      {erreur && (
+        <p className="message-erreur" role="alert">
+          {erreur}
+        </p>
+      )}
+      {fait && (
+        <p className="aide" role="status">
+          {t.tardifFait(fait.nom, fait.cede)}
+        </p>
+      )}
+      <Bouton variante="secondaire" disabled={enCours} onClick={() => void ajouter()}>
+        {enCours ? t.tardifEnCours : t.tardifBouton}
+      </Bouton>
+    </section>
   )
 }

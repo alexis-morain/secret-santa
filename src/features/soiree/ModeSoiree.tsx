@@ -40,7 +40,7 @@ function useEcranAllume() {
 }
 
 export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
-  const { soiree: t } = useTextes()
+  const { soiree: t, revelation } = useTextes()
   const [etape, setEtape] = useState<Etape>({ ecran: 'liste' })
   const titre = useRef<HTMLHeadingElement>(null)
   useEcranAllume()
@@ -85,6 +85,7 @@ export function ModeSoiree({ tirage, evenement, onChange, onQuitter }: Props) {
         <h1 ref={titre} tabIndex={-1} className="soiree-titre">
           {t.tuOffres(etape.nom)}
         </h1>
+        {tirage.changes?.includes(etape.nom) && <p className="aide">{revelation.changee}</p>}
         <PapierRevele>
           <div className="nom-cible" data-testid="cible">
             {paire?.pour}

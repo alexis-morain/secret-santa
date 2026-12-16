@@ -147,6 +147,7 @@ export function Revelation({ lien }: { lien: Lien }) {
   return cadre(
     <div className="revelation">
       <h1>{t.tuOffres}</h1>
+      {data.changee && <p className="aide revelation-change">{t.changee}</p>}
       <PapierRevele>
         <div className="nom-cible">{data.pour}</div>
       </PapierRevele>
