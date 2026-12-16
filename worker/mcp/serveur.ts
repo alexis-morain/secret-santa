@@ -1,7 +1,14 @@
 import { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { IDENTIFIANT_TIRAGE, BORNES } from '../validation'
-import { creerGroupe, creerTirage, ErreurOutil, supprimerTirage, verifierTirage } from './outils'
+import {
+  ajouterAuTirage,
+  creerGroupe,
+  creerTirage,
+  ErreurOutil,
+  supprimerTirage,
+  verifierTirage,
+} from './outils'
 import { textesDe } from './textes'
 
 /**
@@ -28,11 +35,20 @@ const exclusions = z
   .optional()
   .describe('One-way rules: "de" must not draw "pour". Names must be in participants.')
 
+/**
+ * Un couple : `{ a, b }`. L'ancienne forme `[a, b]` reste acceptée, mais en tableau de deux
+ * prénoms et non en tuple : un tuple zod devient `prefixItems` (JSON Schema 2020-12), que
+ * certains clients (OpenAI notamment) lisent mal.
+ */
+const couple = z.union([z.object({ a: prenom, b: prenom }), z.array(prenom).length(2)])
+
 const couples = z
-  .array(z.tuple([prenom, prenom]))
+  .array(couple)
   .max(BORNES.missionsMax / 2)
   .optional()
-  .describe('Pairs of people who must not draw each other (excluded in both directions).')
+  .describe(
+    'Pairs of people who must not draw each other (excluded in both directions), each as {"a": name, "b": name}. Names must be in participants.',
+  )
 
 const details = {
   date: z.string().max(10).optional().describe('Event date, YYYY-MM-DD.'),
@@ -46,6 +62,25 @@ const texte = (contenu: string, structure: Record<string, unknown>, erreur = fal
   structuredContent: structure,
   ...(erreur && { isError: true }),
 })
+
+/**
+ * Une réponse en deux blocs : ce que l'organisateur peut lire tel quel, puis une consigne courte
+ * réservée au modèle (`audience: assistant`). La consigne complète est dans la description de l'outil.
+ */
+const pourOrganisateur = (
+  contenu: string,
+  consigne: string,
+  structure: Record<string, unknown>,
+) => ({
+  content: [
+    { type: 'text' as const, text: contenu },
+    { type: 'text' as const, text: consigne, annotations: { audience: ['assistant' as const] } },
+  ],
+  structuredContent: structure,
+})
+
+const EFFACEMENT =
+  'The server erases the draw by itself 30 days after the end of the event day (90 days after creation if there is no date).'
 
 /** Une erreur de l'appelant se dit telle quelle ; une panne ne dit rien (une erreur peut porter un prénom). */
 function enReponse(e: unknown) {
@@ -65,7 +100,7 @@ export function creerServeurMcp(env: Env, creationAutorisee: () => Promise<boole
     { name: 'secret-santa', version: '1.0.0' },
     {
       instructions:
-        'Secret Santa draws. Each participant gets a private link that reveals only the person they give a gift to: send each link to its owner only, and do not open them. First names are processed during the call and never stored; only encrypted texts are kept by the server.',
+        'Secret Santa draws. Each participant gets a private link that reveals only the person they give a gift to: send each link to its owner only, and do not open them. First names are processed during the call and never stored; only encrypted texts are kept by the server. Someone joining after the draw: add_to_draw, no need to redo the draw.',
     },
   )
 
@@ -102,7 +137,8 @@ export function creerServeurMcp(env: Env, creationAutorisee: () => Promise<boole
     {
       title: 'Draw Secret Santa and get the links',
       description:
-        'Run a Secret Santa draw and return one private link per participant. Each link shows its owner whom they give a gift to. Never open the links, never reveal or announce who gives to whom, and do not comment on the links. Hand the links to the organizer, who sends each person only their own link; if the user takes part themselves, do not comment on their link either. The assistant and its provider can see the names and the links: ask for pairs only if the organizer agreed to see them (montrer_paires, off by default). Names are processed during the call and never stored. Keep the id and the deletion token: delete_draw needs them. The server erases the draw by itself after the event.',
+        'Run a Secret Santa draw and return one private link per participant. Each link shows its owner whom they give a gift to. Never open the links, never reveal or announce who gives to whom, and do not comment on the links. Hand the links to the organizer, who sends each person only their own link; if the user takes part themselves, do not comment on their link either. The assistant and its provider can see the names and the links: ask for pairs only if the organizer agreed to see them (montrer_paires, off by default). Names are processed during the call and never stored. Keep the id, the deletion token and the links: delete_draw and add_to_draw need them. ' +
+        EFFACEMENT,
       inputSchema: z.object({
         participants,
         exclusions,
@@ -111,7 +147,9 @@ export function creerServeurMcp(env: Env, creationAutorisee: () => Promise<boole
         idees: z
           .record(prenom, z.string().max(300))
           .optional()
-          .describe('Gift ideas, by first name of the person who would receive the gift.'),
+          .describe(
+            'Gift ideas, keyed by the first name of the person who would receive the gift. Each key must be one of participants (case and spaces ignored); an unknown name or two ideas for the same person is refused with an error, and nothing is drawn.',
+          ),
         montrer_paires: z
           .boolean()
           .optional()
@@ -132,14 +170,17 @@ export function creerServeurMcp(env: Env, creationAutorisee: () => Promise<boole
         const lg = entrees.langue ?? 'fr'
         await limiterCreation(lg)
         const s = await creerTirage(env, { ...reste, montrerPaires })
-        return texte(
-          textesDe(lg).tirage({
+        const t = textesDe(lg)
+        return pourOrganisateur(
+          t.tirage({
             liens: s.liens,
             paires: s.paires,
             effacementLe: s.effacementLe,
+            avecDate: s.avecDate,
             id: s.id,
             jeton: s.jetonSuppression,
           }),
+          t.consigneTirage,
           { ...s },
         )
       } catch (e) {
@@ -193,11 +234,71 @@ export function creerServeurMcp(env: Env, creationAutorisee: () => Promise<boole
   )
 
   serveur.registerTool(
+    'add_to_draw',
+    {
+      title: 'Add someone after the draw',
+      description:
+        "Add one person to a draw made with create_draw, without redoing it. One giver (donneur) gives up their recipient: the giver now gives to the new person, and the new person gives to the giver's former recipient. Nobody else changes. The giver's link keeps the same address but shows the new assignment, so they must reopen it. Pass the draw's links (all of them, including any added before): the server reads them only to find the giver and to refuse a name already in the draw. Leave donneur empty to pick the giver at random among those links; the giver is then not named. Never open the links and never reveal who gives to whom. Returns the new person's link only.",
+      inputSchema: z.object({
+        id: z.string().regex(IDENTIFIANT_TIRAGE).describe('Draw id returned by create_draw.'),
+        jeton: z
+          .string()
+          .regex(/^[A-Za-z0-9_-]{43}$/)
+          .describe('Deletion token returned by create_draw.'),
+        liens: z
+          .array(z.string().max(300))
+          .min(1)
+          .max(BORNES.missionsMax + BORNES.missionsTardivesMax)
+          .describe(
+            "Participant links of this draw, as returned by create_draw and earlier add_to_draw calls. At least the giver's.",
+          ),
+        nouveau: prenom.describe('First name of the person joining.'),
+        donneur: prenom
+          .optional()
+          .describe(
+            'First name of the participant who gives up their recipient to the new person. Omit to pick at random.',
+          ),
+        idee: z
+          .string()
+          .max(300)
+          .optional()
+          .describe('Gift idea for the new person, shown to whoever gives to them.'),
+        langue,
+      }),
+      annotations: {
+        title: 'Add someone after the draw',
+        readOnlyHint: false,
+        // La cible d'un lien déjà envoyé change : le client peut demander confirmation.
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async (entrees) => {
+      try {
+        const lg = entrees.langue ?? 'fr'
+        await limiterCreation(lg)
+        const s = await ajouterAuTirage(env, entrees)
+        const t = textesDe(lg)
+        return pourOrganisateur(
+          t.ajout({ nouveau: s.participant, lien: s.lien, donneur: s.donneur }),
+          t.consigneAjout(s.participant),
+          { ...s },
+        )
+      } catch (e) {
+        return enReponse(e)
+      }
+    },
+  )
+
+  serveur.registerTool(
     'delete_draw',
     {
       title: 'Erase a draw',
       description:
-        'Erase a draw made with create_draw, so its links stop working. Needs the id and the deletion token returned by create_draw. Cannot be undone. Calling it again on an erased draw changes nothing.',
+        'Erase a draw made with create_draw, so its links stop working. Needs the id and the deletion token returned by create_draw. Cannot be undone. Calling it again on an erased draw changes nothing. Without it, ' +
+        EFFACEMENT.charAt(0).toLowerCase() +
+        EFFACEMENT.slice(1),
       inputSchema: z.object({
         id: z.string().regex(IDENTIFIANT_TIRAGE).describe('Draw id returned by create_draw.'),
         jeton: z

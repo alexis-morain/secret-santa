@@ -39,6 +39,7 @@ test("un assistant tire par MCP : le lien s'ouvre et révèle la cible", async (
 
   const liste = await rpc(request, 'tools/list', {}, 2)
   expect(liste.result.tools.map((t: { name: string }) => t.name).sort()).toEqual([
+    'add_to_draw',
     'check_draw',
     'create_draw',
     'create_group',
@@ -50,7 +51,11 @@ test("un assistant tire par MCP : le lien s'ouvre et révèle la cible", async (
     'tools/call',
     {
       name: 'create_draw',
-      arguments: { participants: NOMS, couples: [['Alice', 'Bastien']], lieu: 'Chez Chloé' },
+      arguments: {
+        participants: NOMS,
+        couples: [{ a: 'Alice', b: 'Bastien' }],
+        lieu: 'Chez Chloé',
+      },
     },
     3,
   )
@@ -76,6 +81,34 @@ test("un assistant tire par MCP : le lien s'ouvre et révèle la cible", async (
   }
   expect([...cibles].sort()).toEqual([...NOMS].sort())
 
+  // Élise arrive après le tirage : Alice lui cède sa cible, son lien garde la même adresse.
+  const ajout = await rpc(
+    request,
+    'tools/call',
+    {
+      name: 'add_to_draw',
+      arguments: {
+        id,
+        jeton: jetonSuppression,
+        liens: liens.map((l) => l.lien),
+        nouveau: 'Élise',
+        donneur: 'Alice',
+      },
+    },
+    5,
+  )
+  expect(ajout.result.isError).toBeUndefined()
+  const lienElise = new URL(ajout.result.structuredContent.lien as string)
+  await page.goto('about:blank')
+  await page.goto(`/secretsanta/${lienElise.hash}`)
+  await expect(page.getByText('Ce lien est pour Élise.')).toBeVisible()
+  await page.getByRole('button', { name: 'Déplier le papier' }).click({ force: true })
+  await expect(page.locator('.nom-cible')).toHaveText(cibles[0] ?? '')
+  await page.goto('about:blank')
+  await page.goto(`/secretsanta/${new URL(liens[0]?.lien ?? '').hash}`)
+  await page.getByRole('button', { name: 'Déplier le papier' }).click({ force: true })
+  await expect(page.locator('.nom-cible')).toHaveText('Élise')
+
   const efface = await rpc(
     request,
     'tools/call',
@@ -83,6 +116,7 @@ test("un assistant tire par MCP : le lien s'ouvre et révèle la cible", async (
     4,
   )
   expect(efface.result.isError).toBeUndefined()
+  await page.goto('about:blank')
   await page.goto(`/secretsanta/${new URL(liens[0]?.lien ?? '').hash}`)
   await expect(
     page.getByRole('heading', { name: 'Ce lien a expiré ou a été effacé' }),

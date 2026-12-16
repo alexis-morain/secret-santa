@@ -78,7 +78,7 @@ export const legalFr: Legal = {
   }),
   confidentialite: typer({
     titre: 'Confidentialité',
-    maj: 'Mise à jour le 15 décembre 2026.',
+    maj: 'Mise à jour le 16 décembre 2026.',
     sections: [
       {
         titre: 'En bref',
@@ -126,8 +126,8 @@ export const legalFr: Legal = {
       {
         titre: 'Assistants IA (MCP)',
         blocs: [
-          'Le site propose aussi un serveur MCP public, pour faire un tirage depuis un assistant IA (Claude, ChatGPT, Claude Code…). Là aussi, la protection diffère de celle du site : il n’y a pas de navigateur pour chiffrer, donc le serveur reçoit en clair les prénoms, les exclusions, le lieu, le budget, les notes et les idées de cadeau, le temps de l’appel. Il tire, chiffre chaque mission avec une clé neuve, publie seulement les textes chiffrés (comme le fait le site pour les liens courts), renvoie les liens, puis oublie le reste. Aucun prénom n’est écrit sur le serveur ni dans les journaux, et les paires ne sont rendues que si l’assistant les demande.',
-          'L’assistant que tu utilises et son fournisseur voient en revanche les prénoms et les liens, donc peuvent ouvrir les liens : c’est le même niveau de confiance que l’organisateur qui prépare les liens à la main. Leurs règles sont les leurs ; consulte leur politique de confidentialité. Comme pour les liens courts, le tirage est effacé 30 jours après le jour de l’événement, ou 90 jours après la création sans date, ou tout de suite sur demande (outil de suppression). La limitation du débit repose sur l’adresse IP de l’appelant, sans la garder.',
+          'Le site propose aussi un serveur MCP public, pour faire un tirage depuis un assistant IA (Claude, ChatGPT, Claude Code…). Là aussi, la protection diffère de celle du site : il n’y a pas de navigateur pour chiffrer, donc le serveur reçoit en clair les prénoms, les exclusions, le lieu, le budget, les notes et les idées de cadeau, le temps de l’appel. Il tire, chiffre chaque mission avec une clé neuve, publie seulement les textes chiffrés (comme le fait le site pour les liens courts), renvoie les liens, puis oublie le reste. Aucun prénom n’est écrit sur le serveur ni dans les journaux, et les paires ne sont rendues que si l’assistant les demande. Pour ajouter quelqu’un après le tirage, l’assistant renvoie les liens du tirage : le serveur les déchiffre le temps de l’appel, change la mission de la personne qui cède sa cible, chiffre celle du nouveau et oublie le reste.',
+          'L’assistant que tu utilises et son fournisseur voient en revanche les prénoms et les liens, donc peuvent ouvrir les liens : c’est le même niveau de confiance que l’organisateur qui prépare les liens à la main. Leurs règles sont les leurs ; consulte leur politique de confidentialité. Pour que personne ne voie les paires, pas même l’assistant, demande-lui plutôt un groupe « chacun s’inscrit » : il le crée sans aucun prénom. Le tirage est effacé 30 jours après la fin de l’événement, ou 90 jours après sa création sans date, ou tout de suite sur demande (outil de suppression). La limitation du débit repose sur l’adresse IP de l’appelant, sans la garder. Comment brancher un assistant : [Avec un assistant IA](#assistant-ia).',
         ],
       },
       {
@@ -223,7 +223,7 @@ export const legalEn: Legal = {
   },
   confidentialite: {
     titre: 'Privacy',
-    maj: 'Updated 15 December 2026.',
+    maj: 'Updated 16 December 2026.',
     sections: [
       {
         titre: 'In short',
@@ -271,8 +271,8 @@ export const legalEn: Legal = {
       {
         titre: 'AI assistants (MCP)',
         blocs: [
-          'The site also offers a public MCP server, to run a draw from an AI assistant (Claude, ChatGPT, Claude Code…). Here too the protection differs from the website: there is no browser to encrypt, so the server receives first names, exclusions, place, budget, notes and gift ideas in clear, for the time of the call. It draws, encrypts each assignment with a fresh key, publishes only the encrypted texts (as the website does for short links), returns the links, then forgets the rest. No first name is written to the server or to the logs, and the pairs are only returned if the assistant asks for them.',
-          'The assistant you use and its provider, however, see the first names and the links, so they can open the links: this is the same level of trust as an organiser preparing the links by hand. Their rules are their own; see their privacy policy. As with short links, the draw is deleted 30 days after the day of the event, or 90 days after creation with no date, or right away on request (the delete tool). Rate limiting relies on the caller’s IP address, without keeping it.',
+          'The site also offers a public MCP server, to run a draw from an AI assistant (Claude, ChatGPT, Claude Code…). Here too the protection differs from the website: there is no browser to encrypt, so the server receives first names, exclusions, place, budget, notes and gift ideas in clear, for the time of the call. It draws, encrypts each assignment with a fresh key, publishes only the encrypted texts (as the website does for short links), returns the links, then forgets the rest. No first name is written to the server or to the logs, and the pairs are only returned if the assistant asks for them. To add someone after the draw, the assistant sends the draw’s links back: the server decrypts them for the time of the call, changes the assignment of the person who gives up their recipient, encrypts the newcomer’s and forgets the rest.',
+          'The assistant you use and its provider, however, see the first names and the links, so they can open the links: this is the same level of trust as an organiser preparing the links by hand. Their rules are their own; see their privacy policy. So that nobody sees the pairs, not even the assistant, ask it for an ‘everyone signs up’ group instead: it creates the group without any name. The draw is deleted 30 days after the end of the event, or 90 days after creation with no date, or right away on request (the delete tool). Rate limiting relies on the caller’s IP address, without keeping it. How to connect an assistant: [With an AI assistant](#assistant-ia).',
         ],
       },
       {
