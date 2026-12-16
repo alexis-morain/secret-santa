@@ -13,6 +13,8 @@ describe('insérer un retardataire', () => {
     expect(r).toEqual({
       ok: true,
       nom: 'Zoé',
+      rang: 0,
+      nouvelle: { de: 'Zoé', pour: 'Bob' },
       paires: [
         { de: 'Alice', pour: 'Zoé' },
         { de: 'Bob', pour: 'Chloé' },

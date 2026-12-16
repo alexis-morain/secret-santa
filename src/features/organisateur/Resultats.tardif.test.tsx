@@ -91,7 +91,8 @@ describe('ajouter quelqu’un après le tirage', () => {
   it.each<[ResultatAjout, RegExp]>([
     [{ ok: false, raison: 'doublon', existant: 'Chloé' }, /Chloé est déjà dans le groupe/],
     [{ ok: false, raison: 'injoignable' }, /Le serveur ne répond pas\. Rien n’a changé/],
-    [{ ok: false, raison: 'refuse' }, /Le serveur a refusé cet ajout/],
+    [{ ok: false, raison: 'refuse' }, /Le serveur a refusé cet ajout\. Rien n’a changé/],
+    [{ ok: false, raison: 'complet' }, /plus de place pour un ajout/],
     [{ ok: false, raison: 'efface' }, /n’est plus sur le serveur/],
     [{ ok: false, raison: 'chiffrement' }, /a échoué dans ce navigateur/],
   ])('affiche l’échec clairement et garde la saisie : %j', async (reponse, message) => {

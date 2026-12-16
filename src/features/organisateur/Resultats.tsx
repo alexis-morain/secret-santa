@@ -1,10 +1,8 @@
-import { useId, useState, type CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import type { PaireLien, TirageFait } from './groupe'
-import type { RaisonAjout, ResultatAjout } from './retardataire'
+import { Retardataire, type Ajouter } from './FormulaireRetardataire'
 import { lienMail, lienSms, lienWhatsApp, messagePartage } from './partage'
-import { nettoyerNom } from '../../domain/noms'
-import { LONGUEUR_ENVIE, nettoyerDebut } from '../../domain/envies'
-import { Bouton, Champ, Papier, Planche, Revele } from '../commun/ui'
+import { Bouton, Papier, Planche, Revele } from '../commun/ui'
 import { images } from '../commun/images'
 import { useTextes } from '../../i18n/contexte'
 
@@ -15,7 +13,7 @@ interface Props {
   onSoiree: () => void
   onGarder: () => void
   /** Quelqu'un arrive après le tirage : à l'appelant de changer le groupe, ou de dire pourquoi pas. */
-  onAjouter: (demande: { nom: string; idee: string; cede: string }) => Promise<ResultatAjout>
+  onAjouter: Ajouter
 }
 
 export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder, onAjouter }: Props) {
@@ -167,111 +165,5 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder, onA
         </Bouton>
       </div>
     </>
-  )
-}
-
-const MESSAGES_ECHEC: Record<
-  Exclude<RaisonAjout, 'vide' | 'inconnu'>,
-  'tardifInjoignable' | 'tardifRefuse' | 'tardifEfface' | 'tardifChiffrement'
-> = {
-  injoignable: 'tardifInjoignable',
-  refuse: 'tardifRefuse',
-  efface: 'tardifEfface',
-  chiffrement: 'tardifChiffrement',
-}
-
-/**
- * Quelqu'un arrive après le tirage. L'organisateur choisit qui lui offre ; la liste ne montre
- * que des donneurs, jamais ce qu'ils tirent, et aucun message d'erreur ne cite une cible.
- */
-function Retardataire({ tirage, onAjouter }: Pick<Props, 'tirage' | 'onAjouter'>) {
-  const { resultats: t } = useTextes()
-  const idTitre = useId()
-  const [nom, setNom] = useState('')
-  const [idee, setIdee] = useState('')
-  const [cede, setCede] = useState('')
-  const [enCours, setEnCours] = useState(false)
-  const [erreur, setErreur] = useState<string | null>(null)
-  const [fait, setFait] = useState<{ nom: string; cede: string } | null>(null)
-
-  const ajouter = async () => {
-    setFait(null)
-    if (nettoyerNom(nom) === '') return setErreur(t.tardifVide)
-    if (cede === '') return setErreur(t.tardifSansDonneur)
-    setErreur(null)
-    setEnCours(true)
-    try {
-      const r = await onAjouter({ nom, idee, cede })
-      if (r.ok) {
-        setFait({ nom: nettoyerNom(nom), cede })
-        setNom('')
-        setIdee('')
-        setCede('')
-      } else if (r.raison === 'doublon') {
-        setErreur(t.tardifDoublon(r.existant))
-      } else if (r.raison === 'vide') {
-        setErreur(t.tardifVide)
-      } else if (r.raison === 'inconnu') {
-        setErreur(t.tardifSansDonneur)
-      } else {
-        setErreur(t[MESSAGES_ECHEC[r.raison]])
-      }
-    } finally {
-      setEnCours(false)
-    }
-  }
-
-  return (
-    <section className="bloc-soiree bloc-tardif" aria-labelledby={idTitre}>
-      <h2 id={idTitre}>{t.tardifTitre}</h2>
-      <p className="aide">{t.tardifAide}</p>
-      <Champ etiquette={t.tardifNom}>
-        {(props) => (
-          <input
-            {...props}
-            type="text"
-            value={nom}
-            maxLength={40}
-            onChange={(e) => setNom(e.target.value)}
-          />
-        )}
-      </Champ>
-      <Champ etiquette={t.tardifIdee}>
-        {(props) => (
-          <input
-            {...props}
-            type="text"
-            value={idee}
-            maxLength={LONGUEUR_ENVIE}
-            onChange={(e) => setIdee(nettoyerDebut(e.target.value))}
-          />
-        )}
-      </Champ>
-      <Champ etiquette={t.tardifCede} aide={t.tardifCedeAide}>
-        {(props) => (
-          <select {...props} value={cede} onChange={(e) => setCede(e.target.value)}>
-            <option value="">{t.tardifCedeChoix}</option>
-            {tirage.paires.map((p) => (
-              <option key={p.de} value={p.de}>
-                {p.de}
-              </option>
-            ))}
-          </select>
-        )}
-      </Champ>
-      {erreur && (
-        <p className="message-erreur" role="alert">
-          {erreur}
-        </p>
-      )}
-      {fait && (
-        <p className="aide" role="status">
-          {t.tardifFait(fait.nom, fait.cede)}
-        </p>
-      )}
-      <Bouton variante="secondaire" disabled={enCours} onClick={() => void ajouter()}>
-        {enCours ? t.tardifEnCours : t.tardifBouton}
-      </Bouton>
-    </section>
   )
 }

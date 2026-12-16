@@ -187,7 +187,8 @@ export const fr = {
     tardifDoublon: (nom: string) => `${nom} est déjà dans le groupe.`,
     tardifSansDonneur: 'Choisis la personne qui lui offre.',
     tardifInjoignable: 'Le serveur ne répond pas. Rien n’a changé, réessaie dans un instant.',
-    tardifRefuse: 'Le serveur a refusé cet ajout (tirage complet ?). Rien n’a changé.',
+    tardifRefuse: 'Le serveur a refusé cet ajout. Rien n’a changé.',
+    tardifComplet: 'Il n’y a plus de place pour un ajout dans ce tirage. Rien n’a changé.',
     tardifEfface:
       'Ce tirage n’est plus sur le serveur (expiré ou effacé). Rien n’a changé : refais le tirage pour tout le monde.',
     tardifChiffrement: 'L’ajout a échoué dans ce navigateur. Rien n’a changé.',
@@ -573,7 +574,8 @@ export const en: Textes = {
     tardifDoublon: (nom: string) => `${nom} is already in the group.`,
     tardifSansDonneur: 'Pick who buys for them.',
     tardifInjoignable: 'The server isn’t answering. Nothing has changed, try again in a moment.',
-    tardifRefuse: 'The server refused this addition (draw full?). Nothing has changed.',
+    tardifRefuse: 'The server refused this addition. Nothing has changed.',
+    tardifComplet: 'There’s no room left to add anyone to this draw. Nothing has changed.',
     tardifEfface:
       'This draw is no longer on the server (expired or deleted). Nothing has changed: draw again for everyone.',
     tardifChiffrement: 'The addition failed in this browser. Nothing has changed.',

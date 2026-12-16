@@ -1,7 +1,6 @@
 import type { Mission } from '../../domain/evenement'
 import { insererRetardataire } from '../../domain/ajoutTardif'
 import { nettoyerEnvie } from '../../domain/envies'
-import { cleNom } from '../../domain/noms'
 import {
   chiffrerMission,
   chiffrerMissionCourte,
@@ -17,11 +16,12 @@ import { avecEnvie, type Groupe, type PaireLien } from './groupe'
  * Pourquoi l'ajout n'a pas eu lieu. Aucune raison ne cite la cible de celui qui cède :
  * l'organisateur ne la voit jamais.
  */
-export type RaisonAjout = 'vide' | 'inconnu' | 'chiffrement' | 'injoignable' | 'refuse' | 'efface'
+export type RaisonAjout =
+  'vide' | 'inconnu' | 'chiffrement' | 'injoignable' | 'refuse' | 'complet' | 'efface'
 
 export type ResultatAjout =
   | { ok: true; groupe: Groupe }
-  | { ok: false; raison: Exclude<RaisonAjout, never> }
+  | { ok: false; raison: RaisonAjout }
   | { ok: false; raison: 'doublon'; existant: string }
 
 interface Demande {
@@ -49,9 +49,8 @@ export async function ajouterRetardataire(d: Demande): Promise<ResultatAjout> {
   const ins = insererRetardataire(tirage.paires, d.nom, d.cede)
   if (!ins.ok) return ins
 
-  const rangA = ins.paires.findIndex((p) => cleNom(p.de) === cleNom(d.cede))
+  const { rang: rangA, nouvelle: nouvellePaire } = ins
   const paireA = tirage.paires[rangA] as PaireLien
-  const nouvellePaire = ins.paires[ins.paires.length - 1] as PaireLien
   const idee = nettoyerEnvie(d.idee)
   // L'idée que A avait pour sa cible passe au nouveau, avec la cible.
   const ancienneEnvie = paireA.envie
@@ -99,14 +98,13 @@ export async function ajouterRetardataire(d: Demande): Promise<ResultatAjout> {
     return { ok: false, raison: 'chiffrement' }
   }
 
-  const paires: PaireLien[] = ins.paires.map((p, i) => {
-    if (i === rangA) {
-      return { de: paireA.de, pour: ins.nom, lien: lienA, ...(idee && { envie: idee }) }
-    }
-    if (i === ins.paires.length - 1) {
-      return { ...p, lien: lienNouveau, ...(ancienneEnvie && { envie: ancienneEnvie }) }
-    }
-    return tirage.paires[i] as PaireLien
+  const paires: PaireLien[] = tirage.paires.map((p, i) =>
+    i === rangA ? { de: p.de, pour: ins.nom, lien: lienA, ...(idee && { envie: idee }) } : p,
+  )
+  paires.push({
+    ...nouvellePaire,
+    lien: lienNouveau,
+    ...(ancienneEnvie && { envie: ancienneEnvie }),
   })
   const a = paireA.de
   return {

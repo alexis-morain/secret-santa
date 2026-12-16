@@ -393,6 +393,15 @@ describe('ajout après le tirage', () => {
     }
   })
 
+  it('valide le corps avant de comparer le jeton : mauvais jeton et corps invalide donnent 400', async () => {
+    const { id } = await publier(3)
+    const r = await appeler('POST', `/tirages/${id}/ajout`, {
+      jeton: 'x'.repeat(43),
+      corps: { rang: -1 },
+    })
+    expect(r.statut).toBe(400)
+  })
+
   it('refuse au plafond (100 missions + 10 places) et ne dépasse jamais le rang 1295', async () => {
     const { id, jeton } = await publier(100)
     for (let i = 0; i < 10; i++) {

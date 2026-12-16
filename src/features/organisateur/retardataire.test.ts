@@ -182,6 +182,7 @@ describe('ajout tardif avec liens courts', () => {
   it.each([
     ['injoignable', 'injoignable'],
     ['refuse', 'refuse'],
+    ['complet', 'complet'],
     ['introuvable', 'efface'],
   ] as const)(
     'si le serveur répond « %s », rien ne change et la raison est claire',

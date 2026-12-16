@@ -2,8 +2,8 @@
 
 export class ErreurTirages extends Error {
   constructor(
-    /** `introuvable` : lien effacé ou inconnu. `injoignable` : réseau, panne, limite. `refuse` : requête rejetée. */
-    readonly code: 'introuvable' | 'injoignable' | 'refuse',
+    /** `introuvable` : lien effacé ou inconnu. `injoignable` : réseau, panne, limite. `refuse` : requête rejetée. `complet` : plus de place pour un ajout. */
+    readonly code: 'introuvable' | 'injoignable' | 'refuse' | 'complet',
   ) {
     super(code)
   }
@@ -96,6 +96,7 @@ export function creerClientTirages(
       )
       if (r.status === 404) throw new ErreurTirages('introuvable')
       if (r.status >= 500 || r.status === 429) throw new ErreurTirages('injoignable')
+      if (r.status === 409) throw new ErreurTirages('complet')
       if (!r.ok) throw new ErreurTirages('refuse')
       try {
         const json = (await r.json()) as { rang?: unknown }

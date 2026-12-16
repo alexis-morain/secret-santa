@@ -235,10 +235,14 @@ par le serveur, la clé reste dans le lien.
   clair rempli au plus). Le lien court de celui qui cède ne change pas : le navigateur re-chiffre sa
   nouvelle mission avec la clé lue dans son lien, au même rang (vecteur neuf, même palier de
   remplissage). Le serveur ne reçoit toujours que des textes chiffrés et un rang : il ne sait pas
-  qui cède, ni qui arrive. Tout ou rien (une transaction). Le jeton est vérifié (temps constant)
-  avant le reste, puis l'existence du rang. Au plus 100 + 10 missions par tirage (le rang reste
-  sous 1296, deux caractères en base 36) : au-delà, 409 `complet`. Tirage ou rang inconnu : 404,
-  mauvais jeton : 401. Limite de débit : celle de l'effacement, par adresse, même avec un mauvais
+  qui cède, ni qui arrive. Tout ou rien (une transaction). Ordre réel des contrôles : forme de l'id
+  (404), limiteur, forme du jeton (401), corps (400 : champs en trop ou manquants, rang hors
+  0 à 1295, textes mal formés), puis dans le Durable Object : tirage inconnu (404), jeton comparé
+  en temps constant (401), rang inconnu (404), plafond (409 `complet`). Un mauvais jeton avec un
+  corps invalide répond donc 400, pas 401. Au plus 100 + 10 missions par tirage : 10 places tardives
+  au plus, et le rang reste sous 1296 (deux caractères en base 36). Limite de débit : un compteur
+  propre à l'ajout (clé `ajout:<adresse>`, sur le même binding que l'effacement) avec le même
+  plafond que l'effacement, par adresse, même avec un mauvais
   jeton. Dans le navigateur, si l'appel échoue (injoignable, refusé, tirage effacé), le groupe de
   l'organisateur n'est pas modifié. Sans serveur (liens longs `#1.`), les deux liens sont refaits
   localement et l'ancien lien de celui qui cède montrerait encore son ancienne cible : il reçoit un lien neuf

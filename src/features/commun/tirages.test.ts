@@ -128,7 +128,7 @@ describe('ajout après le tirage', () => {
     expect(await code(Promise.resolve(reponse(429, {})))).toBe('injoignable')
     expect(await code(Promise.reject(new TypeError('hors ligne')))).toBe('injoignable')
     expect(await code(Promise.resolve(reponse(401, { erreur: 'jeton' })))).toBe('refuse')
-    expect(await code(Promise.resolve(reponse(409, { erreur: 'complet' })))).toBe('refuse')
+    expect(await code(Promise.resolve(reponse(409, { erreur: 'complet' })))).toBe('complet')
     expect(await code(Promise.resolve(reponse(200, { rang: 'x' })))).toBe('injoignable')
   })
 })
