@@ -21,7 +21,6 @@ async function rpc(methode: string, params: unknown, id = 1, ip = ipNeuve()) {
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json, text/event-stream',
-      Host: 'alexis.morain.fr',
       'CF-Connecting-IP': ip,
     },
     body: JSON.stringify({ jsonrpc: '2.0', id, method: methode, params }),
@@ -95,12 +94,16 @@ describe('protocole', () => {
     expect(par.delete_draw).toMatchObject({ destructiveHint: true, idempotentHint: true })
   })
 
-  it('GET sur /secretsanta/mcp ne sert pas de flux : pas de session', async () => {
-    const r = await exports.default.fetch(URL_MCP, {
-      headers: { Accept: 'text/event-stream', Host: 'alexis.morain.fr' },
-    })
-    expect(r.status).toBeGreaterThanOrEqual(400)
-    expect(r.status).toBeLessThan(500)
+  it('GET et DELETE : 405, pas de flux ni de session', async () => {
+    for (const method of ['GET', 'DELETE']) {
+      const r = await exports.default.fetch(URL_MCP, {
+        method,
+        headers: { Accept: 'text/event-stream' },
+      })
+      expect(r.status).toBe(405)
+      expect(r.headers.get('Allow')).toBe('POST')
+      await r.text()
+    }
   })
 
   it("l'API du site répond toujours, et le MCP n'écrit pas sur ses routes", async () => {
@@ -111,13 +114,30 @@ describe('protocole', () => {
     expect(await r.json()).toEqual({ erreur: 'introuvable' })
   })
 
+  it("une page web venue d'ailleurs est refusée ; le site et le poste local passent", async () => {
+    const appel = (origine: string) =>
+      exports.default.fetch(URL_MCP, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Origin: origine,
+          'CF-Connecting-IP': ipNeuve(),
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+      })
+    expect((await appel('https://mauvais.example')).status).toBe(403)
+    expect((await appel('pas une adresse')).status).toBe(403)
+    expect((await appel('https://alexis.morain.fr')).status).toBe(200)
+    expect((await appel('http://localhost:5173')).status).toBe(200)
+  })
+
   it('un corps trop gros est refusé avant le protocole', async () => {
     const r = await exports.default.fetch(URL_MCP, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json, text/event-stream',
-        Host: 'alexis.morain.fr',
         'CF-Connecting-IP': ipNeuve(),
       },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'x', params: 'a'.repeat(300 * 1024) }),
@@ -135,7 +155,6 @@ describe('protocole', () => {
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json, text/event-stream',
-          Host: 'alexis.morain.fr',
           'CF-Connecting-IP': ip,
         },
         body: JSON.stringify({ jsonrpc: '2.0', id: i, method: 'ping' }),

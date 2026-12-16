@@ -93,6 +93,5 @@ test("le site et l'API répondent toujours à côté du MCP", async ({ request }
   expect((await request.get('/secretsanta/')).status()).toBe(200)
   expect((await request.get('/secretsanta/api/tirages/AAAAAAAA/0')).status()).toBe(404)
   const get = await request.get('/secretsanta/mcp', { headers: { Accept: 'text/event-stream' } })
-  expect(get.status()).toBeGreaterThanOrEqual(400)
-  expect(get.status()).toBeLessThan(500)
+  expect(get.status()).toBe(405)
 })

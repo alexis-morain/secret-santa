@@ -7,8 +7,11 @@ site, sans compte ni OAuth :
 https://alexis.morain.fr/secretsanta/mcp
 ```
 
-Streamable HTTP, **sans état** : pas de session, pas de flux serveur (GET et DELETE répondent
-405). Le code est dans `worker/mcp/` : `route.ts` (chemin, limite, taille), `serveur.ts` (outils,
+Streamable HTTP, **sans état** : pas de session, pas de flux serveur (seul POST répond, GET et
+DELETE donnent 405), réponses en JSON. Bibliothèque : le SDK officiel `@modelcontextprotocol/server`
+(2.4.0, avec `zod` pour les schémas), transport web standard, un serveur neuf par requête. Le paquet
+`agents` (`createMcpHandler`) n'a pas été retenu : il apporte vite, rollup, postcss et d'autres
+paquets dont `npm audit --omit=dev` (CI) relève des failles, pour un gain nul ici. Le code est dans `worker/mcp/` : `route.ts` (chemin, origine, limite, transport), `serveur.ts` (outils,
 schémas, descriptions), `outils.ts` (ce que fait chaque outil, sans le protocole).
 
 ## Se connecter
@@ -71,9 +74,10 @@ rien d'inventé ici).
 
 ## Limites
 
-- Les hôtes acceptés sont `alexis.morain.fr`, l'hôte de `URL_PUBLIQUE` et `localhost` ; les origines
-  navigateur sont celles que filtre `createMcpHandler` (localhost, hôte du site). Un client web qui
-  appelle depuis un autre domaine est refusé ; les connecteurs des assistants appellent depuis leurs
-  serveurs, sans en-tête `Origin`.
+- Un appel qui porte un en-tête `Origin` (une page web) n'est accepté que de `alexis.morain.fr`, de
+  l'hôte de `URL_PUBLIQUE` ou de `localhost` ; il n'y a pas d'en-têtes CORS. Les connecteurs des
+  assistants appellent depuis leurs serveurs, sans `Origin`.
+- Protocole : le transport sans état du SDK 2.4 parle le cycle `initialize` (celui de tous les
+  clients actuels). Les clients du futur protocole « sans handshake » ne sont pas visés ici.
 - Pas d'outil de lecture d'un tirage : un lien se lit sur le site, avec sa clé.
 - Pas de publication dans les annuaires MCP avant la phase 5.
