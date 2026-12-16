@@ -1505,3 +1505,10 @@ button:disabled {
 .assistant-ia h3 + p {
   margin-top: 0.75rem;
 }
+
+/* Liens vers les autres projets de l'auteur : un titre discret au-dessus. */
+.pied-projets-titre {
+  margin-bottom: -0.5rem;
+  color: var(--voile);
+  font-size: 0.9375rem;
+}

@@ -53,6 +53,13 @@ describe('textes', () => {
         'organisateur.participants',
         'partage.titre',
         'pied.fin',
+        // Noms propres (SaaS Radar, Malt, LinkedIn) et adresses sans version anglaise.
+        'pied.projets.2.adresse',
+        'pied.projets.3.nom',
+        'pied.projets.4.adresse',
+        'pied.projets.4.nom',
+        'pied.projets.5.adresse',
+        'pied.projets.5.nom',
       ].sort(),
     )
   })
