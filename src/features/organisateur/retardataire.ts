@@ -1,5 +1,4 @@
-import type { Mission } from '../../domain/evenement'
-import { insererRetardataire } from '../../domain/ajoutTardif'
+import { insererRetardataire, missionsDeLAjout } from '../../domain/ajoutTardif'
 import { nettoyerEnvie } from '../../domain/envies'
 import {
   chiffrerMission,
@@ -54,20 +53,7 @@ export async function ajouterRetardataire(d: Demande): Promise<ResultatAjout> {
   const idee = nettoyerEnvie(d.idee)
   // L'idée que A avait pour sa cible passe au nouveau, avec la cible.
   const ancienneEnvie = paireA.envie
-  const { evenement } = groupe
-  const missionA: Mission = {
-    de: paireA.de,
-    pour: ins.nom,
-    ...evenement,
-    ...(idee && { envie: idee }),
-    changee: true,
-  }
-  const missionNouveau: Mission = {
-    de: ins.nom,
-    pour: nouvellePaire.pour,
-    ...evenement,
-    ...(ancienneEnvie && { envie: ancienneEnvie }),
-  }
+  const { missionA, missionNouveau } = missionsDeLAjout(paireA, ins.nom, groupe.evenement, idee)
 
   let lienA = paireA.lien
   let lienNouveau: string

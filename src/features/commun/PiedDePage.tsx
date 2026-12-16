@@ -58,6 +58,10 @@ export function PiedDePage({
           </a>
           {pied.fin}
         </p>
+        <nav className="pied-legal" aria-label={pied.menuAutres}>
+          <a href="#assistant-ia">{pied.assistant}</a>
+          <a href="#bots">{pied.bots}</a>
+        </nav>
         <nav className="pied-legal" aria-label={pied.menuLegal}>
           <a href="#mentions-legales">{pied.mentions}</a>
           <a href="#confidentialite">{pied.confidentialite}</a>

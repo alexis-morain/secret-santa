@@ -2,7 +2,7 @@ import { env, exports } from 'cloudflare:workers'
 import { runInDurableObject } from 'cloudflare:test'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { dechiffrerMissionCourte } from '../../src/crypto/lienChiffre'
-import { lireFragmentCourt } from '../../src/features/commun/liensCourts'
+import { fragmentCourt, lireFragmentCourt } from '../../src/features/commun/liensCourts'
 
 /**
  * Le MCP public de bout en bout, dans le vrai runtime : protocole (initialize, tools/list,
@@ -68,7 +68,7 @@ async function ouvrir(lien: string) {
 }
 
 describe('protocole', () => {
-  it('initialize puis tools/list : quatre outils bien annotés', async () => {
+  it('initialize puis tools/list : cinq outils bien annotés', async () => {
     const init = await rpc('initialize', {
       protocolVersion: '2025-06-18',
       capabilities: {},
@@ -83,6 +83,7 @@ describe('protocole', () => {
       annotations: Record<string, boolean>
     }[]
     expect(outils.map((o) => o.name).sort()).toEqual([
+      'add_to_draw',
       'check_draw',
       'create_draw',
       'create_group',
@@ -92,6 +93,17 @@ describe('protocole', () => {
     expect(par.check_draw).toMatchObject({ readOnlyHint: true, destructiveHint: false })
     expect(par.create_draw).toMatchObject({ readOnlyHint: false, destructiveHint: false })
     expect(par.delete_draw).toMatchObject({ destructiveHint: true, idempotentHint: true })
+    // Changer la cible d'un lien déjà envoyé n'est pas un simple ajout : le client peut demander confirmation.
+    expect(par.add_to_draw).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+    })
+  })
+
+  it('aucun schéma ne demande prefixItems (JSON Schema 2020-12 mal lu par certains clients)', async () => {
+    const liste = await rpc('tools/list', {})
+    expect(JSON.stringify(liste.json.result.tools)).not.toContain('prefixItems')
   })
 
   it('GET et DELETE : 405, pas de flux ni de session', async () => {
@@ -199,13 +211,21 @@ describe('check_draw', () => {
     expect(sans.resultat.structuredContent.raison).toContain('Zélie')
   })
 
-  it("les couples s'excluent dans les deux sens", async () => {
+  it("les couples s'excluent dans les deux sens, sous la forme {a, b} comme l'ancienne [a, b]", async () => {
     // Trois personnes dont deux en couple : impossible, car le troisième ne peut pas offrir aux deux.
-    const r = await appeler('check_draw', {
-      participants: ['Zélie', 'Ysolde', 'Corentin'],
-      couples: [['Zélie', 'Ysolde']],
-    })
-    expect(r.resultat.structuredContent.possible).toBe(false)
+    for (const couple of [{ a: 'Zélie', b: 'Ysolde' }, ['Zélie', 'Ysolde']]) {
+      const r = await appeler('check_draw', {
+        participants: ['Zélie', 'Ysolde', 'Corentin'],
+        couples: [couple],
+      })
+      expect(r.resultat.isError).toBeUndefined()
+      expect(r.resultat.structuredContent.possible).toBe(false)
+    }
+    // Un couple à trois, ou à une personne, n'est pas un couple.
+    for (const couple of [['Zélie', 'Ysolde', 'Corentin'], ['Zélie'], { a: 'Zélie' }]) {
+      const r = await appeler('check_draw', { participants: PRENOMS, couples: [couple] })
+      expect(r.resultat?.isError ?? r.json.error).toBeTruthy()
+    }
   })
 
   it('doublon (casse comprise), nom inconnu, vide, trop de monde', async () => {
@@ -289,6 +309,82 @@ describe('create_draw', () => {
     const mauvaise = await appeler('create_draw', { participants: PRENOMS, date: '2020-01-01' })
     expect(mauvaise.resultat.isError).toBe(true)
     expect(mauvaise.resultat.content[0]?.text).toContain('Date')
+  })
+
+  it("l'effacement se dit « 30 jours après la fin de l'événement », avec la date exacte", async () => {
+    // Échange le 19 : effacé le 19 du mois suivant (fin du jour de l'événement + 30 jours).
+    const dans = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10)
+    const efface = new Date(Date.parse(`${dans}T00:00:00Z`) + 31 * 86_400_000)
+      .toISOString()
+      .slice(0, 10)
+    const fr = await appeler('create_draw', { participants: PRENOMS, date: dans })
+    expect(fr.resultat.content[0]?.text).toContain(efface)
+    expect(fr.resultat.content[0]?.text).toContain("30 jours après la fin de l'événement")
+    const en = await appeler('create_draw', { participants: PRENOMS, date: dans, langue: 'en' })
+    expect(en.resultat.content[0]?.text).toContain('30 days after the end of the event')
+    const sans = await appeler('create_draw', { participants: PRENOMS })
+    expect(sans.resultat.content[0]?.text).toContain('90 jours après sa création')
+    const liste = await rpc('tools/list', {})
+    const outils = liste.json.result.tools as { name: string; description: string }[]
+    expect(outils.find((o) => o.name === 'delete_draw')?.description).toMatch(
+      /30 days after the end of the event/,
+    )
+  })
+
+  it('idees : chaque clé doit être un participant, sinon refus clair et rien de publié', async () => {
+    const publies = vi.spyOn(env.TIRAGES, 'getByName')
+    const inconnu = await appeler('create_draw', {
+      participants: PRENOMS,
+      idees: { Gaspard: 'un livre' },
+    })
+    expect(inconnu.resultat.isError).toBe(true)
+    expect(inconnu.resultat.content[0]?.text).toContain('Gaspard')
+    expect(inconnu.resultat.content[0]?.text).toContain('idees')
+    // Deux idées pour la même personne (casse près) : ambigu, refusé.
+    const deux = await appeler('create_draw', {
+      participants: PRENOMS,
+      idees: { Ysolde: 'un livre', ysolde: 'un disque' },
+    })
+    expect(deux.resultat.isError).toBe(true)
+    expect(deux.resultat.content[0]?.text).toContain('Ysolde')
+    expect(publies).not.toHaveBeenCalled()
+    // La casse et les espaces d'une clé ne comptent pas.
+    const ok = await appeler('create_draw', {
+      participants: PRENOMS,
+      idees: { ' ysolde ': 'un livre' },
+      montrer_paires: true,
+    })
+    expect(ok.resultat.isError).toBeUndefined()
+    const liste = await rpc('tools/list', {})
+    const outils = liste.json.result.tools as { name: string; inputSchema: any }[] // eslint-disable-line @typescript-eslint/no-explicit-any
+    const schema = outils.find((o) => o.name === 'create_draw')?.inputSchema
+    expect(schema.properties.idees.description).toMatch(/participants/)
+    expect(schema.properties.idees.description).toMatch(/refused|rejected|error/i)
+  })
+
+  it("le texte de l'organisateur et la consigne au modèle sont deux blocs séparés", async () => {
+    const r = await appeler('create_draw', { participants: PRENOMS })
+    const [organisateur, consigne] = r.resultat.content as {
+      text: string
+      annotations?: { audience?: string[] }
+    }[]
+    const { id, jetonSuppression, liens } = r.resultat.structuredContent
+    // Lisible par l'organisateur : la liste d'abord, puis l'id, le jeton et la date d'effacement.
+    expect(organisateur?.text).toMatch(/^Tirage fait/)
+    for (const { lien } of liens) expect(organisateur?.text).toContain(lien)
+    expect(organisateur?.text).toContain(id)
+    expect(organisateur?.text).toContain(jetonSuppression)
+    expect(organisateur?.text).not.toMatch(/ne les ouvre pas|n'ouvre pas|assistant/i)
+    expect(organisateur?.text.indexOf(liens[0].lien)).toBeLessThan(
+      organisateur?.text.indexOf(jetonSuppression) ?? 0,
+    )
+    // La consigne : courte, pour le modèle seul.
+    expect(consigne?.annotations?.audience).toEqual(['assistant'])
+    expect(consigne?.text.length).toBeLessThan(300)
+    expect(consigne?.text).toMatch(/n'ouvre aucun lien/i)
+    const en = await appeler('create_draw', { participants: PRENOMS, langue: 'en' })
+    expect(en.resultat.content[0]?.text).toMatch(/^Draw done/)
+    expect(en.resultat.content[1]?.text).toMatch(/do not open/i)
   })
 
   it('entrées invalides ou tirage impossible : une erreur, et rien de publié', async () => {
@@ -397,10 +493,8 @@ describe('consignes au modèle', () => {
     expect(d.create_draw).toMatch(/takes part|participates/i)
     expect(d.create_group).toMatch(/prefer/i)
     expect(d.create_group).toMatch(/nobody.*pairs|no one.*pairs/i)
-    const r = await appeler('create_draw', { participants: PRENOMS })
-    expect(r.resultat.content[0]?.text).toMatch(/ne les ouvre pas/i)
-    const en = await appeler('create_draw', { participants: PRENOMS, langue: 'en' })
-    expect(en.resultat.content[0]?.text).toMatch(/do not open/i)
+    expect(d.add_to_draw).toMatch(/never open/i)
+    expect(d.add_to_draw).toMatch(/same address/i)
   })
 })
 
@@ -433,6 +527,183 @@ describe('delete_draw', () => {
   it('refuse un identifiant ou un jeton mal formés', async () => {
     const r = await appeler('delete_draw', { id: 'court', jeton: 'x' })
     expect(r.resultat?.isError ?? r.json.error).toBeTruthy()
+  })
+})
+
+describe('add_to_draw', () => {
+  /** Un tirage de quatre, avec ses missions lues comme le site : par prénom, le lien et la cible. */
+  async function tirage(args: Record<string, unknown> = {}) {
+    const c = await appeler('create_draw', { participants: PRENOMS, lieu: 'Chez Zélie', ...args })
+    const s = c.resultat.structuredContent as {
+      id: string
+      jetonSuppression: string
+      liens: { participant: string; lien: string }[]
+    }
+    const cibles = new Map<string, string>()
+    for (const { participant, lien } of s.liens) {
+      cibles.set(participant, (await ouvrir(lien))?.pour ?? '')
+    }
+    return { ...s, cibles, tous: s.liens.map((l) => l.lien) }
+  }
+  const lienDe = (t: Awaited<ReturnType<typeof tirage>>, nom: string) =>
+    t.liens.find((l) => l.participant === nom)?.lien ?? ''
+
+  it('A choisi : le nouveau offre à l’ancienne cible de A, A au nouveau, même adresse pour A', async () => {
+    const t = await tirage({ idees: { Ysolde: 'un livre' } })
+    const ancienne = t.cibles.get('Zélie')!
+    const r = await appeler('add_to_draw', {
+      id: t.id,
+      jeton: t.jetonSuppression,
+      liens: t.tous,
+      nouveau: 'Gaspard',
+      donneur: 'zélie',
+      idee: 'des chaussettes',
+    })
+    expect(r.resultat.isError).toBeUndefined()
+    const s = r.resultat.structuredContent
+    expect(s).toMatchObject({ participant: 'Gaspard', donneur: 'Zélie' })
+    expect(s.lien).toMatch(/^https:\/\/alexis\.morain\.fr\/secretsanta\/#2\./)
+    expect(lireFragmentCourt(new URL(s.lien).hash.slice(1))?.id).toBe(t.id)
+
+    const nouveau = await ouvrir(s.lien)
+    expect(nouveau).toMatchObject({ de: 'Gaspard', pour: ancienne, lieu: 'Chez Zélie' })
+    // L'idée que Zélie avait pour sa cible suit la cible.
+    if (ancienne === 'Ysolde') expect(nouveau?.envie).toBe('un livre')
+    const a = await ouvrir(lienDe(t, 'Zélie'))
+    expect(a).toMatchObject({
+      de: 'Zélie',
+      pour: 'Gaspard',
+      envie: 'des chaussettes',
+      changee: true,
+    })
+    for (const nom of PRENOMS.filter((n) => n !== 'Zélie')) {
+      expect((await ouvrir(lienDe(t, nom)))?.pour).toBe(t.cibles.get(nom))
+    }
+    // Aucune paire dans la réponse : ni flèche, ni l'ancienne cible de Zélie.
+    const texte = r.resultat.content.map((c) => c.text).join('\n')
+    expect(texte).not.toContain('→')
+    expect(texte).not.toContain(ancienne)
+    expect(JSON.stringify(s)).not.toContain(ancienne)
+    expect(texte).toContain(s.lien)
+    expect(texte).toMatch(/même adresse/)
+  })
+
+  it('au hasard : un seul des liens donnés change de cible, et la réponse ne le nomme pas', async () => {
+    const t = await tirage()
+    const r = await appeler('add_to_draw', {
+      id: t.id,
+      jeton: t.jetonSuppression,
+      liens: t.tous,
+      nouveau: 'Gaspard',
+      langue: 'en',
+    })
+    expect(r.resultat.isError).toBeUndefined()
+    expect(r.resultat.structuredContent.donneur).toBeUndefined()
+    const changes: string[] = []
+    for (const nom of PRENOMS) {
+      const m = await ouvrir(lienDe(t, nom))
+      if (m?.pour === 'Gaspard') changes.push(nom)
+      else expect(m?.pour).toBe(t.cibles.get(nom))
+    }
+    expect(changes).toHaveLength(1)
+    const texte = r.resultat.content.map((c) => c.text).join('\n')
+    expect(texte).not.toContain(changes[0])
+    expect(texte).toMatch(/same address/)
+    // Le nouveau lien est en anglais, et il s'ouvre.
+    expect(r.resultat.structuredContent.lien).toMatch(/\/secretsanta\/en\/#2\./)
+    expect((await ouvrir(r.resultat.structuredContent.lien))?.de).toBe('Gaspard')
+  })
+
+  it('on peut ajouter encore après un ajout (le lien du nouveau compte parmi les liens)', async () => {
+    const t = await tirage()
+    const un = await appeler('add_to_draw', {
+      id: t.id,
+      jeton: t.jetonSuppression,
+      liens: t.tous,
+      nouveau: 'Gaspard',
+      donneur: 'Ysolde',
+    })
+    const deux = await appeler('add_to_draw', {
+      id: t.id,
+      jeton: t.jetonSuppression,
+      liens: [...t.tous, un.resultat.structuredContent.lien],
+      nouveau: 'Hortense',
+      donneur: 'Gaspard',
+    })
+    expect(deux.resultat.isError).toBeUndefined()
+    expect((await ouvrir(un.resultat.structuredContent.lien))?.pour).toBe('Hortense')
+  })
+
+  it('refus clairs, et rien ne change', async () => {
+    const t = await tirage()
+    const autre = await tirage()
+    const base = { id: t.id, jeton: t.jetonSuppression, liens: t.tous }
+    const cas: [Record<string, unknown>, RegExp][] = [
+      // Déjà dans le tirage, casse et espaces près.
+      [{ ...base, nouveau: ' corentin ' }, /Corentin/],
+      [{ ...base, nouveau: 'Gaspard', donneur: 'Inconnu' }, /Inconnu/],
+      // Le donneur doit être parmi les liens donnés.
+      [{ ...base, liens: [lienDe(t, 'Ysolde')], nouveau: 'Gaspard', donneur: 'Zélie' }, /Zélie/],
+      [{ ...base, jeton: 'A'.repeat(43), nouveau: 'Gaspard' }, /[Jj]eton/],
+      [{ ...base, liens: [lienDe(autre, 'Zélie')], nouveau: 'Gaspard' }, /autre tirage/],
+      [{ ...base, liens: ['https://exemple.test/'], nouveau: 'Gaspard' }, /lien/i],
+      [{ ...base, nouveau: '  ' }, /vide/],
+    ]
+    for (const [args, message] of cas) {
+      const r = await appeler('add_to_draw', args)
+      expect(r.resultat.isError).toBe(true)
+      expect(r.resultat.content[0]?.text).toMatch(message)
+    }
+    // Bonne forme, mauvaise clé : refus, sans redire le lien (sa clé n'a pas à repasser).
+    const court = lireFragmentCourt(new URL(lienDe(t, 'Zélie')).hash.slice(1))!
+    const faux = `https://alexis.morain.fr/secretsanta/#${fragmentCourt({ ...court, cle: 'A'.repeat(22) })}`
+    const r = await appeler('add_to_draw', { ...base, liens: [faux], nouveau: 'Gaspard' })
+    expect(r.resultat.isError).toBe(true)
+    expect(r.resultat.content[0]?.text).not.toContain(faux)
+    for (const nom of PRENOMS) {
+      expect((await ouvrir(lienDe(t, nom)))?.pour).toBe(t.cibles.get(nom))
+    }
+  })
+
+  it('un tirage effacé : refus qui le dit', async () => {
+    const t = await tirage()
+    await appeler('delete_draw', { id: t.id, jeton: t.jetonSuppression })
+    const r = await appeler('add_to_draw', {
+      id: t.id,
+      jeton: t.jetonSuppression,
+      liens: t.tous,
+      nouveau: 'Gaspard',
+    })
+    expect(r.resultat.isError).toBe(true)
+    expect(r.resultat.content[0]?.text).toMatch(/effacé/)
+  })
+
+  it('le Durable Object ne garde toujours que des textes chiffrés, et aucun journal ne voit un prénom', async () => {
+    const espions = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation(() => undefined),
+    )
+    const t = await tirage()
+    await appeler('add_to_draw', {
+      id: t.id,
+      jeton: t.jetonSuppression,
+      liens: t.tous,
+      nouveau: 'Gaspard',
+      donneur: 'Zélie',
+      idee: 'un disque de Gustave',
+    })
+    // Un refus (doublon) non plus ne journalise rien.
+    await appeler('add_to_draw', {
+      id: t.id,
+      jeton: t.jetonSuppression,
+      liens: t.tous,
+      nouveau: 'Zélie',
+    })
+    const base = await runInDurableObject(env.TIRAGES.getByName(t.id), (_i, etat) =>
+      JSON.stringify(etat.storage.sql.exec('SELECT * FROM missions').toArray()),
+    )
+    for (const mot of [...PRENOMS, 'Gaspard', 'Gustave']) expect(base).not.toContain(mot)
+    const journal = JSON.stringify(espions.flatMap((e) => e.mock.calls))
+    for (const mot of [...PRENOMS, 'Gaspard']) expect(journal).not.toContain(mot)
   })
 })
 

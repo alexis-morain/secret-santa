@@ -9,6 +9,8 @@ module.exports = {
         // Écrans du mode inscription qui ne demandent pas de serveur pour s'afficher.
         'http://localhost/secretsanta/#inscription',
         `http://localhost/secretsanta/#g.${'A'.repeat(22)}.${'B'.repeat(43)}`,
+        // Page « Avec un assistant IA » (chargée à la demande).
+        'http://localhost/secretsanta/#assistant-ia',
       ],
       numberOfRuns: 5,
       settings: { chromeFlags: '--no-sandbox --headless=new --disable-dev-shm-usage' },

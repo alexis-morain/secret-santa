@@ -1487,3 +1487,21 @@ button:disabled {
   gap: 1.5rem;
   max-width: 48rem;
 }
+
+/* --- Page « Avec un assistant IA » : même gabarit que celle des bots --- */
+.assistant-ia h1:focus {
+  outline: none;
+}
+.assistant-ia h3 {
+  margin-top: 1.75rem;
+}
+.assistant-ia .lien-invitation {
+  margin-bottom: 0.5rem;
+}
+.assistant-ia .bloc p {
+  max-width: 65ch;
+}
+.assistant-ia .bloc p + p,
+.assistant-ia h3 + p {
+  margin-top: 0.75rem;
+}

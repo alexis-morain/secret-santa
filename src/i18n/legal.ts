@@ -3,6 +3,8 @@
  * Les liens s'écrivent [texte](adresse), l'adresse pouvant être une ancre (#confidentialite).
  * Chaque affirmation est vérifiée dans le code ou docs/protocole.md : les changer sans les relire est une faute.
  */
+import { typographie } from './typographie'
+
 export type Bloc = string | readonly string[]
 
 export interface SectionLegale {
@@ -21,12 +23,6 @@ export interface Legal {
   mentions: PageLegaleTextes
   confidentialite: PageLegaleTextes
 }
-
-const N = ' '
-
-/** Espaces insécables du français : avant « : ; ? ! » et après « « ». */
-const typographie = (texte: string) =>
-  texte.replace(/ ([:;?!»])/g, `${N}$1`).replace(/« /g, `«${N}`)
 
 const typer = (page: PageLegaleTextes): PageLegaleTextes => ({
   ...page,
@@ -78,7 +74,7 @@ export const legalFr: Legal = {
   }),
   confidentialite: typer({
     titre: 'Confidentialité',
-    maj: 'Mise à jour le 15 décembre 2026.',
+    maj: 'Mise à jour le 16 décembre 2026.',
     sections: [
       {
         titre: 'En bref',
@@ -94,7 +90,7 @@ export const legalFr: Legal = {
         blocs: [
           'Quand tu lances un tirage, chaque mission est chiffrée dans ton navigateur, avec une clé neuve par lien. Les textes sont remplis à taille fixe et publiés dans un ordre mélangé : leur taille et leur rang ne disent rien des prénoms. Le serveur garde ces textes chiffrés. La clé reste dans la partie du lien après le #, que le navigateur n’envoie jamais.',
           'Avec le site, le serveur ne reçoit jamais les prénoms, les clés ni les paires (le MCP et les bots font exception, voir plus bas). Il voit le nombre de liens, l’heure de création et la date d’effacement.',
-          'Le tirage est effacé 30 jours après le jour de l’événement, ou 90 jours après sa création si tu n’as pas mis de date. Refaire le tirage ou « Effacer ce groupe » l’efface tout de suite, ou à la date prévue si le serveur ne répond pas.',
+          'Le tirage est effacé 30 jours après la fin de l’événement, ou 90 jours après sa création si tu n’as pas mis de date. Refaire le tirage ou « Effacer ce groupe » l’efface tout de suite, ou à la date prévue si le serveur ne répond pas.',
           'Si le serveur ne répond pas, l’appli te donne des liens longs à la place.',
         ],
       },
@@ -103,7 +99,7 @@ export const legalFr: Legal = {
         blocs: [
           'Dans ce mode, chacun s’inscrit depuis un lien d’invitation. Les prénoms, les idées de cadeau, les infos de l’événement et les messages sont chiffrés dans ton navigateur, avec une clé qui reste dans le lien d’invitation, après le #, que le navigateur n’envoie jamais. Le serveur garde ces textes chiffrés.',
           'Le serveur voit en clair la date de l’événement (pour programmer l’effacement), le nombre d’inscrits, les horaires, des identifiants anonymes et qui offre à qui sous la forme de ces identifiants, jamais les prénoms. Des jetons d’accès, il ne garde que l’empreinte (SHA-256).',
-          'Le groupe est effacé 30 jours après le jour de l’événement, ou 90 jours après sa création si l’organisateur n’a pas mis de date. L’organisateur peut l’effacer tout de suite, et un inscrit peut se désinscrire tant que le tirage n’est pas fait.',
+          'Le groupe est effacé 30 jours après la fin de l’événement, ou 90 jours après sa création si l’organisateur n’a pas mis de date. L’organisateur peut l’effacer tout de suite, et un inscrit peut se désinscrire tant que le tirage n’est pas fait.',
           'Ton navigateur garde les liens et les clés de tes groupes dans le stockage local, jusqu’à la date d’effacement du groupe, ou jusqu’à ce que le serveur ne te reconnaisse plus. L’organisateur n’a aucun moyen de récupérer son lien d’organisateur s’il le perd.',
         ],
       },
@@ -126,8 +122,8 @@ export const legalFr: Legal = {
       {
         titre: 'Assistants IA (MCP)',
         blocs: [
-          'Le site propose aussi un serveur MCP public, pour faire un tirage depuis un assistant IA (Claude, ChatGPT, Claude Code…). Là aussi, la protection diffère de celle du site : il n’y a pas de navigateur pour chiffrer, donc le serveur reçoit en clair les prénoms, les exclusions, le lieu, le budget, les notes et les idées de cadeau, le temps de l’appel. Il tire, chiffre chaque mission avec une clé neuve, publie seulement les textes chiffrés (comme le fait le site pour les liens courts), renvoie les liens, puis oublie le reste. Aucun prénom n’est écrit sur le serveur ni dans les journaux, et les paires ne sont rendues que si l’assistant les demande.',
-          'L’assistant que tu utilises et son fournisseur voient en revanche les prénoms et les liens, donc peuvent ouvrir les liens : c’est le même niveau de confiance que l’organisateur qui prépare les liens à la main. Leurs règles sont les leurs ; consulte leur politique de confidentialité. Comme pour les liens courts, le tirage est effacé 30 jours après le jour de l’événement, ou 90 jours après la création sans date, ou tout de suite sur demande (outil de suppression). La limitation du débit repose sur l’adresse IP de l’appelant, sans la garder.',
+          'Le site propose aussi un serveur MCP public, pour faire un tirage depuis un assistant IA (Claude, ChatGPT, Claude Code…). Là aussi, la protection diffère de celle du site : il n’y a pas de navigateur pour chiffrer, donc le serveur reçoit en clair les prénoms, les exclusions, le lieu, le budget, les notes et les idées de cadeau, le temps de l’appel. Il tire, chiffre chaque mission avec une clé neuve, publie seulement les textes chiffrés (comme le fait le site pour les liens courts), renvoie les liens, puis oublie le reste. Aucun prénom n’est écrit sur le serveur ni dans les journaux, et les paires ne sont rendues que si l’assistant les demande. Pour ajouter quelqu’un après le tirage, l’assistant renvoie les liens du tirage : le serveur les déchiffre le temps de l’appel, change la mission de la personne qui cède sa cible, chiffre celle du nouveau et oublie le reste.',
+          'L’assistant que tu utilises et son fournisseur voient en revanche les prénoms et les liens, donc peuvent ouvrir les liens : c’est le même niveau de confiance que l’organisateur qui prépare les liens à la main. Leurs règles sont les leurs ; consulte leur politique de confidentialité. Pour que personne ne voie les paires, pas même l’assistant, demande-lui plutôt un groupe « chacun s’inscrit » : il le crée sans aucun prénom. Le tirage est effacé 30 jours après la fin de l’événement, ou 90 jours après sa création sans date, ou tout de suite sur demande (outil de suppression). La limitation du débit repose sur l’adresse IP de l’appelant, sans la garder. Comment brancher un assistant : [Avec un assistant IA](#assistant-ia).',
         ],
       },
       {
@@ -223,7 +219,7 @@ export const legalEn: Legal = {
   },
   confidentialite: {
     titre: 'Privacy',
-    maj: 'Updated 15 December 2026.',
+    maj: 'Updated 16 December 2026.',
     sections: [
       {
         titre: 'In short',
@@ -239,7 +235,7 @@ export const legalEn: Legal = {
         blocs: [
           'When you draw names, each assignment is encrypted in your browser, with a new key for each link. The texts are padded to a fixed size and published in a shuffled order, so their size and position say nothing about the names. The server keeps these encrypted texts. The key stays in the part of the link after the #, which the browser never sends.',
           'With the website, the server never receives the names, the keys or the pairs (the MCP and the bots are the exceptions, see below). It can see the number of links, the time they were created and the date they will be deleted.',
-          'The draw is deleted 30 days after the day of the event, or 90 days after it was created if you set no date. Drawing again or ‘Delete this group’ deletes it straight away, or on the scheduled date if the server doesn’t answer.',
+          'The draw is deleted 30 days after the end of the event, or 90 days after it was created if you set no date. Drawing again or ‘Delete this group’ deletes it straight away, or on the scheduled date if the server doesn’t answer.',
           'If the server doesn’t answer, the app gives you long links instead.',
         ],
       },
@@ -248,7 +244,7 @@ export const legalEn: Legal = {
         blocs: [
           'In this mode, everyone signs up from an invitation link. Names, gift ideas, event details and messages are encrypted in your browser, with a key that stays in the invitation link, after the #, which the browser never sends. The server keeps these encrypted texts.',
           'The server sees in clear the event date (to schedule deletion), the number of sign-ups, the times, anonymous identifiers and who gives to whom in the form of those identifiers, never the names. Of the access tokens it only keeps the fingerprint (SHA-256).',
-          'The group is deleted 30 days after the day of the event, or 90 days after it was created if the organiser set no date. The organiser can delete it straight away, and someone who signed up can leave until the draw is done.',
+          'The group is deleted 30 days after the end of the event, or 90 days after it was created if the organiser set no date. The organiser can delete it straight away, and someone who signed up can leave until the draw is done.',
           'Your browser keeps the links and keys of your groups in local storage, until the group’s deletion date or until the server no longer recognises you. The organiser has no way to recover their organiser link if they lose it.',
         ],
       },
@@ -271,8 +267,8 @@ export const legalEn: Legal = {
       {
         titre: 'AI assistants (MCP)',
         blocs: [
-          'The site also offers a public MCP server, to run a draw from an AI assistant (Claude, ChatGPT, Claude Code…). Here too the protection differs from the website: there is no browser to encrypt, so the server receives first names, exclusions, place, budget, notes and gift ideas in clear, for the time of the call. It draws, encrypts each assignment with a fresh key, publishes only the encrypted texts (as the website does for short links), returns the links, then forgets the rest. No first name is written to the server or to the logs, and the pairs are only returned if the assistant asks for them.',
-          'The assistant you use and its provider, however, see the first names and the links, so they can open the links: this is the same level of trust as an organiser preparing the links by hand. Their rules are their own; see their privacy policy. As with short links, the draw is deleted 30 days after the day of the event, or 90 days after creation with no date, or right away on request (the delete tool). Rate limiting relies on the caller’s IP address, without keeping it.',
+          'The site also offers a public MCP server, to run a draw from an AI assistant (Claude, ChatGPT, Claude Code…). Here too the protection differs from the website: there is no browser to encrypt, so the server receives first names, exclusions, place, budget, notes and gift ideas in clear, for the time of the call. It draws, encrypts each assignment with a fresh key, publishes only the encrypted texts (as the website does for short links), returns the links, then forgets the rest. No first name is written to the server or to the logs, and the pairs are only returned if the assistant asks for them. To add someone after the draw, the assistant sends the draw’s links back: the server decrypts them for the time of the call, changes the assignment of the person who gives up their recipient, encrypts the newcomer’s and forgets the rest.',
+          'The assistant you use and its provider, however, see the first names and the links, so they can open the links: this is the same level of trust as an organiser preparing the links by hand. Their rules are their own; see their privacy policy. So that nobody sees the pairs, not even the assistant, ask it for an ‘everyone signs up’ group instead: it creates the group without any name. The draw is deleted 30 days after the end of the event, or 90 days after creation with no date, or right away on request (the delete tool). Rate limiting relies on the caller’s IP address, without keeping it. How to connect an assistant: [With an AI assistant](#assistant-ia).',
         ],
       },
       {

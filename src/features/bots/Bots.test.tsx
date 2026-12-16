@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { ContexteTextes } from '../../i18n/contexte'
 import { en } from '../../i18n/textes'
 import { Explication } from '../groupe/Explication'
@@ -31,7 +31,10 @@ describe('page « Avec Telegram ou Discord »', () => {
     config({ telegram: 'SantaTestBot', discord: null })
     render(<Bots />)
     await screen.findByRole('link', { name: /Ajouter sur Telegram/ })
-    expect(screen.queryByRole('link', { name: /Discord/ })).not.toBeInTheDocument()
+    // Le pied de page mène aussi à cette page (« Avec Telegram ou Discord ») : on regarde la page seule.
+    expect(
+      within(screen.getByRole('main')).queryByRole('link', { name: /Discord/ }),
+    ).not.toBeInTheDocument()
   })
 
   it('aucun bot (variables vides) ou serveur sans réponse : pas de lien, message neutre', async () => {

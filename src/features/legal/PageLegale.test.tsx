@@ -63,7 +63,7 @@ describe('confidentialité', () => {
       await screen.findByRole('heading', { level: 1, name: 'Confidentialité' }),
     ).toBeInTheDocument()
     const page = screen.getByRole('article')
-    expect(page).toHaveTextContent('Mise à jour le 15 décembre 2026')
+    expect(page).toHaveTextContent('Mise à jour le 16 décembre 2026')
     expect(page).toHaveTextContent('aucune mesure d’audience de notre part')
     expect(page).toHaveTextContent('strictement nécessaire')
     expect(page).toHaveTextContent('article 82')
@@ -121,7 +121,7 @@ describe('confidentialité', () => {
     ouvrir('/secretsanta/en/#confidentialite')
     expect(await screen.findByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument()
     const page = screen.getByRole('article')
-    expect(page).toHaveTextContent('Updated 15 December 2026')
+    expect(page).toHaveTextContent('Updated 16 December 2026')
     expect(page).toHaveTextContent('no cookies')
     expect(page).toHaveTextContent('no analytics of our own')
     expect(page).toHaveTextContent('strictly necessary')

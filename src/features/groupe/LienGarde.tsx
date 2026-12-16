@@ -1,5 +1,6 @@
-import { useState } from 'react'
 import { useTextes } from '../../i18n/contexte'
+import { RetourCopie } from '../commun/RetourCopie'
+import { useCopie } from '../commun/useCopie'
 import { Bouton, Papier } from '../commun/ui'
 import { tronquer } from './tronquer'
 
@@ -10,17 +11,9 @@ import { tronquer } from './tronquer'
 export function LienGarde({ lien, message }: { lien: string; message: string }) {
   const textes = useTextes()
   const t = textes.groupe
-  const [etat, setEtat] = useState<'rien' | 'copie' | 'echec'>('rien')
+  const { etat, copier } = useCopie(lien)
   const partageNatif = typeof navigator.share === 'function'
 
-  const copier = async () => {
-    try {
-      await navigator.clipboard.writeText(lien)
-      setEtat('copie')
-    } catch {
-      setEtat('echec')
-    }
-  }
   const partager = async () => {
     try {
       await navigator.share({ title: textes.partage.titre, text: `${message}\n${lien}` })
@@ -44,15 +37,11 @@ export function LienGarde({ lien, message }: { lien: string; message: string }) 
           {t.copier}
         </Bouton>
       </div>
-      <p className="retour-copie" role="status">
-        {etat === 'copie' ? t.copie : ''}
-      </p>
-      {etat === 'echec' && (
-        <label className="retour-copie">
-          {t.copieImpossible}
-          <input readOnly value={lien} onFocus={(e) => e.target.select()} />
-        </label>
-      )}
+      <RetourCopie
+        etat={etat}
+        valeur={lien}
+        textes={{ copie: t.copie, impossible: t.copieImpossible }}
+      />
     </>
   )
 }

@@ -1,4 +1,8 @@
-import { chiffrerMissionCourte } from '../../src/crypto/lienChiffre'
+import {
+  chiffrerMissionCourte,
+  dechiffrerMissionCourte,
+  rechiffrerMissionCourte,
+} from '../../src/crypto/lienChiffre'
 import {
   chiffrerChamp,
   empreinteJeton,
@@ -7,12 +11,18 @@ import {
   genererJeton,
 } from '../../src/crypto/groupe'
 import { versBase64Url } from '../../src/crypto/base64url'
+import { missionsDeLAjout } from '../../src/domain/ajoutTardif'
 import { nettoyerEnvie } from '../../src/domain/envies'
 import type { Evenement, Mission } from '../../src/domain/evenement'
 import { hasardCrypto, melanger } from '../../src/domain/hasard'
 import { cleNom, nettoyerNom } from '../../src/domain/noms'
 import { tirer, verifierFaisable, type Exclusion } from '../../src/domain/tirage'
-import { echeanceServeur, fragmentCourt } from '../../src/features/commun/liensCourts'
+import {
+  echeanceServeur,
+  fragmentCourt,
+  lireFragmentCourt,
+  type LienCourt,
+} from '../../src/features/commun/liensCourts'
 import { ErreurHttp, BORNES, dateEvenement } from '../validation'
 import { textesDe, type Langue } from './textes'
 
@@ -38,9 +48,12 @@ export class ErreurOutil extends Error {}
 export interface EntreesDonnees {
   participants: readonly string[]
   exclusions?: readonly Exclusion[] | undefined
-  /** Chaque couple s'exclut dans les deux sens. */
-  couples?: readonly (readonly [string, string])[] | undefined
+  /** Chaque couple s'exclut dans les deux sens. `{ a, b }`, ou l'ancienne forme `[a, b]`. */
+  couples?: readonly Couple[] | undefined
 }
+
+/** La forme publiée est `{ a, b }` ; `[a, b]` (première version du MCP) reste acceptée. */
+export type Couple = { a: string; b: string } | readonly string[]
 
 export interface EntreesEvenement {
   date?: string | undefined
@@ -69,6 +82,8 @@ export interface SortieTirage {
   jetonSuppression: string
   /** AAAA-MM-JJ : le serveur efface le tirage ce jour-là au plus tard. */
   effacementLe: string
+  /** Vrai si l'effacement suit la date de l'événement (sinon, la création). */
+  avecDate: boolean
 }
 
 /** Adresse d'un lien de participant ou d'organisateur sur le site, dans la langue demandée. */
@@ -103,7 +118,10 @@ function reglesDe(entrees: EntreesDonnees, noms: readonly string[], langue: Lang
     sansSoi(x, y)
     regles.push({ de: x, pour: y })
   }
-  for (const [a, b] of entrees.couples ?? []) {
+  for (const couple of entrees.couples ?? []) {
+    const [a, b] = 'a' in couple ? [couple.a, couple.b] : couple
+    // Le schéma garantit deux prénoms ; on ne s'y fie pas pour autant.
+    if (a === undefined || b === undefined) throw new ErreurOutil(textesDe(langue).prenomVide)
     const [x, y] = [trouver(a), trouver(b)]
     sansSoi(x, y)
     regles.push({ de: x, pour: y }, { de: y, pour: x })
@@ -159,9 +177,13 @@ export async function creerTirage(
   const evenement = evenementDe(entrees, maintenant, langue)
 
   const idees = new Map<string, string>()
+  const vus = new Set<string>()
   for (const [nom, texte] of Object.entries(entrees.idees ?? {})) {
+    // Refus plutôt qu'oubli silencieux : une idée mal attribuée finirait chez la mauvaise personne.
     const connu = noms.find((n) => cleNom(n) === cleNom(nom))
-    if (connu === undefined) throw new ErreurOutil(textesDe(langue).inconnu(nom))
+    if (connu === undefined) throw new ErreurOutil(textesDe(langue).ideeInconnue(nettoyerNom(nom)))
+    if (vus.has(connu)) throw new ErreurOutil(textesDe(langue).ideeEnDouble(connu))
+    vus.add(connu)
     const envie = nettoyerEnvie(texte)
     if (envie !== '') idees.set(connu, envie)
   }
@@ -214,6 +236,7 @@ export async function creerTirage(
     effacementLe: new Date(echeanceServeur(date ?? undefined, maintenant))
       .toISOString()
       .slice(0, 10),
+    avecDate: date !== null,
   }
 }
 
@@ -254,6 +277,119 @@ export async function creerGroupe(
     id,
     invitation: adresseSite(env, `g.${id}.${cle}`, langue),
     organisateur: adresseSite(env, `o.${id}.${jeton}.${cle}`, langue),
+  }
+}
+
+export interface EntreesAjout {
+  id: string
+  jeton: string
+  /** Liens de participants de ce tirage : au moins celui du donneur, tous pour le contrôle des doublons. */
+  liens: readonly string[]
+  nouveau: string
+  /** Celui qui cède sa cible au nouveau ; absent : tiré au hasard parmi `liens`. */
+  donneur?: string | undefined
+  /** Idée de cadeau pour le nouveau, lue par son donneur. */
+  idee?: string | undefined
+  langue?: Langue | undefined
+}
+
+export interface SortieAjout {
+  participant: string
+  lien: string
+  /** Seulement s'il a été choisi : au hasard, il n'est jamais nommé. */
+  donneur?: string
+}
+
+/**
+ * Quelqu'un arrive après le tirage : A → B devient A → Nouveau → B, comme sur le site.
+ * Le Durable Object ne connaît aucun prénom : c'est le lien de A qui porte sa clé. Le Worker lit
+ * le texte chiffré de chaque lien donné, le déchiffre le temps de l'appel (prénoms et paires,
+ * comme pour create_draw), rechiffre la mission de A avec la même clé (son adresse ne change pas)
+ * et range celle du nouveau au rang suivant. Le jeton est vérifié par le Durable Object.
+ */
+export async function ajouterAuTirage(env: Env, entrees: EntreesAjout): Promise<SortieAjout> {
+  const langue = entrees.langue ?? 'fr'
+  const t = textesDe(langue)
+  const nom = nettoyerNom(entrees.nouveau)
+  if (nom === '') throw new ErreurOutil(t.prenomVide)
+
+  // Chaque lien, une fois : son rang, sa clé.
+  const courts = new Map<number, LienCourt>()
+  for (const brut of entrees.liens) {
+    let court: LienCourt | null = null
+    try {
+      court = lireFragmentCourt(new URL(brut).hash.slice(1))
+    } catch {
+      court = null
+    }
+    if (court === null) throw new ErreurOutil(t.lienIllisible(brut))
+    if (court.id !== entrees.id) throw new ErreurOutil(t.lienAutreTirage)
+    courts.set(court.rang, court)
+  }
+
+  const tirage = env.TIRAGES.getByName(entrees.id)
+  const lus: { court: LienCourt; mission: Mission }[] = []
+  for (const court of courts.values()) {
+    const r = await tirage.lire(court.rang)
+    if (!r.ok) throw new ErreurOutil(t.tirageEfface)
+    const mission = await dechiffrerMissionCourte(court.cle, r.mission)
+    // Sans redire le lien : il a la bonne forme, et sa clé n'a pas à repasser dans la conversation.
+    if (mission === null) throw new ErreurOutil(t.lienIndechiffrable)
+    lus.push({ court, mission })
+  }
+
+  // Chaque personne est la cible de quelqu'un : avec tous les liens, on connaît tout le monde.
+  const connus = lus.flatMap(({ mission }) => [mission.de ?? '', mission.pour])
+  const existant = connus.find((n) => cleNom(n) === cleNom(nom))
+  if (existant !== undefined) throw new ErreurOutil(t.dejaDansLeTirage(existant))
+
+  // Un donneur vide vaut « au hasard ».
+  const donneurDemande = nettoyerNom(entrees.donneur ?? '')
+  const choisi =
+    donneurDemande === ''
+      ? lus[hasardCrypto(lus.length)]
+      : lus.find(({ mission }) => cleNom(mission.de ?? '') === cleNom(donneurDemande))
+  if (choisi === undefined) {
+    if (donneurDemande !== '') throw new ErreurOutil(t.donneurAbsent(donneurDemande))
+    throw new Error('aucun-lien')
+  }
+
+  const { court: lienA, mission: ancienne } = choisi
+  const evenement: Partial<Evenement> = {}
+  for (const champ of ['date', 'lieu', 'budget', 'notes'] as const) {
+    const valeur = ancienne[champ]
+    if (valeur !== undefined) evenement[champ] = valeur
+  }
+  const { missionA, missionNouveau } = missionsDeLAjout(
+    ancienne,
+    nom,
+    evenement,
+    nettoyerEnvie(entrees.idee ?? ''),
+  )
+  const remplace = await rechiffrerMissionCourte(missionA, lienA.cle)
+  const neuf = await chiffrerMissionCourte(missionNouveau)
+  const r = await tirage.ajouter(
+    await empreinteJeton(entrees.jeton),
+    lienA.rang,
+    remplace,
+    neuf.donnees,
+  )
+  if (!r.ok) {
+    switch (r.code) {
+      case 'jeton':
+        throw new ErreurOutil(t.jetonRefuse)
+      case 'complet':
+        throw new ErreurOutil(t.tirageComplet)
+      case 'introuvable':
+        throw new ErreurOutil(t.tirageEfface)
+      default:
+        throw new Error('ajout-impossible')
+    }
+  }
+  return {
+    participant: nom,
+    lien: adresseSite(env, fragmentCourt({ id: entrees.id, rang: r.rang, cle: neuf.cle }), langue),
+    ...(donneurDemande !== '' && ancienne.de !== undefined && { donneur: ancienne.de }),
   }
 }
 

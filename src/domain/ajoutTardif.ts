@@ -1,3 +1,4 @@
+import type { Evenement, Mission } from './evenement'
 import { cleNom, nettoyerNom } from './noms'
 import type { Paire } from './tirage'
 
@@ -27,4 +28,32 @@ export function insererRetardataire(
   const nouvelle = { de: nom, pour: paireDeA.pour }
   const suite = paires.map((p, i) => (i === rang ? { de: p.de, pour: nom } : { ...p }))
   return { ok: true, nom, paires: [...suite, nouvelle], rang, nouvelle }
+}
+
+/**
+ * Les deux missions d'un ajout A → Nouveau → B, la règle commune au site et au MCP : A offre
+ * désormais au nouveau (avec l'idée donnée pour lui, `changee`), le nouveau offre à B avec l'idée
+ * que A avait pour B. L'événement (date, lieu, budget, notes) est repris tel quel.
+ */
+export function missionsDeLAjout(
+  a: { de?: string | undefined; pour: string; envie?: string | undefined },
+  nouveau: string,
+  evenement: Partial<Evenement>,
+  idee: string,
+): { missionA: Mission; missionNouveau: Mission } {
+  return {
+    missionA: {
+      ...(a.de !== undefined && { de: a.de }),
+      pour: nouveau,
+      ...evenement,
+      ...(idee && { envie: idee }),
+      changee: true,
+    },
+    missionNouveau: {
+      de: nouveau,
+      pour: a.pour,
+      ...evenement,
+      ...(a.envie && { envie: a.envie }),
+    },
+  }
 }

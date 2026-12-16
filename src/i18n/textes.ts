@@ -65,6 +65,9 @@ export const fr = {
     menuLegal: 'Informations légales',
     mentions: 'Mentions légales',
     confidentialite: 'Confidentialité',
+    menuAutres: 'Autres façons de tirer',
+    assistant: 'Avec un assistant IA',
+    bots: 'Avec Telegram ou Discord',
   },
   evenement: {
     date: 'Date',
@@ -462,6 +465,9 @@ export const en: Textes = {
     menuLegal: 'Legal information',
     mentions: 'Legal notice',
     confidentialite: 'Privacy',
+    menuAutres: 'Other ways to draw',
+    assistant: 'With an AI assistant',
+    bots: 'With Telegram or Discord',
   },
   evenement: {
     date: 'Date',

@@ -23,6 +23,9 @@ const Desinscription = lazy(() =>
   import('./features/groupe/Desinscription').then((m) => ({ default: m.Desinscription })),
 )
 const Bots = lazy(() => import('./features/bots/Bots').then((m) => ({ default: m.Bots })))
+const AssistantIA = lazy(() =>
+  import('./features/assistant/AssistantIA').then((m) => ({ default: m.AssistantIA })),
+)
 const NouveauGroupe = lazy(() =>
   import('./features/groupe/NouveauGroupe').then((m) => ({ default: m.NouveauGroupe })),
 )
@@ -51,8 +54,8 @@ export default function App() {
   const pageLegale = lirePageLegale(adresse)
   const [langue] = useState(() => choisirLangue(window.location.pathname, navigator.languages))
   const textes = langue === 'en' ? en : fr
-  // Une page légale pose elle-même son titre (ses textes se chargent avec elle).
-  const titrePage = pageLegale ? null : textes.titrePage
+  // Une page légale, ou celle des assistants IA, pose elle-même son titre (ses textes se chargent avec elle).
+  const titrePage = pageLegale || adresse.hash === '#assistant-ia' ? null : textes.titrePage
 
   // L'adresse dit la langue : /en/ si l'anglais a été choisi ailleurs que par l'adresse.
   useEffect(() => {
@@ -83,6 +86,7 @@ export default function App() {
     }
     if (adresse.hash === '#inscription') return <NouveauGroupe />
     if (adresse.hash === '#bots') return <Bots />
+    if (adresse.hash === '#assistant-ia') return <AssistantIA />
     return <Organisateur />
   }
   return (
