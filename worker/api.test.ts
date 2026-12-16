@@ -883,6 +883,7 @@ describe('qui suis-je', () => {
       derniers: null,
       rappel: false,
       rappelEnAttente: false,
+      changee: false,
     })
   })
 
@@ -896,6 +897,7 @@ describe('qui suis-je', () => {
       derniers: { donne: 0, recu: 0 },
       rappel: false,
       rappelEnAttente: false,
+      changee: false,
     })
 
     const f = await filDe(c, a)

@@ -41,7 +41,7 @@ serveur).
 2. **Inscription.** Chaque membre génère une paire ECDH P-256, chiffre son prénom
    (`prenom`) et son idée facultative (`idee`) avec `Kg`, et envoie ces chiffrés
    avec sa clé publique. Le serveur rend un id opaque (12 octets aléatoires en
-   hexadécimal) et un jeton. Les inscriptions ferment au tirage.
+   hexadécimal) et un jeton. Les inscriptions ferment au tirage (sauf une place ouverte par l'organisateur, voir « Ajout après le tirage »).
 3. **Tirage.** L'organisateur (par son jeton) déclenche le tirage. Le serveur
    tire sur les ids avec `tirer()` du domaine et `crypto.getRandomValues`, en
    respectant les exclusions, une seule fois. Il ne répond que `{"tire": true}`.
@@ -72,6 +72,42 @@ Trois fragments (après `#`, jamais envoyés au serveur), séparés par des poin
 Le navigateur garde aussi ces valeurs dans son stockage local. La clé éphémère
 du fil « à ma cible » n'existe que dans le navigateur où le Santa a écrit : ouvrir
 le lien personnel ailleurs ne rouvre pas ce fil (l'interface le dit).
+
+## Ajout après le tirage (mode inscription)
+
+Quelqu'un arrive une fois le tirage fait : on coupe une flèche A → B en A → nouveau → B. Seul A change
+de cible, toutes les autres paires restent. L'organisateur choisit A (souvent lui-même) ; A est prévenu.
+
+- **Ouvrir une place** : `POST /groupes/:g/place-tardive`, jeton d'organisateur, corps `{ "cede": "<id de A>" }`
+  (ou `{ "cede": null }` pour la refermer). Réponse `{ "ok": true }`, rien des paires. Refus : `401` (pas
+  l'organisateur), `409 pas-tire`, `410 termine` (jour de l'événement passé), `409 complet`,
+  `422 cede-inconnu`. Rouvrir change simplement qui cède, tant que personne n'a pris la place. Une seule
+  place à la fois (colonne `groupe.place_tardive`, ajoutée aux anciens groupes par `assurerSchema`, comme
+  `participants.cible_changee_le`).
+- **Ce que voit l'organisateur** : `placeTardive: boolean` dans l'état du groupe et dans `ouverture`
+  (sans jeton), jamais l'id de A ni aucune cible. L'organisateur ne lit que des prénoms d'inscrits pour
+  choisir A. Il sait seulement ce qu'il a lui-même choisi : A, et que le nouveau lui succède dans la liste.
+- **S'inscrire sur la place** : `POST /groupes/:g/participants`, comme avant. Tant qu'aucune place n'est
+  ouverte (ou après l'événement), le tirage fait ferme l'inscription comme avant (`409 deja-tire`). Sur une
+  place ouverte, dans **une seule transaction** : le nouveau est inséré avec `cible` = l'ancienne cible B de
+  A, `A.cible` = le nouveau, `A.cible_changee_le` = maintenant, le fil et les messages rangés sous B sont
+  supprimés (le Santa de B change, le nouveau ne peut pas lire l'ancien fil, et B ne doit pas y retrouver
+  des messages d'un autre), `place_tardive` est vidée. Rien d'autre n'est supprimé. Les contrôles (place
+  encore ouverte, groupe pas complet, A toujours là) sont refaits sans attente juste avant la transaction :
+  une seule personne prend la place, la suivante reçoit `409 deja-tire`. Le plafond `maxParticipants`
+  s'applique (`409 complet`). Aucune exclusion ne joue : elles ne comptent qu'au tirage, et l'insertion est
+  toujours possible. On ne vérifie pas les paires de l'an dernier : un refus en dirait trop sur la cible de A.
+- **Mail de confirmation du nouveau** (adresse facultative) : il part avant l'insertion ; s'il échoue
+  (`502 envoi-impossible`), rien n'a changé et la place reste ouverte.
+- **Prévenir A** : `moi.changee: boolean` dans son état (la page affiche un bandeau « ta cible a changé »).
+  Si A a une adresse confirmée, un mail part après l'insertion, du même expéditeur que les rappels, avec le
+  même lien de désinscription et les mêmes en-têtes `List-Unsubscribe`. Sans prénom (le serveur ne le
+  connaît pas), sans cible, sans lien personnel. Si l'envoi échoue, l'inscription reste faite : le serveur
+  journalise seulement `mail-cible-changee-echec`, ni adresse, ni prénom, ni identifiant.
+- **Nouveau tirage** (`tirage/refaire`) : place fermée, mentions « cible changée » effacées.
+- **Hors périmètre** : les bots Discord et Telegram.
+- **Limite** : les compteurs « lus » gardés dans le navigateur de A (et de B) ne savent pas que le fil a été
+  remplacé ; un nouveau message peut ne pas être signalé tant que le numéro n'a pas dépassé l'ancien.
 
 ## Rappels par mail (mode inscription)
 
@@ -136,9 +172,10 @@ mail-deja-utilise`.
 ## Stockage (un Durable Object SQLite par groupe)
 
 - `groupe` : événement chiffré, date, réglages, empreinte du jeton organisateur,
-  date de création, drapeau « tiré ».
+  date de création, drapeau « tiré », id de celui qui cède sa cible à la prochaine
+  personne inscrite après le tirage.
 - `participants` : id opaque, empreinte du jeton, prénom chiffré, idée chiffrée,
-  clé publique, id de la cible, date d'inscription.
+  clé publique, id de la cible, date d'inscription, date de changement de cible.
 - `exclusions` : paires d'ids.
 - `fils` : id de la cible, clé publique éphémère du Santa.
 - `messages` : id de la cible du fil, numéro dans le fil (1, 2, 3…, propre à chaque

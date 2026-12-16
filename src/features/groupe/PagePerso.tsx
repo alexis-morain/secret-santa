@@ -138,6 +138,12 @@ export function PagePerso(creds: IdentifiantsParticipant) {
           </p>
         )}
 
+        {tire && vue.moi.changee && (
+          <p className="aide revelation-change" role="status">
+            {r.changee}
+          </p>
+        )}
+
         {!tire && (
           <div className="revelation">
             <h1>{t.persoTitre}</h1>

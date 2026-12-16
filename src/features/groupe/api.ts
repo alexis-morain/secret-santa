@@ -26,6 +26,8 @@ export interface EtatBrut {
   reglages: Reglages
   tire: boolean
   inscrits: number
+  /** Une place est ouverte après le tirage (jamais qui cède sa cible). */
+  placeTardive: boolean
   participants: { id: string; prenom: string; idee: string | null; clePublique: string }[]
   moi: {
     id: string | null
@@ -33,6 +35,8 @@ export interface EtatBrut {
     derniers: Derniers | null
     rappel: boolean
     rappelEnAttente: boolean
+    /** Ma cible a changé parce que quelqu'un a pris une place après le tirage. */
+    changee: boolean
   }
 }
 
@@ -137,10 +141,12 @@ export function creerClient(
       requete<null>('POST', `${g(groupe)}/confirmations/${participant}/${secret}`),
     /** Sans jeton : le groupe accepte-t-il encore des inscrits ? */
     ouverture: (groupe: string) =>
-      requete<{ tire: boolean; complet: boolean; dateEvenement: string | null }>(
-        'GET',
-        `${g(groupe)}/ouverture`,
-      ),
+      requete<{
+        tire: boolean
+        complet: boolean
+        dateEvenement: string | null
+        placeTardive: boolean
+      }>('GET', `${g(groupe)}/ouverture`),
     etat: (groupe: string, jeton: string) => requete<EtatBrut>('GET', g(groupe), { jeton }),
     modifierIdee: (groupe: string, jeton: string, idee: string | null) =>
       requete<{ ok: true }>('PUT', `${g(groupe)}/moi/idee`, { jeton, corps: { idee } }),
@@ -150,6 +156,9 @@ export function creerClient(
       requete<{ ok: true }>('POST', `${g(groupe)}/exclusions`, { jeton, corps: { exclusions } }),
     tirer: (groupe: string, jeton: string) =>
       requete<{ tire: true }>('POST', `${g(groupe)}/tirage`, { jeton }),
+    /** Après le tirage : ouvre une place (`cede` lui cède sa cible) ou la referme (`null`). */
+    placeTardive: (groupe: string, jeton: string, cede: string | null) =>
+      requete<{ ok: true }>('POST', `${g(groupe)}/place-tardive`, { jeton, corps: { cede } }),
     maCible: (groupe: string, jeton: string) =>
       requete<{ cible: string }>('GET', `${g(groupe)}/moi/cible`, { jeton }),
     retirer: (groupe: string, jeton: string, participant: string) =>

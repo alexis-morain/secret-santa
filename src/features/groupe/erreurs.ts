@@ -14,6 +14,8 @@ export function texteErreur(t: Textes, erreur: unknown): string {
         return e.dejaTire
       case 'introuvable':
         return e.introuvable
+      case 'cede-inconnu':
+        return e.cedeInconnu
       case 'jeton':
         return e.jeton
       case 'termine':

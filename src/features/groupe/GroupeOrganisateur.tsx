@@ -47,6 +47,7 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
   const [prenom, setPrenom] = useState('')
   const [idee, setIdee] = useState('')
   const [mail, setMail] = useState('')
+  const [cede, setCede] = useState('')
 
   // Un lien d'organisateur ouvert dans un autre navigateur est aussi gardé ici.
   useEffect(() => {
@@ -142,6 +143,15 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
     })
   }
 
+  const ouvrirPlace = (e: FormEvent) => {
+    e.preventDefault()
+    if (cede === '') return
+    void agir(async () => {
+      await api.placeTardive(groupe, jeton, cede)
+      setCede('')
+    })
+  }
+
   const message = t.messageInvitation(lienInvitation)
   const lienPerso = moi
     ? `#${fragmentPerso({
@@ -158,6 +168,8 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
 
   const tire = vue.tire
   const peutTirer = !tire && vue.inscrits.length >= 2
+  const complet = vue.inscrits.length >= vue.reglages.maxParticipants
+  const messageTardif = t.tardifMessage(lienInvitation)
 
   return (
     <>
@@ -300,6 +312,57 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
                 <Bouton variante="secondaire" href={lienPerso}>
                   {t.ouvrirMaPage}
                 </Bouton>
+              </section>
+            )}
+
+            {tire && (vue.placeTardive || !complet) && (
+              <section className="bloc bloc-tardif" aria-labelledby="titre-tardif">
+                <h2 id="titre-tardif">{t.tardifTitre}</h2>
+                {vue.placeTardive ? (
+                  <>
+                    <p className="aide">{t.tardifOuverte}</p>
+                    <LienGarde lien={lienInvitation} message={messageTardif} />
+                    <div className="actions-partage">
+                      <Bouton
+                        variante="secondaire"
+                        href={lienWhatsApp(messageTardif)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        WhatsApp
+                      </Bouton>
+                      <Bouton variante="secondaire" href={lienSms(messageTardif)}>
+                        SMS
+                      </Bouton>
+                    </div>
+                    <Bouton
+                      variante="discret"
+                      onClick={() => void agir(() => api.placeTardive(groupe, jeton, null))}
+                      disabled={enCours}
+                    >
+                      {t.tardifAnnuler}
+                    </Bouton>
+                  </>
+                ) : (
+                  <form onSubmit={ouvrirPlace}>
+                    <p className="aide">{t.tardifAide}</p>
+                    <Champ etiquette={t.tardifCede} aide={t.tardifCedeAide}>
+                      {(props) => (
+                        <select {...props} value={cede} onChange={(e) => setCede(e.target.value)}>
+                          <option value="">{t.tardifCedeChoix}</option>
+                          {vue.inscrits.map((i) => (
+                            <option key={i.id} value={i.id}>
+                              {noms.get(i.id) ?? t.illisible}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </Champ>
+                    <Bouton variante="secondaire" type="submit" disabled={enCours || cede === ''}>
+                      {t.tardifOuvrir}
+                    </Bouton>
+                  </form>
+                )}
               </section>
             )}
 

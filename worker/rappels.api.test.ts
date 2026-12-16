@@ -725,6 +725,7 @@ describe('quand des rappels sont possibles', () => {
       tire: false,
       complet: false,
       dateEvenement: c.date,
+      placeTardive: false,
     })
     const sans = await creer(null)
     expect(

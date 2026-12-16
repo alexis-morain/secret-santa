@@ -60,6 +60,7 @@ const STATUT: Record<CodeEchec, ContentfulStatusCode> = {
   termine: 410,
   'tirage-impossible': 422,
   'exclusion-inconnue': 422,
+  'cede-inconnu': 422,
   'trop-d-exclusions': 400,
   'mail-deja-utilise': 409,
   'sans-rappel': 409,
@@ -313,7 +314,12 @@ app.post('/groupes/:groupe/participants', async (c) => {
 
 app.get('/groupes/:groupe/ouverture', async (c) => {
   const r = ouvrir(await groupeDe(c).ouverture())
-  return c.json({ tire: r.tire, complet: r.complet, dateEvenement: r.dateEvenement })
+  return c.json({
+    tire: r.tire,
+    complet: r.complet,
+    dateEvenement: r.dateEvenement,
+    placeTardive: r.placeTardive,
+  })
 })
 
 app.get('/groupes/:groupe', async (c) => {
@@ -446,6 +452,18 @@ app.post('/groupes/:groupe/tirage/refaire', async (c) => {
   const groupe = groupeDe(c)
   ouvrir(await groupe.tirer(await empreinteDe(c), true))
   return c.json({ tire: true })
+})
+
+// Après le tirage, l'organisateur ouvre une place (ou la referme avec null) : la prochaine personne
+// inscrite entre dans le tirage et `cede` lui cède sa cible. La réponse ne dit rien des paires.
+app.post('/groupes/:groupe/place-tardive', async (c) => {
+  const groupe = groupeDe(c)
+  const empreinte = await empreinteDe(c)
+  const corps = await lireObjet(c)
+  cles(corps, ['cede'])
+  const cede = corps.cede === null ? null : identifiantParticipant(corps.cede)
+  ouvrir(await groupe.ouvrirPlaceTardive(empreinte, cede))
+  return c.json({ ok: true })
 })
 
 app.get('/groupes/:groupe/moi/cible', async (c) => {

@@ -35,6 +35,7 @@ export type CodeEchec =
   | 'termine'
   | 'tirage-impossible'
   | 'exclusion-inconnue'
+  | 'cede-inconnu'
   | 'trop-d-exclusions'
   | 'messagerie-desactivee'
   | 'cle-manquante'
@@ -72,6 +73,8 @@ type LigneGroupe = {
   cree_le: number
   tire: number
   id_groupe: string | null
+  /** Id de celui qui cédera sa cible à la prochaine personne inscrite après le tirage. */
+  place_tardive: string | null
 }
 
 type LigneParticipant = {
@@ -81,6 +84,8 @@ type LigneParticipant = {
   idee: string | null
   cle_publique: string
   cible: string | null
+  /** Quand sa cible a changé parce que quelqu'un a pris une place ouverte après le tirage. */
+  cible_changee_le: number | null
   mail: string | null
   mail_cle: string | null
   mail_confirme: number
@@ -165,6 +170,7 @@ export class Groupe extends DurableObject<Env> {
       ['jeton_rappel', 'TEXT'],
       ['jeton_confirmation', 'TEXT'],
       ['empreinte_confirmation', 'TEXT'],
+      ['cible_changee_le', 'INTEGER'],
     ] as const
     for (const [c, type] of aAjouter) {
       if (!colonnes('participants').includes(c))
@@ -172,6 +178,8 @@ export class Groupe extends DurableObject<Env> {
     }
     if (!colonnes('groupe').includes('id_groupe'))
       this.sql.exec('ALTER TABLE groupe ADD COLUMN id_groupe TEXT')
+    if (!colonnes('groupe').includes('place_tardive'))
+      this.sql.exec('ALTER TABLE groupe ADD COLUMN place_tardive TEXT')
     this.sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS mail_unique ON participants (mail_cle)')
     this.rappels.creerTables()
     this.schemaAJour = true
@@ -242,7 +250,8 @@ export class Groupe extends DurableObject<Env> {
           jeton_organisateur TEXT NOT NULL,
           cree_le INTEGER NOT NULL,
           tire INTEGER NOT NULL DEFAULT 0,
-          id_groupe TEXT
+          id_groupe TEXT,
+          place_tardive TEXT
         )`)
       this.sql.exec(`
         CREATE TABLE participants (
@@ -252,6 +261,7 @@ export class Groupe extends DurableObject<Env> {
           idee TEXT,
           cle_publique TEXT NOT NULL,
           cible TEXT,
+          cible_changee_le INTEGER,
           cree_le INTEGER NOT NULL,
           mail TEXT,
           mail_cle TEXT,
@@ -344,7 +354,7 @@ export class Groupe extends DurableObject<Env> {
   }): Promise<Resultat> {
     const g = this.groupe()
     if (!g) return echec('introuvable')
-    if (g.tire) return echec('deja-tire')
+    if (g.tire) return this.rejoindreApresTirage(g, p)
     const reglages = JSON.parse(g.reglages) as Reglages
     if (this.nombreParticipants() >= reglages.maxParticipants) return echec('complet')
     if (p.mail !== null) {
@@ -353,22 +363,11 @@ export class Groupe extends DurableObject<Env> {
     }
     const maintenant = Date.now()
     const confirmation = p.mail === null ? null : this.rappels.nouveauJeton()
-    this.sql.exec(
-      `INSERT INTO participants (id, jeton, prenom, idee, cle_publique, cree_le,
-         mail, mail_cle, mail_confirme, mail_demande_le, langue, jeton_rappel, empreinte_confirmation)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
-      p.id,
-      p.empreinte,
-      p.prenom,
-      p.idee,
-      p.clePublique,
+    this.insererInscrit(
+      p,
       maintenant,
-      p.mail,
-      p.mail?.trim().toLowerCase() ?? null,
-      p.mail === null ? null : maintenant,
-      p.mail === null ? null : p.langue,
-      p.mail === null ? null : this.rappels.nouveauJeton(),
       confirmation === null ? null : await empreinteJeton(confirmation),
+      null,
     )
     if (p.mail !== null && confirmation !== null) {
       try {
@@ -390,11 +389,156 @@ export class Groupe extends DurableObject<Env> {
     return { ok: true }
   }
 
+  private insererInscrit(
+    p: {
+      id: string
+      empreinte: string
+      prenom: string
+      idee: string | null
+      clePublique: string
+      mail: string | null
+      langue: LangueMail
+    },
+    maintenant: number,
+    empreinteConfirmation: string | null,
+    cible: string | null,
+  ): void {
+    this.sql.exec(
+      `INSERT INTO participants (id, jeton, prenom, idee, cle_publique, cible, cree_le,
+         mail, mail_cle, mail_confirme, mail_demande_le, langue, jeton_rappel, empreinte_confirmation)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
+      p.id,
+      p.empreinte,
+      p.prenom,
+      p.idee,
+      p.clePublique,
+      cible,
+      maintenant,
+      p.mail,
+      p.mail?.trim().toLowerCase() ?? null,
+      p.mail === null ? null : maintenant,
+      p.mail === null ? null : p.langue,
+      p.mail === null ? null : this.rappels.nouveauJeton(),
+      empreinteConfirmation,
+    )
+  }
+
+  /** La place ouverte, si elle l'est encore : tirage fait, événement pas fini, une place à prendre. */
+  private placeOuverte(g: LigneGroupe): string | null {
+    return g.tire === 1 && !this.termine(g) ? g.place_tardive : null
+  }
+
+  /**
+   * Inscription sur une place ouverte après le tirage : le nouveau reçoit la cible de A, A reçoit
+   * le nouveau. Rien d'asynchrone entre les derniers contrôles et la transaction, donc une seule
+   * personne prend la place. Le fil de l'ancienne cible disparaît : son nouveau Santa ne peut pas
+   * le lire. Le mail de confirmation du nouveau part d'abord, et s'il échoue rien n'a changé ;
+   * celui qui prévient A part après, et son échec ne défait rien.
+   */
+  private async rejoindreApresTirage(
+    g: LigneGroupe,
+    p: {
+      id: string
+      empreinte: string
+      prenom: string
+      idee: string | null
+      clePublique: string
+      mail: string | null
+      langue: LangueMail
+      prenomMail?: string
+    },
+  ): Promise<Resultat> {
+    if (this.placeOuverte(g) === null) return echec('deja-tire')
+    const verifier = (): Resultat<{ a: LigneParticipant & { cible: string } }> => {
+      const maintenant = this.groupe()
+      const idA = maintenant ? this.placeOuverte(maintenant) : null
+      if (idA === null) return echec('deja-tire')
+      const reglages = JSON.parse(g.reglages) as Reglages
+      if (this.nombreParticipants() >= reglages.maxParticipants) return echec('complet')
+      if (p.mail !== null) {
+        const v = this.verifierMail(g, p.mail, null)
+        if (!v.ok) return v
+      }
+      const a = this.sql
+        .exec<LigneParticipant>('SELECT * FROM participants WHERE id = ?', idA)
+        .toArray()[0]
+      if (!a || a.cible === null) return echec('deja-tire')
+      return { ok: true, a: { ...a, cible: a.cible } }
+    }
+    const premier = verifier()
+    if (!premier.ok) return premier
+
+    const confirmation = p.mail === null ? null : this.rappels.nouveauJeton()
+    const empreinteConfirmation = confirmation === null ? null : await empreinteJeton(confirmation)
+    if (p.mail !== null && confirmation !== null) {
+      try {
+        await this.rappels.envoyerConfirmation({
+          groupe: g.id_groupe ?? '',
+          participant: p.id,
+          mail: p.mail,
+          langue: p.langue,
+          jetonConfirmation: confirmation,
+          ...(p.prenomMail !== undefined && { prenom: p.prenomMail }),
+        })
+      } catch {
+        return echec('envoi-impossible')
+      }
+    }
+
+    // Pendant l'envoi, un autre a pu prendre la place : on relit tout, sans attendre rien d'autre.
+    const r = verifier()
+    if (!r.ok) return r
+    const { a } = r
+    const maintenant = Date.now()
+    this.ctx.storage.transactionSync(() => {
+      this.insererInscrit(p, maintenant, empreinteConfirmation, a.cible)
+      this.sql.exec(
+        'UPDATE participants SET cible = ?, cible_changee_le = ? WHERE id = ?',
+        p.id,
+        maintenant,
+        a.id,
+      )
+      this.sql.exec('DELETE FROM messages WHERE cible = ?', a.cible)
+      this.sql.exec('DELETE FROM fils WHERE cible = ?', a.cible)
+      this.sql.exec('UPDATE groupe SET place_tardive = NULL')
+    })
+    if (p.mail !== null) await this.rappels.reprogrammerAlarme(this.effacementDe(g))
+    await this.rappels.prevenirCibleChangee(g, a)
+    return { ok: true }
+  }
+
+  /**
+   * L'organisateur ouvre une place après le tirage : la prochaine personne inscrite par le lien
+   * d'invitation entre dans le tirage, et `cede` lui cède sa cible. `null` referme la place.
+   * Rouvrir change simplement qui cède, tant que personne n'a pris la place.
+   */
+  ouvrirPlaceTardive(empreinte: string, cede: string | null): Resultat {
+    const g = this.groupe()
+    if (!g) return echec('introuvable')
+    if (g.jeton_organisateur !== empreinte) return echec('jeton')
+    if (!g.tire) return echec('pas-tire')
+    if (this.termine(g)) return echec('termine')
+    if (cede !== null) {
+      const reglages = JSON.parse(g.reglages) as Reglages
+      if (this.nombreParticipants() >= reglages.maxParticipants) return echec('complet')
+      if (this.sql.exec('SELECT 1 FROM participants WHERE id = ?', cede).toArray().length === 0) {
+        return echec('cede-inconnu')
+      }
+    }
+    this.sql.exec('UPDATE groupe SET place_tardive = ?', cede)
+    return { ok: true }
+  }
+
   /**
    * Sans jeton : le groupe accepte-t-il encore des inscrits ? Quelqu'un qui ouvre une
    * invitation en retard l'apprend avant de remplir le formulaire. Rien d'autre n'est dit.
    */
-  ouverture(): Resultat<{ tire: boolean; complet: boolean; dateEvenement: string | null }> {
+  ouverture(): Resultat<{
+    tire: boolean
+    complet: boolean
+    dateEvenement: string | null
+    placeTardive: boolean
+  }> {
     const g = this.groupe()
     if (!g) return echec('introuvable')
     const reglages = JSON.parse(g.reglages) as Reglages
@@ -403,6 +547,7 @@ export class Groupe extends DurableObject<Env> {
       tire: g.tire === 1,
       complet: this.nombreParticipants() >= reglages.maxParticipants,
       dateEvenement: g.date_evenement,
+      placeTardive: this.placeOuverte(g) !== null,
     }
   }
 
@@ -429,10 +574,13 @@ export class Groupe extends DurableObject<Env> {
         reglages: JSON.parse(g.reglages) as Reglages,
         tire: g.tire === 1,
         inscrits: participants.length,
+        // Une place est ouverte après le tirage : seulement le fait, jamais qui cède.
+        placeTardive: this.placeOuverte(g) !== null,
         participants,
         moi: {
           id: moi?.id ?? null,
           organisateur,
+          changee: moi?.cible_changee_le != null,
           derniers: moi
             ? { donne: this.dernierNumero(moi.cible), recu: this.dernierNumero(moi.id) }
             : null,
@@ -511,7 +659,8 @@ export class Groupe extends DurableObject<Env> {
       for (const { de, pour } of resultat.paires) {
         this.sql.exec('UPDATE participants SET cible = ? WHERE id = ?', pour, de)
       }
-      this.sql.exec('UPDATE groupe SET tire = 1')
+      this.sql.exec('UPDATE participants SET cible_changee_le = NULL')
+      this.sql.exec('UPDATE groupe SET tire = 1, place_tardive = NULL')
     })
     return { ok: true }
   }

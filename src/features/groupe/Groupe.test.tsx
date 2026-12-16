@@ -144,7 +144,12 @@ describe('invitation', () => {
     s.groupe.reglages.maxParticipants = 0
     const kg = await exporterCleGroupe(await genererCleGroupe())
     const user = userEvent.setup()
-    s.client.ouverture = async () => ({ tire: false, complet: false, dateEvenement: null })
+    s.client.ouverture = async () => ({
+      tire: false,
+      complet: false,
+      dateEvenement: null,
+      placeTardive: false,
+    })
     avec(s, <Invitation groupe={G} kg={kg} />)
     await user.type(await screen.findByLabelText('Ton prénom'), 'Zoé')
     await user.click(screen.getByRole('button', { name: 'Je m’inscris' }))

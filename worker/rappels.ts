@@ -46,6 +46,11 @@ const TEXTES = {
       `Bonjour,\n\nTon Secret Santa a lieu ${quand}, le ${date}.\n\nOuvre ton lien personnel, celui que tu as gardé à ton inscription, pour retrouver ta cible et, si tu veux, écrire à ton Santa ou à ta cible. Ce mail ne contient ni ta cible ni ton lien : le lien contient la clé qui ouvre ton papier, et personne d’autre que toi ne l’a.\n\nTu ne veux plus de rappels ? Un clic suffit :\n${lien}`,
     corpsSansTirage: (quand: string, date: string, lien: string) =>
       `Bonjour,\n\nTon Secret Santa a lieu ${quand}, le ${date}, mais le tirage n’est pas encore fait : ton organisateur va le lancer. Une fois le tirage fait, ouvre ton lien personnel, celui que tu as gardé à ton inscription, pour retrouver ta cible. Ce mail ne contient ni ta cible ni ton lien.\n\nTu ne veux plus de rappels ? Un clic suffit :\n${lien}`,
+    cibleChangee: {
+      sujet: 'Ta cible Secret Santa a changé',
+      corps: (lien: string) =>
+        `Bonjour,\n\nQuelqu’un a rejoint ton Secret Santa après le tirage, et ta cible a changé. Ouvre ton lien personnel, celui que tu as gardé à ton inscription, pour la voir. Si tu avais déjà acheté un cadeau, parles-en à l’organisateur. Ce mail ne contient ni ta cible ni ton lien.\n\nTu ne veux plus de mails ? Un clic suffit :\n${lien}`,
+    },
     confirmation: {
       sujet: 'Confirme tes rappels Secret Santa',
       de: (prenom: string) => `du Secret Santa de ${prenom}`,
@@ -63,6 +68,11 @@ const TEXTES = {
       `Hello,\n\nYour Secret Santa is ${quand}, on ${date}.\n\nOpen your personal link, the one you kept when you signed up, to find your target and, if you like, write to your Santa or your target. This email contains neither your target nor your link: the link holds the key that opens your note, and nobody but you has it.\n\nNo more reminders? One click is enough:\n${lien}`,
     corpsSansTirage: (quand: string, date: string, lien: string) =>
       `Hello,\n\nYour Secret Santa is ${quand}, on ${date}, but the draw hasn’t been done yet: your organiser is about to run it. Once it is done, open your personal link, the one you kept when you signed up, to find your target. This email contains neither your target nor your link.\n\nNo more reminders? One click is enough:\n${lien}`,
+    cibleChangee: {
+      sujet: 'Your Secret Santa name has changed',
+      corps: (lien: string) =>
+        `Hello,\n\nSomeone joined your Secret Santa after the draw, and your name has changed. Open your personal link, the one you kept when you signed up, to see it. If you’d already bought a gift, talk to the organiser. This email contains neither your target nor your link.\n\nNo more emails? One click is enough:\n${lien}`,
+    },
     confirmation: {
       sujet: 'Confirm your Secret Santa reminders',
       de: (prenom: string) => `for ${prenom}’s Secret Santa`,
@@ -92,6 +102,14 @@ export function composerRappel(p: {
   return {
     sujet: t.sujet[p.type],
     texte: `${corps(t.quand[p.type], date, p.lienDesinscription)}\n\n${t.ne_pas_repondre}\n\nSecret Santa`,
+  }
+}
+
+export function composerCibleChangee(p: { langue: LangueMail; lienDesinscription: string }): Mail {
+  const t = TEXTES[p.langue]
+  return {
+    sujet: t.cibleChangee.sujet,
+    texte: `${t.cibleChangee.corps(p.lienDesinscription)}\n\n${t.ne_pas_repondre}\n\nSecret Santa`,
   }
 }
 
@@ -302,13 +320,24 @@ export class MoteurRappels {
     await this.reprogrammerAlarme(effacement)
   }
 
+  private lienDesinscription(g: LigneGroupe, d: LigneInscrit): string {
+    return `${this.base()}/#r.${g.id_groupe ?? ''}.${d.id}.${d.jeton_rappel}`
+  }
+
+  private entetesDesinscription(g: LigneGroupe, d: LigneInscrit): Record<string, string> {
+    return {
+      // Désinscription en un clic des messageries (RFC 8058) : un POST, jamais un simple GET.
+      'List-Unsubscribe': `<${this.base()}/api/groupes/${g.id_groupe ?? ''}/rappels/${d.id}/${d.jeton_rappel}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    }
+  }
+
   private composerMail(g: LigneGroupe, type: TypeRappel, d: LigneInscrit) {
-    const groupe = g.id_groupe ?? ''
     const { sujet, texte } = composerRappel({
       type,
       langue: d.langue === 'en' ? 'en' : 'fr',
       dateEvenement: g.date_evenement ?? '',
-      lienDesinscription: `${this.base()}/#r.${groupe}.${d.id}.${d.jeton_rappel}`,
+      lienDesinscription: this.lienDesinscription(g, d),
       tire: g.tire === 1,
     })
     return {
@@ -316,11 +345,46 @@ export class MoteurRappels {
       a: d.mail,
       sujet,
       texte,
-      entetes: {
-        // Désinscription en un clic des messageries (RFC 8058) : un POST, jamais un simple GET.
-        'List-Unsubscribe': `<${this.base()}/api/groupes/${groupe}/rappels/${d.id}/${d.jeton_rappel}>`,
-        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-      },
+      entetes: this.entetesDesinscription(g, d),
+    }
+  }
+
+  /**
+   * Prévient celui dont la cible vient de changer, s'il a une adresse confirmée. Le mail ne dit
+   * rien de la cible. Un échec ne remonte pas : l'inscription du nouveau est déjà faite, on
+   * journalise seulement qu'un envoi a échoué (ni adresse, ni prénom, ni identifiant).
+   */
+  async prevenirCibleChangee(
+    g: LigneGroupe,
+    a: {
+      id: string
+      mail: string | null
+      mail_confirme: number
+      langue: string | null
+      jeton_rappel: string | null
+    },
+  ): Promise<void> {
+    if (a.mail === null || a.mail_confirme !== 1 || a.jeton_rappel === null) return
+    const d: LigneInscrit = {
+      id: a.id,
+      mail: a.mail,
+      langue: a.langue,
+      jeton_rappel: a.jeton_rappel,
+    }
+    const { sujet, texte } = composerCibleChangee({
+      langue: d.langue === 'en' ? 'en' : 'fr',
+      lienDesinscription: this.lienDesinscription(g, d),
+    })
+    try {
+      await clientMailPour(this.env).envoyer({
+        de: this.env.MAIL_EXPEDITEUR,
+        a: d.mail,
+        sujet,
+        texte,
+        entetes: this.entetesDesinscription(g, d),
+      })
+    } catch {
+      console.error(JSON.stringify({ message: 'mail-cible-changee-echec' }))
     }
   }
 }

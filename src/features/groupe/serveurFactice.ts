@@ -23,6 +23,8 @@ export function creerServeurFactice() {
     dateEvenement: null as string | null,
     reglages: { messagerie: true, maxParticipants: 20 } as Reglages,
     tire: false,
+    /** Id de celui qui cède sa cible à la prochaine inscrite, tant que la place est ouverte. */
+    placeTardive: null as string | null,
     organisateur: genererJeton(),
     participants: [] as {
       id: string
@@ -31,6 +33,7 @@ export function creerServeurFactice() {
       idee: string | null
       clePublique: string
       cible: string | null
+      changee?: boolean
       mail: string | null
       confirme: boolean
     }[],
@@ -68,10 +71,10 @@ export function creerServeurFactice() {
     rejoindre: async (_groupe, corps, turnstile) => {
       note('rejoindre', corps)
       note('turnstile', turnstile)
-      if (g.tire) throw new ErreurApi(409, 'deja-tire')
+      if (g.tire && g.placeTardive === null) throw new ErreurApi(409, 'deja-tire')
       if (g.participants.length >= g.reglages.maxParticipants) throw new ErreurApi(409, 'complet')
       compteur += 1
-      const p = {
+      const p: (typeof g.participants)[number] = {
         id: compteur.toString(16).padStart(24, '0'),
         jeton: genererJeton(),
         prenom: corps.prenom,
@@ -81,6 +84,14 @@ export function creerServeurFactice() {
         confirme: false,
         cible: null,
       }
+      if (g.tire) {
+        const a = g.participants.find((x) => x.id === g.placeTardive)
+        if (!a) throw new ErreurApi(409, 'deja-tire')
+        p.cible = a.cible
+        a.cible = p.id
+        a.changee = true
+        g.placeTardive = null
+      }
       g.participants.push(p)
       return { participant: p.id, jeton: p.jeton }
     },
@@ -88,6 +99,7 @@ export function creerServeurFactice() {
       tire: g.tire,
       complet: g.participants.length >= g.reglages.maxParticipants,
       dateEvenement: g.dateEvenement,
+      placeTardive: g.placeTardive !== null,
     }),
     etat: async (_groupe, jeton) => {
       exigerMembre(jeton)
@@ -98,6 +110,7 @@ export function creerServeurFactice() {
         reglages: g.reglages,
         tire: g.tire,
         inscrits: g.participants.length,
+        placeTardive: g.placeTardive !== null,
         participants: g.participants.map(({ id, prenom, idee, clePublique }) => ({
           id,
           prenom,
@@ -110,6 +123,7 @@ export function creerServeurFactice() {
           derniers: moi ? { donne: dernier(moi.cible), recu: dernier(moi.id) } : null,
           rappel: moi?.mail != null && moi.confirme,
           rappelEnAttente: moi?.mail != null && !moi.confirme,
+          changee: moi?.changee === true,
         },
       }
       return etat
@@ -168,6 +182,16 @@ export function creerServeurFactice() {
       )
       g.tire = true
       return { tire: true }
+    },
+    placeTardive: async (_groupe, jeton, cede) => {
+      exigerOrga(jeton)
+      note('place-tardive', cede)
+      if (!g.tire) throw new ErreurApi(409, 'pas-tire')
+      if (cede !== null && !g.participants.some((p) => p.id === cede)) {
+        throw new ErreurApi(422, 'cede-inconnu')
+      }
+      g.placeTardive = cede
+      return { ok: true }
     },
     maCible: async (_groupe, jeton) => {
       const p = participant(jeton)
