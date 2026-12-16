@@ -327,6 +327,18 @@ export const fr = {
     tirageFait: 'Tirage fait',
     tirageFaitAide:
       'Chacun voit sa cible depuis son lien personnel. Toi, tu ne vois pas les paires : le serveur ne te les donne jamais.',
+    tardifTitre: `Quelqu’un arrive après le tirage${N}?`,
+    tardifAide: `Le lien d’invitation redevient valable pour une seule personne. Elle entre dans le tirage sans refaire les autres paires${N}: quelqu’un lui cède sa cible et lui offre un cadeau. Pour que tu ne puisses pas lire la cible d’un autre, tu ne peux pas désigner cette personne. Si cette personne a laissé une adresse confirmée, elle est prévenue par mail ; sinon, elle verra un bandeau sur sa page.`,
+    tardifCede: `Qui lui cède sa cible${N}?`,
+    tardifCedeAide: `«${N}Moi${N}» : tu cèdes ta propre cible. «${N}Au hasard${N}» : le serveur tire un inscrit quand la personne s’inscrit, et ne le dit à personne, toi non plus.`,
+    tardifCedeChoix: 'Choisis',
+    tardifCedeMoi: 'Moi (je lui cède ma cible)',
+    tardifCedeHasard: 'Au hasard (personne ne saura qui)',
+    tardifOuvrir: 'Ouvrir une place',
+    tardifOuverte: `Une place est ouverte. Envoie le lien d’invitation à la personne qui arrive${N}: la première à s’inscrire prend la place, puis le lien se referme.`,
+    tardifMessage: (lien: string) =>
+      `Le tirage de notre Secret Santa est déjà fait, mais il reste une place pour toi. Inscris-toi ici${N}:\n${lien}`,
+    tardifAnnuler: 'Annuler la place',
     effacerGroupe: 'Effacer ce groupe',
     confirmerEffacer: `Effacer ce groupe pour tout le monde${N}? Inscrits, tirage et messages seront supprimés du serveur.`,
     chargement: 'Chargement du groupe…',
@@ -359,6 +371,8 @@ export const fr = {
     invitDejaTire: `Le tirage est déjà fait, on ne peut plus s’inscrire. Demande à l’organisateur${N}: il peut créer un nouveau groupe avec toi.`,
     invitComplet: `Ce groupe est complet, on ne peut plus s’inscrire. Demande à l’organisateur${N}: il peut créer un nouveau groupe avec toi.`,
     invitVerification: 'Vérification de l’invitation…',
+    invitTardif:
+      'Le tirage est déjà fait, mais l’organisateur t’a gardé une place. Tu entres dans le tirage sans changer les autres paires : ta cible t’attendra sur ta page.',
     invitChapo:
       'Écris ton prénom et, si tu veux, une idée de cadeau. Tu recevras ton lien personnel : garde-le, c’est lui qui te montrera ta cible après le tirage.',
     persoTitre: 'Ton Secret Santa',
@@ -713,6 +727,21 @@ export const en: Textes = {
     tirageFait: 'Draw done',
     tirageFaitAide:
       'Everyone sees their target from their personal link. You don’t see the pairs: the server never gives them to you.',
+    tardifTitre: 'Someone joins after the draw?',
+    tardifAide:
+      'The invitation link works again for one person only. They join the draw without redrawing the other pairs: someone hands over their name and buys for the newcomer. So that you can’t read someone else’s name, you can’t pick who. If that person left a confirmed email address, they are told by email; otherwise they will see a banner on their page.',
+    tardifCede: 'Who hands over their name?',
+    tardifCedeAide:
+      '“Me”: you hand over your own name. “At random”: the server picks a participant when the newcomer signs up, and tells no one, you included.',
+    tardifCedeChoix: 'Choose',
+    tardifCedeMoi: 'Me (I hand over my name)',
+    tardifCedeHasard: 'At random (nobody will know who)',
+    tardifOuvrir: 'Open a spot',
+    tardifOuverte:
+      'A spot is open. Send the invitation link to the newcomer: the first person to sign up takes the spot, then the link closes again.',
+    tardifMessage: (lien: string) =>
+      `The draw for our Secret Santa is already done, but there is a spot left for you. Sign up here:\n${lien}`,
+    tardifAnnuler: 'Cancel the spot',
     effacerGroupe: 'Delete this group',
     confirmerEffacer:
       'Delete this group for everyone? Sign-ups, the draw and messages will be removed from the server.',
@@ -748,6 +777,8 @@ export const en: Textes = {
     invitComplet:
       'This group is full, nobody can sign up any more. Ask the organiser: they can create a new group with you.',
     invitVerification: 'Checking the invitation…',
+    invitTardif:
+      'The draw is already done, but the organiser kept a spot for you. You join the draw without changing the other pairs: your name will be waiting on your page.',
     invitChapo:
       'Write your name and, if you like, a gift idea. You’ll get your personal link: keep it, it’s what shows you your target after the draw.',
     persoTitre: 'Your Secret Santa',

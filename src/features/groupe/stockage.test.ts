@@ -6,6 +6,7 @@ import {
   memoriser,
   oublier,
   purger,
+  rattacherCible,
   type Entree,
 } from './stockage'
 
@@ -103,5 +104,37 @@ describe('purge et expiration locales', () => {
 
   it('sans date d’événement : 90 jours après la première vue du groupe', () => {
     expect(echeanceLocale(null, 1000)).toBe(1000 + 90 * 86_400_000)
+  })
+})
+
+describe('compteurs et clé du fil « à ma cible » rattachés à la cible', () => {
+  const B = 'b'.repeat(24)
+  const C = 'c'.repeat(24)
+
+  it('garde tel quel un ancien stockage sans id de cible, et retient la cible', () => {
+    expect(rattacherCible(entree, B)).toEqual({ ...entree, cibleLue: B })
+  })
+
+  it('ne touche à rien tant que la cible est la même', () => {
+    const suivie: Entree = { ...entree, cibleLue: B }
+    expect(rattacherCible(suivie, B)).toEqual(suivie)
+  })
+
+  it('repart de zéro et sans paire quand la cible change, sans toucher au fil reçu', () => {
+    const r = rattacherCible({ ...entree, cibleLue: B, lus: { donne: 5, recu: 3 } }, C)
+    expect(r.cibleLue).toBe(C)
+    expect(r.lus).toEqual({ donne: 0, recu: 3 })
+    expect(r.fil).toBeUndefined()
+    expect(r.moi).toEqual(entree.moi)
+  })
+
+  it('garde l’id de cible à la relecture', () => {
+    memoriser(localStorage, G, { ...entree, cibleLue: B })
+    expect(lireSauvegarde(localStorage)[G]?.cibleLue).toBe(B)
+    localStorage.setItem(
+      CLE_STOCKAGE,
+      JSON.stringify({ version: 1, groupes: { [G]: { ...entree, cibleLue: 'pas un id' } } }),
+    )
+    expect(lireSauvegarde(localStorage)[G]).toBeUndefined()
   })
 })

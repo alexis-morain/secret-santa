@@ -107,6 +107,11 @@ export function entier(valeur: unknown, min: number, max: number): number {
   return valeur
 }
 
+/** Un jeton de participant présenté dans un corps de requête (même forme que dans l'en-tête). */
+export function jetonParticipant(valeur: unknown): string {
+  return typeof valeur === 'string' && /^[A-Za-z0-9_-]{43}$/.test(valeur) ? valeur : refuser()
+}
+
 export function identifiantParticipant(valeur: unknown): string {
   return typeof valeur === 'string' && IDENTIFIANT_PARTICIPANT.test(valeur) ? valeur : refuser()
 }

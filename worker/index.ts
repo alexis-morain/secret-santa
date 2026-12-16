@@ -33,6 +33,7 @@ import {
   entier,
   identifiantParticipant,
   jetonDe,
+  jetonParticipant,
   lireObjet,
   objet,
 } from './validation'
@@ -313,7 +314,12 @@ app.post('/groupes/:groupe/participants', async (c) => {
 
 app.get('/groupes/:groupe/ouverture', async (c) => {
   const r = ouvrir(await groupeDe(c).ouverture())
-  return c.json({ tire: r.tire, complet: r.complet, dateEvenement: r.dateEvenement })
+  return c.json({
+    tire: r.tire,
+    complet: r.complet,
+    dateEvenement: r.dateEvenement,
+    placeTardive: r.placeTardive,
+  })
 })
 
 app.get('/groupes/:groupe', async (c) => {
@@ -446,6 +452,28 @@ app.post('/groupes/:groupe/tirage/refaire', async (c) => {
   const groupe = groupeDe(c)
   ouvrir(await groupe.tirer(await empreinteDe(c), true))
   return c.json({ tire: true })
+})
+
+// Après le tirage, l'organisateur ouvre une place (ou la referme avec null) : la prochaine personne
+// inscrite entre dans le tirage. `cede` ne nomme jamais personne : « moi » (l'organisateur cède sa
+// propre cible, preuve par le jeton de son participant) ou « hasard » (le serveur tire à
+// l'inscription). La réponse ne dit rien des paires.
+app.post('/groupes/:groupe/place-tardive', async (c) => {
+  const groupe = groupeDe(c)
+  const empreinte = await empreinteDe(c)
+  const corps = await lireObjet(c)
+  cles(corps, ['cede'], ['jetonParticipant'])
+  const { cede } = corps
+  if (cede === 'moi') {
+    const jetonP = jetonParticipant(corps.jetonParticipant)
+    ouvrir(await groupe.ouvrirPlaceTardive(empreinte, 'moi', await empreinteJeton(jetonP)))
+  } else if (cede === 'hasard' || cede === null) {
+    if (corps.jetonParticipant !== undefined) throw new ErreurHttp(400, 'requete-invalide')
+    ouvrir(await groupe.ouvrirPlaceTardive(empreinte, cede, null))
+  } else {
+    throw new ErreurHttp(400, 'requete-invalide')
+  }
+  return c.json({ ok: true })
 })
 
 app.get('/groupes/:groupe/moi/cible', async (c) => {

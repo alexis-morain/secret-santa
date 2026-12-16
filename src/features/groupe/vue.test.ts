@@ -14,6 +14,7 @@ async function etat(kg: CryptoKey): Promise<EtatBrut> {
     dateEvenement: '2026-12-24',
     reglages: { messagerie: true, maxParticipants: 20 },
     tire: false,
+    placeTardive: false,
     inscrits: 2,
     participants: [
       {
@@ -29,7 +30,14 @@ async function etat(kg: CryptoKey): Promise<EtatBrut> {
         clePublique: 'y',
       },
     ],
-    moi: { id: null, organisateur: true, derniers: null, rappel: false, rappelEnAttente: false },
+    moi: {
+      id: null,
+      organisateur: true,
+      derniers: null,
+      rappel: false,
+      rappelEnAttente: false,
+      changee: false,
+    },
   }
 }
 

@@ -17,6 +17,8 @@ export interface Vue {
   dateEvenement: string | null
   reglages: Reglages
   tire: boolean
+  /** Une place est ouverte après le tirage. */
+  placeTardive: boolean
   inscrits: Inscrit[]
   moi: {
     id: string | null
@@ -24,6 +26,7 @@ export interface Vue {
     derniers: Derniers | null
     rappel: boolean
     rappelEnAttente: boolean
+    changee: boolean
   }
 }
 
@@ -62,6 +65,7 @@ export async function dechiffrerEtat(etat: EtatBrut, kg: CryptoKey): Promise<Vue
     dateEvenement: etat.dateEvenement,
     reglages: etat.reglages,
     tire: etat.tire,
+    placeTardive: etat.placeTardive,
     inscrits,
     moi: etat.moi,
   }

@@ -19,7 +19,7 @@ import { lireSauvegarde, purger } from './stockage'
 
 type Etat =
   | { type: 'verification' }
-  | { type: 'formulaire'; dateEvenement: string | null }
+  | { type: 'formulaire'; dateEvenement: string | null; tardif: boolean }
   | { type: 'ferme'; raison: 'tire' | 'complet' }
   | { type: 'erreur'; erreur: unknown }
 
@@ -75,11 +75,11 @@ export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
         const o = await api.ouverture(groupe)
         if (actif) {
           setEtat(
-            o.tire
+            o.tire && !o.placeTardive
               ? { type: 'ferme', raison: 'tire' }
               : o.complet
                 ? { type: 'ferme', raison: 'complet' }
-                : { type: 'formulaire', dateEvenement: o.dateEvenement },
+                : { type: 'formulaire', dateEvenement: o.dateEvenement, tardif: o.tire },
           )
         }
       } catch (e) {
@@ -145,6 +145,11 @@ export function Invitation({ groupe, kg: kgTexte }: LienInvitation) {
             {etat.type === 'formulaire' && (
               <>
                 <p className="chapo entree">{t.invitChapo}</p>
+                {etat.tardif && (
+                  <p className="aide" role="status">
+                    {t.invitTardif}
+                  </p>
+                )}
                 <form className="bloc" onSubmit={(e) => void inscrire(e)}>
                   <Champ etiquette={t.prenomEtiquette}>
                     {(props) => (

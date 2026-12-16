@@ -138,6 +138,12 @@ export function PagePerso(creds: IdentifiantsParticipant) {
           </p>
         )}
 
+        {tire && vue.moi.changee && (
+          <p className="aide revelation-change" role="status">
+            {r.changee}
+          </p>
+        )}
+
         {!tire && (
           <div className="revelation">
             <h1>{t.persoTitre}</h1>
@@ -180,6 +186,7 @@ export function PagePerso(creds: IdentifiantsParticipant) {
             groupe={groupe}
             jeton={jeton}
             privee={privee}
+            cibleId={cibleId}
             cleCible={cible?.clePublique ?? null}
             derniers={vue.moi.derniers}
           />
