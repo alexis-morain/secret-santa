@@ -13,6 +13,7 @@ const groupe: Groupe = {
     envoyes: ['Bob'],
     vus: ['Alice'],
     soiree: false,
+    changes: [],
   },
   passes: [],
   eviterPasses: false,
@@ -55,7 +56,19 @@ describe('groupe conservé', () => {
       envoyes: ['Bob'],
       vus: [],
       soiree: false,
+      changes: [],
     })
+  })
+
+  it('garde les cibles changées après un ajout tardif, et refuse un champ mal formé', () => {
+    const avec = { ...groupe, tirage: { ...groupe.tirage, changes: ['Alice'] } }
+    localStorage.setItem('secret-santa:groupe:v1', JSON.stringify(avec))
+    expect(chargerGroupe(localStorage).tirage?.changes).toEqual(['Alice'])
+    localStorage.setItem(
+      'secret-santa:groupe:v1',
+      JSON.stringify({ ...groupe, tirage: { ...groupe.tirage, changes: 'Alice' } }),
+    )
+    expect(chargerGroupe(localStorage)).toEqual(GROUPE_VIDE)
   })
 
   it('ne laisse aucune trace pour un groupe vide', () => {

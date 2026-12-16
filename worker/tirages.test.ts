@@ -305,3 +305,151 @@ describe('alarme d’effacement', () => {
     expect(alarme).not.toBeNull()
   })
 })
+
+describe('ajout après le tirage', () => {
+  it('remplace le texte de A, range le nouveau au rang suivant et rend ce rang', async () => {
+    const { id, jeton, missions } = await publier(4)
+    const [remplace, nouvelle] = await textes(2)
+    const r = await appeler('POST', `/tirages/${id}/ajout`, {
+      jeton,
+      corps: { rang: 2, remplace, nouvelle },
+    })
+    expect(r.statut).toBe(200)
+    expect(r.json).toEqual({ rang: 4 })
+    expect((await appeler('GET', `/tirages/${id}/2`)).json.mission).toBe(remplace)
+    expect((await appeler('GET', `/tirages/${id}/4`)).json.mission).toBe(nouvelle)
+    // Les autres ne bougent pas.
+    expect((await appeler('GET', `/tirages/${id}/1`)).json.mission).toBe(missions[1])
+    expect((await appeler('GET', `/tirages/${id}/3`)).json.mission).toBe(missions[3])
+  })
+
+  it('enchaîne les ajouts : max + 1 à chaque fois', async () => {
+    const { id, jeton } = await publier(2)
+    const a = await textes(4)
+    const un = await appeler('POST', `/tirages/${id}/ajout`, {
+      jeton,
+      corps: { rang: 0, remplace: a[0], nouvelle: a[1] },
+    })
+    const deux = await appeler('POST', `/tirages/${id}/ajout`, {
+      jeton,
+      corps: { rang: 1, remplace: a[2], nouvelle: a[3] },
+    })
+    expect([un.json.rang, deux.json.rang]).toEqual([2, 3])
+  })
+
+  it('refuse sans jeton ou avec un mauvais jeton, sans rien changer', async () => {
+    const { id, missions } = await publier(3)
+    const [remplace, nouvelle] = await textes(2)
+    const corps = { rang: 0, remplace, nouvelle }
+    expect((await appeler('POST', `/tirages/${id}/ajout`, { corps })).statut).toBe(401)
+    expect(
+      (await appeler('POST', `/tirages/${id}/ajout`, { jeton: 'x'.repeat(43), corps })).statut,
+    ).toBe(401)
+    expect((await appeler('GET', `/tirages/${id}/0`)).json.mission).toBe(missions[0])
+    expect((await appeler('GET', `/tirages/${id}/3`)).statut).toBe(404)
+  })
+
+  it('répond 404 pour un rang inconnu, sans rien écrire', async () => {
+    const { id, jeton } = await publier(3)
+    const [remplace, nouvelle] = await textes(2)
+    const r = await appeler('POST', `/tirages/${id}/ajout`, {
+      jeton,
+      corps: { rang: 3, remplace, nouvelle },
+    })
+    expect(r.statut).toBe(404)
+    expect((await appeler('GET', `/tirages/${id}/3`)).statut).toBe(404)
+  })
+
+  it('répond 404 pour un tirage inconnu ou un id mal formé, sans créer de stockage', async () => {
+    const [remplace, nouvelle] = await textes(2)
+    const corps = { rang: 0, remplace, nouvelle }
+    const jeton = 'a'.repeat(43)
+    expect((await appeler('POST', '/tirages/ZZZZZZZZ/ajout', { jeton, corps })).statut).toBe(404)
+    expect((await appeler('POST', '/tirages/court/ajout', { jeton, corps })).statut).toBe(404)
+    const tables = await runInDurableObject(env.TIRAGES.getByName('ZZZZZZZZ'), (_i, etat) =>
+      etat.storage.sql
+        .exec<{ name: string }>(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\'",
+        )
+        .toArray(),
+    )
+    expect(tables).toEqual([])
+  })
+
+  it('valide le corps : champs en trop ou manquants, rang invalide, textes trop courts', async () => {
+    const { id, jeton } = await publier(3)
+    const [remplace, nouvelle] = await textes(2)
+    const mauvais: unknown[] = [
+      { rang: 0, remplace },
+      { rang: 0, remplace, nouvelle, extra: 1 },
+      { rang: -1, remplace, nouvelle },
+      { rang: 1.5, remplace, nouvelle },
+      { rang: '0', remplace, nouvelle },
+      { rang: 0, remplace: 'AAAA', nouvelle },
+      { rang: 0, remplace, nouvelle: 'x'.repeat(5500) },
+    ]
+    for (const corps of mauvais) {
+      expect((await appeler('POST', `/tirages/${id}/ajout`, { jeton, corps })).statut).toBe(400)
+    }
+  })
+
+  it('valide le corps avant de comparer le jeton : mauvais jeton et corps invalide donnent 400', async () => {
+    const { id } = await publier(3)
+    const r = await appeler('POST', `/tirages/${id}/ajout`, {
+      jeton: 'x'.repeat(43),
+      corps: { rang: -1 },
+    })
+    expect(r.statut).toBe(400)
+  })
+
+  it('refuse au plafond (100 missions + 10 places) et ne dépasse jamais le rang 1295', async () => {
+    const { id, jeton } = await publier(100)
+    for (let i = 0; i < 10; i++) {
+      const [remplace, nouvelle] = await textes(2)
+      const r = await appeler('POST', `/tirages/${id}/ajout`, {
+        jeton,
+        corps: { rang: 0, remplace, nouvelle },
+      })
+      expect(r.json).toEqual({ rang: 100 + i })
+    }
+    const [remplace, nouvelle] = await textes(2)
+    const plein = await appeler('POST', `/tirages/${id}/ajout`, {
+      jeton,
+      corps: { rang: 0, remplace, nouvelle },
+    })
+    expect(plein.statut).toBe(409)
+    expect(plein.json).toEqual({ erreur: 'complet' })
+    // Refusé en entier : le texte de A n'a pas été remplacé.
+    expect((await appeler('GET', `/tirages/${id}/0`)).json.mission).not.toBe(remplace)
+  })
+
+  it('limite les ajouts par adresse, même avec un mauvais jeton', async () => {
+    const { id } = await publier(2)
+    const [remplace, nouvelle] = await textes(2)
+    const statuts: number[] = []
+    for (let i = 0; i < 12; i++) {
+      statuts.push(
+        (
+          await appeler('POST', `/tirages/${id}/ajout`, {
+            ip: '203.0.113.80',
+            jeton: 'x'.repeat(43),
+            corps: { rang: 0, remplace, nouvelle },
+          })
+        ).statut,
+      )
+    }
+    expect(statuts.slice(0, 10)).toEqual(Array(10).fill(401))
+    expect(statuts.slice(10)).toEqual([429, 429])
+  })
+
+  it('refuse sur un tirage effacé', async () => {
+    const { id, jeton } = await publier(2)
+    await appeler('DELETE', `/tirages/${id}`, { jeton })
+    const [remplace, nouvelle] = await textes(2)
+    const r = await appeler('POST', `/tirages/${id}/ajout`, {
+      jeton,
+      corps: { rang: 0, remplace, nouvelle },
+    })
+    expect(r.statut).toBe(404)
+  })
+})

@@ -15,6 +15,8 @@ export interface TirageFait {
   envoyes: string[]
   /** Mode soirée : donneurs qui ont déjà vu leur cible sur le téléphone. */
   vus: string[]
+  /** Donneurs dont la cible a changé après le tirage (quelqu'un est arrivé) : à prévenir. */
+  changes?: string[]
   /** Mode soirée en cours : un rechargement y revient au lieu d'afficher les liens. */
   soiree: boolean
   /** Liens courts : id du tirage gardé par le serveur, jeton pour l'effacer, et date (ms) de son effacement automatique. */
@@ -117,7 +119,7 @@ function completer(valeur: unknown): unknown {
   if (!estObjet(valeur)) return valeur
   const avecPasses = { passes: [], eviterPasses: false, envies: [], ...valeur }
   if (!estObjet(valeur.tirage)) return avecPasses
-  return { ...avecPasses, tirage: { vus: [], soiree: false, ...valeur.tirage } }
+  return { ...avecPasses, tirage: { vus: [], soiree: false, changes: [], ...valeur.tirage } }
 }
 
 export const estObjet = (v: unknown): v is Record<string, unknown> =>
@@ -158,6 +160,7 @@ function estTirage(v: unknown): v is TirageFait {
     estListe(v.paires, estPaireLien) &&
     estListe(v.envoyes, estTexte) &&
     estListe(v.vus, estTexte) &&
+    (v.changes === undefined || estListe(v.changes, estTexte)) &&
     typeof v.soiree === 'boolean'
   )
 }

@@ -12,12 +12,15 @@ export interface Mission extends Partial<Evenement> {
   pour: string
   /** Idée de cadeau ou lien de liste pour la cible, saisie par l'organisateur. */
   envie?: string
+  /** Quelqu'un est arrivé après le tirage : la cible de ce lien a changé. Les anciennes versions ignorent le champ. */
+  changee?: boolean
 }
 
 export function estMission(valeur: unknown): valeur is Mission {
   if (typeof valeur !== 'object' || valeur === null) return false
   const v = valeur as Record<string, unknown>
   if (typeof v.pour !== 'string') return false
+  if (v.changee !== undefined && typeof v.changee !== 'boolean') return false
   return ['de', 'date', 'lieu', 'budget', 'notes', 'envie'].every(
     (champ) => v[champ] === undefined || typeof v[champ] === 'string',
   )

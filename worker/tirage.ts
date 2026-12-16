@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { egalEnTempsConstant } from './comparer'
 import type { Echec, Resultat } from './groupe'
+import { BORNES } from './validation'
 
 /**
  * Un Durable Object par tirage « lien court » : la liste des textes chiffrés de ses missions,
@@ -68,6 +69,36 @@ export class Tirage extends DurableObject<Env> {
       .exec<{ contenu: string }>('SELECT contenu FROM missions WHERE rang = ?', rang)
       .toArray()[0]
     return ligne ? { ok: true, mission: ligne.contenu } : echec('introuvable')
+  }
+
+  /**
+   * Quelqu'un arrive après le tirage : le texte de A (au rang `rang`) est remplacé, celui du
+   * nouveau prend le rang suivant. Tout ou rien. Le jeton est vérifié avant tout le reste, pour
+   * qu'un rang inconnu ou un tirage plein ne se devine pas sans lui.
+   */
+  async ajouter(
+    empreinte: string,
+    rang: number,
+    remplace: string,
+    nouvelle: string,
+  ): Promise<Resultat<{ rang: number }>> {
+    if (!this.existe()) return echec('introuvable')
+    const { jeton } = this.sql.exec<{ jeton: string }>('SELECT jeton FROM tirage').one()
+    if (!(await egalEnTempsConstant(jeton, empreinte))) return echec('jeton')
+    return this.ctx.storage.transactionSync((): Resultat<{ rang: number }> => {
+      const connu = this.sql.exec('SELECT 1 FROM missions WHERE rang = ?', rang).toArray()
+      if (connu.length === 0) return echec('introuvable')
+      const { total, haut } = this.sql
+        .exec<{ total: number; haut: number }>(
+          'SELECT COUNT(*) AS total, MAX(rang) AS haut FROM missions',
+        )
+        .one()
+      if (total >= BORNES.missionsMax + BORNES.missionsTardivesMax) return echec('complet')
+      const suivant = haut + 1
+      this.sql.exec('UPDATE missions SET contenu = ? WHERE rang = ?', remplace, rang)
+      this.sql.exec('INSERT INTO missions (rang, contenu) VALUES (?, ?)', suivant, nouvelle)
+      return { ok: true, rang: suivant }
+    })
   }
 
   async effacer(empreinte: string): Promise<Resultat> {

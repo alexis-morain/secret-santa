@@ -94,3 +94,26 @@ describe('ouverture d’un lien court', () => {
     ).toBeInTheDocument()
   })
 })
+
+describe('cible changée après le tirage', () => {
+  const BANDEAU = /Ta cible a changé : quelqu’un a rejoint l’échange après le tirage/
+
+  it('affiche le bandeau quand la mission porte « changee »', async () => {
+    const { cle, donnees } = await chiffrerMissionCourte({ ...mission, changee: true })
+    const user = userEvent.setup()
+    avec({ lire: vi.fn().mockResolvedValue(donnees) }, <Revelation lien={lien(cle)} />)
+    await user.click(await screen.findByRole('button', { name: 'Déplier le papier' }))
+    expect(await screen.findByText(BANDEAU)).toBeInTheDocument()
+    expect(screen.getByText(/parle-en à l’organisateur/)).toBeInTheDocument()
+    expect(screen.getByText('Bastien', { selector: '.nom-cible' })).toBeInTheDocument()
+  })
+
+  it('n’affiche rien pour une mission ordinaire', async () => {
+    const { cle, donnees } = await chiffrerMissionCourte(mission)
+    const user = userEvent.setup()
+    avec({ lire: vi.fn().mockResolvedValue(donnees) }, <Revelation lien={lien(cle)} />)
+    await user.click(await screen.findByRole('button', { name: 'Déplier le papier' }))
+    await screen.findByText('Bastien', { selector: '.nom-cible' })
+    expect(screen.queryByText(BANDEAU)).not.toBeInTheDocument()
+  })
+})

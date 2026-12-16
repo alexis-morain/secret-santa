@@ -24,6 +24,7 @@ function Banc() {
       onRefaire={() => {}}
       onSoiree={() => {}}
       onGarder={() => {}}
+      onAjouter={() => Promise.resolve({ ok: false, raison: 'inconnu' })}
     />
   )
 }
@@ -94,6 +95,7 @@ describe('résultats et partage', () => {
         onRefaire={() => {}}
         onSoiree={() => {}}
         onGarder={() => {}}
+        onAjouter={() => Promise.resolve({ ok: false, raison: 'inconnu' })}
       />,
     )
     expect(screen.getByRole('group', { name: 'Marie Claire' })).toBeInTheDocument()

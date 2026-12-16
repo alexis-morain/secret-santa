@@ -105,3 +105,22 @@ describe('mode soirée', () => {
     Reflect.deleteProperty(navigator, 'wakeLock')
   })
 })
+
+describe('mode soirée : cible changée après le tirage', () => {
+  const BANDEAU = /Ta cible a changé : quelqu’un a rejoint l’échange après le tirage/
+
+  it('prévient seulement ceux dont la cible a changé', async () => {
+    const user = userEvent.setup()
+    const tirage = { ...tirageInitial, changes: ['Bob'] }
+    render(
+      <ModeSoiree tirage={tirage} evenement={evenement} onChange={() => {}} onQuitter={() => {}} />,
+    )
+    await user.click(screen.getByRole('button', { name: 'Bob' }))
+    await user.click(screen.getByRole('button', { name: 'Oui, c’est moi' }))
+    expect(screen.getByText(BANDEAU)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'J’ai vu, je cache' }))
+    await user.click(screen.getByRole('button', { name: 'Alice' }))
+    await user.click(screen.getByRole('button', { name: 'Oui, c’est moi' }))
+    expect(screen.queryByText(BANDEAU)).not.toBeInTheDocument()
+  })
+})

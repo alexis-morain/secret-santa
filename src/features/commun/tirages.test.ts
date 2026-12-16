@@ -96,6 +96,43 @@ describe('client des liens courts', () => {
   })
 })
 
+describe('ajout après le tirage', () => {
+  it('envoie le rang et les deux textes chiffrés avec le jeton, et rend le nouveau rang', async () => {
+    const appel = vi.fn().mockResolvedValue(reponse(200, { rang: 6 }))
+    const rang = await creerClientTirages(appel, '/api').ajouter(
+      'AbCdEfGh',
+      'jeton',
+      2,
+      'aaa',
+      'bbb',
+    )
+    expect(rang).toBe(6)
+    const [url, init] = appel.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/api/tirages/AbCdEfGh/ajout')
+    expect(init.method).toBe('POST')
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer jeton')
+    expect(new Headers(init.headers).get('Content-Type')).toBe('application/json')
+    expect(JSON.parse(init.body as string)).toEqual({ rang: 2, remplace: 'aaa', nouvelle: 'bbb' })
+  })
+
+  it('distingue tirage effacé, serveur injoignable et refus', async () => {
+    const ajouter = (r: Promise<Response>) =>
+      creerClientTirages(() => r, '/api').ajouter('AbCdEfGh', 'j', 0, 'a', 'b')
+    const code = async (r: Promise<Response>) =>
+      ajouter(r).then(
+        () => 'ok',
+        (e: unknown) => (e instanceof ErreurTirages ? e.code : 'autre'),
+      )
+    expect(await code(Promise.resolve(reponse(404, { erreur: 'introuvable' })))).toBe('introuvable')
+    expect(await code(Promise.resolve(reponse(500, {})))).toBe('injoignable')
+    expect(await code(Promise.resolve(reponse(429, {})))).toBe('injoignable')
+    expect(await code(Promise.reject(new TypeError('hors ligne')))).toBe('injoignable')
+    expect(await code(Promise.resolve(reponse(401, { erreur: 'jeton' })))).toBe('refuse')
+    expect(await code(Promise.resolve(reponse(409, { erreur: 'complet' })))).toBe('complet')
+    expect(await code(Promise.resolve(reponse(200, { rang: 'x' })))).toBe('injoignable')
+  })
+})
+
 describe('délais d’attente', () => {
   /** Un réseau qui ne répond jamais : seule l'annulation par le signal le fait rendre la main. */
   const silence = (_u: string, init: RequestInit) =>
@@ -104,7 +141,12 @@ describe('délais d’attente', () => {
     })
 
   it('fixe 8 s pour publier, 10 s pour ouvrir, 8 s pour supprimer', () => {
-    expect(DELAIS_PAR_DEFAUT).toEqual({ publier: 8000, lire: 10000, supprimer: 8000 })
+    expect(DELAIS_PAR_DEFAUT).toEqual({
+      publier: 8000,
+      lire: 10000,
+      supprimer: 8000,
+      ajouter: 8000,
+    })
   })
 
   it('passe un signal d’annulation à chaque appel', async () => {
@@ -120,19 +162,34 @@ describe('délais d’attente', () => {
   })
 
   it('une publication sans réponse échoue en « injoignable » au bout du délai', async () => {
-    const api = creerClientTirages(silence, '/api', { publier: 20, lire: 20, supprimer: 20 })
+    const api = creerClientTirages(silence, '/api', {
+      publier: 20,
+      lire: 20,
+      supprimer: 20,
+      ajouter: 20,
+    })
     const debut = Date.now()
     await expect(api.publier(['aaa'])).rejects.toMatchObject({ code: 'injoignable' })
     expect(Date.now() - debut).toBeLessThan(2000)
   })
 
   it('une ouverture sans réponse échoue en « injoignable » (écran « Réessayer »)', async () => {
-    const api = creerClientTirages(silence, '/api', { publier: 20, lire: 20, supprimer: 20 })
+    const api = creerClientTirages(silence, '/api', {
+      publier: 20,
+      lire: 20,
+      supprimer: 20,
+      ajouter: 20,
+    })
     await expect(api.lire('AbCdEfGh', 0)).rejects.toMatchObject({ code: 'injoignable' })
   })
 
   it('une suppression sans réponse rend false au bout du délai', async () => {
-    const api = creerClientTirages(silence, '/api', { publier: 20, lire: 20, supprimer: 20 })
+    const api = creerClientTirages(silence, '/api', {
+      publier: 20,
+      lire: 20,
+      supprimer: 20,
+      ajouter: 20,
+    })
     expect(await api.supprimer('AbCdEfGh', 'j')).toBe(false)
   })
 
@@ -146,7 +203,12 @@ describe('délais d’attente', () => {
             init.signal?.addEventListener('abort', () => rejeter(init.signal?.reason)),
           ),
       } as unknown as Response)
-    const api = creerClientTirages(appel, '/api', { publier: 20, lire: 20, supprimer: 20 })
+    const api = creerClientTirages(appel, '/api', {
+      publier: 20,
+      lire: 20,
+      supprimer: 20,
+      ajouter: 20,
+    })
     await expect(api.lire('AbCdEfGh', 0)).rejects.toMatchObject({ code: 'injoignable' })
   })
 })

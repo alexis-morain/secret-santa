@@ -628,6 +628,25 @@ button:disabled {
 .carte-partage-nom {
   font-size: 1.875rem;
 }
+.badge-change {
+  font-family: var(--titre);
+  font-weight: 700;
+  font-size: 0.875rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: var(--nuit);
+  color: var(--ivoire);
+}
+.bloc-tardif .champ {
+  margin-bottom: 0.75rem;
+}
+.bloc-tardif .message-erreur,
+.bloc-tardif .aide[role='status'] {
+  margin: 0 0 0.75rem;
+}
+.revelation-change {
+  margin: 0 0 1rem;
+}
 .coche-envoye {
   display: flex;
   align-items: center;

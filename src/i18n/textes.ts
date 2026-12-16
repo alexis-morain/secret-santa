@@ -170,12 +170,36 @@ export const fr = {
     garder: 'Garder ce groupe pour l’an prochain',
     garderAide:
       'Télécharge un fichier à reprendre l’an prochain pour ne pas retomber sur les mêmes paires. Il ne contient pas les liens, et les paires y sont brouillées, pas secrètes : ne l’ouvre pas et ne le fais pas circuler.',
+    changeeBadge: 'Cible changée, à prévenir',
+    tardifTitre: `Quelqu’un arrive après le tirage${N}?`,
+    tardifAide:
+      'Il entre dans le tirage sans refaire les autres paires : la personne que tu choisis lui cède sa cible et lui offre un cadeau. Tu ne vois jamais qui était cette cible.',
+    tardifNom: 'Prénom de la personne qui arrive',
+    tardifIdee: 'Son idée de cadeau (facultatif)',
+    tardifCede: `Qui lui offre${N}?`,
+    tardifCedeAide: 'Cette personne lui cède sa cible.',
+    tardifCedeChoix: 'Choisis une personne',
+    tardifBouton: 'Ajouter au tirage',
+    tardifEnCours: 'Ajout en cours…',
+    tardifFait: (nom: string, cede: string) =>
+      `${nom} est dans le tirage. Envoie-lui son lien ci-dessus, et préviens ${cede}${N}: sa cible a changé.`,
+    tardifVide: 'Écris le prénom de la personne qui arrive.',
+    tardifDoublon: (nom: string) => `${nom} est déjà dans le groupe.`,
+    tardifSansDonneur: 'Choisis la personne qui lui offre.',
+    tardifInjoignable: 'Le serveur ne répond pas. Rien n’a changé, réessaie dans un instant.',
+    tardifRefuse: 'Le serveur a refusé cet ajout. Rien n’a changé.',
+    tardifComplet: 'Il n’y a plus de place pour un ajout dans ce tirage. Rien n’a changé.',
+    tardifEfface:
+      'Ce tirage n’est plus sur le serveur (expiré ou effacé). Rien n’a changé : refais le tirage pour tout le monde.',
+    tardifChiffrement: 'L’ajout a échoué dans ce navigateur. Rien n’a changé.',
   },
   partage: {
     titre: 'Secret Santa',
     sujetMail: 'Ton Secret Santa',
     message: (destinataire: string, url: string) =>
       `${destinataire}, ton papier du Secret Santa est arrivé. Il dit à qui tu offres un cadeau, ouvre-le seul${N}:\n${url}`,
+    messageChange: (destinataire: string, url: string) =>
+      `${destinataire}, ta cible a changé${N}: quelqu’un a rejoint l’échange après le tirage. Rouvre ton lien pour la voir${N}:\n${url}`,
   },
   soiree: {
     titre: 'Mode soirée',
@@ -214,6 +238,8 @@ export const fr = {
     organiser: 'Organiser mon propre tirage',
     envie: 'Son idée de cadeau',
     voirListe: 'Voir sa liste',
+    changee:
+      'Ta cible a changé : quelqu’un a rejoint l’échange après le tirage. Si tu avais déjà acheté, parle-en à l’organisateur.',
   },
   groupe: {
     choixAide: `«${N}Chacun s’inscrit lui-même${N}»${N}: tu partages un lien, chacun note son prénom et son idée de cadeau, et tu ne vois jamais qui tire qui.`,
@@ -531,12 +557,36 @@ export const en: Textes = {
     garder: 'Keep this group for next year',
     garderAide:
       'Download a file to reuse next year so nobody draws the same person twice. It has no links, and the pairs are scrambled, not secret: don’t open it or pass it around.',
+    changeeBadge: 'Name changed, let them know',
+    tardifTitre: 'Someone joins after the draw?',
+    tardifAide:
+      'They join without redrawing everyone else: the person you pick hands over their name and buys for the newcomer. You never see who that name was.',
+    tardifNom: 'First name of the newcomer',
+    tardifIdee: 'Their gift idea (optional)',
+    tardifCede: 'Who buys for them?',
+    tardifCedeAide: 'This person hands over the name they drew.',
+    tardifCedeChoix: 'Pick a person',
+    tardifBouton: 'Add to the draw',
+    tardifEnCours: 'Adding…',
+    tardifFait: (nom: string, cede: string) =>
+      `${nom} is in the draw. Send them their link above, and let ${cede} know: their name has changed.`,
+    tardifVide: 'Type the first name of the newcomer.',
+    tardifDoublon: (nom: string) => `${nom} is already in the group.`,
+    tardifSansDonneur: 'Pick who buys for them.',
+    tardifInjoignable: 'The server isn’t answering. Nothing has changed, try again in a moment.',
+    tardifRefuse: 'The server refused this addition. Nothing has changed.',
+    tardifComplet: 'There’s no room left to add anyone to this draw. Nothing has changed.',
+    tardifEfface:
+      'This draw is no longer on the server (expired or deleted). Nothing has changed: draw again for everyone.',
+    tardifChiffrement: 'The addition failed in this browser. Nothing has changed.',
   },
   partage: {
     titre: 'Secret Santa',
     sujetMail: 'Your Secret Santa',
     message: (destinataire: string, url: string) =>
       `${destinataire}, your Secret Santa note is here. It says who you’re buying a present for, so open it on your own:\n${url}`,
+    messageChange: (destinataire: string, url: string) =>
+      `${destinataire}, your name has changed: someone joined the exchange after the draw. Open your link again to see it:\n${url}`,
   },
   soiree: {
     titre: 'Party mode',
@@ -574,6 +624,8 @@ export const en: Textes = {
     organiser: 'Organise my own draw',
     envie: 'Their gift idea',
     voirListe: 'See their list',
+    changee:
+      'Your name has changed: someone joined the exchange after the draw. If you’d already bought something, talk to the organiser.',
   },
   groupe: {
     choixAide: `“Everyone signs up” means you share a link, each person adds their name and a gift idea, and you never see who draws whom.`,

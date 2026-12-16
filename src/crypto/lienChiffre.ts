@@ -44,6 +44,20 @@ async function chiffrer(
   const cle = await crypto.subtle.generateKey({ name: ALGO, length: TAILLE_CLE * 8 }, true, [
     'encrypt',
   ])
+  const cleBrute = new Uint8Array(await crypto.subtle.exportKey('raw', cle))
+  return {
+    cle: versBase64Url(cleBrute),
+    donnees: await chiffrerAvec(cle, mission, contexte, remplir),
+  }
+}
+
+/** Chiffre avec une clé donnée et un vecteur neuf : vecteur + texte chiffré, en base64url. */
+async function chiffrerAvec(
+  cle: CryptoKey,
+  mission: Mission,
+  contexte: Uint8Array<ArrayBuffer>,
+  remplir: boolean,
+): Promise<string> {
   const vecteur = crypto.getRandomValues(new Uint8Array(TAILLE_VECTEUR))
   const chiffre = new Uint8Array(
     await crypto.subtle.encrypt(
@@ -52,11 +66,10 @@ async function chiffrer(
       clairDe(mission, remplir),
     ),
   )
-  const cleBrute = new Uint8Array(await crypto.subtle.exportKey('raw', cle))
   const donnees = new Uint8Array(vecteur.length + chiffre.length)
   donnees.set(vecteur)
   donnees.set(chiffre, vecteur.length)
-  return { cle: versBase64Url(cleBrute), donnees: versBase64Url(donnees) }
+  return versBase64Url(donnees)
 }
 
 /** null pour tout texte illisible : clé fausse, contexte autre, contenu modifié ou tronqué. */
@@ -101,6 +114,17 @@ export async function dechiffrerMission(fragment: string): Promise<Mission | nul
 
 export function chiffrerMissionCourte(mission: Mission): Promise<{ cle: string; donnees: string }> {
   return chiffrer(mission, CONTEXTE_COURT, true)
+}
+
+/**
+ * Une nouvelle mission pour un lien court qui existe déjà : même clé (celle lue dans le lien),
+ * vecteur neuf, donc le lien ne change pas. Lève si la clé est illisible.
+ */
+export async function rechiffrerMissionCourte(mission: Mission, cleTexte: string): Promise<string> {
+  const cleBrute = depuisBase64Url(cleTexte)
+  if (cleBrute?.length !== TAILLE_CLE) throw new Error('Clé de lien illisible')
+  const cle = await crypto.subtle.importKey('raw', cleBrute, ALGO, false, ['encrypt'])
+  return chiffrerAvec(cle, mission, CONTEXTE_COURT, true)
 }
 
 export function dechiffrerMissionCourte(

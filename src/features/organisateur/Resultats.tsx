@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import type { PaireLien, TirageFait } from './groupe'
+import { Retardataire, type Ajouter } from './FormulaireRetardataire'
 import { lienMail, lienSms, lienWhatsApp, messagePartage } from './partage'
 import { Bouton, Papier, Planche, Revele } from '../commun/ui'
 import { images } from '../commun/images'
@@ -11,14 +12,22 @@ interface Props {
   onRefaire: () => void
   onSoiree: () => void
   onGarder: () => void
+  /** Quelqu'un arrive après le tirage : à l'appelant de changer le groupe, ou de dire pourquoi pas. */
+  onAjouter: Ajouter
 }
 
-export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder }: Props) {
+export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder, onAjouter }: Props) {
   const textes = useTextes()
   const t = textes.resultats
   // Retour du bouton « Copier » : copié, ou lien à copier à la main.
   const [copie, setCopie] = useState<{ de: string; ok: boolean } | null>(null)
   const partageNatif = typeof navigator.share === 'function'
+  const changes = tirage.changes ?? []
+  // Le message d'une cible changée dit de rouvrir le lien, pas de l'ouvrir pour la première fois.
+  const messageDe = (paire: PaireLien) =>
+    changes.includes(paire.de)
+      ? textes.partage.messageChange(paire.de, paire.lien)
+      : messagePartage(paire.de, paire.lien, textes)
 
   const marquer = (de: string, envoye: boolean) => {
     const autres = tirage.envoyes.filter((nom) => nom !== de)
@@ -29,7 +38,7 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder }: P
     try {
       await navigator.share({
         title: textes.partage.titre,
-        text: messagePartage(paire.de, paire.lien, textes),
+        text: messageDe(paire),
       })
       marquer(paire.de, true)
     } catch {
@@ -61,8 +70,9 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder }: P
 
       <div className="liste-partages">
         {tirage.paires.map((paire, rang) => {
-          const message = messagePartage(paire.de, paire.lien, textes)
+          const message = messageDe(paire)
           const envoye = tirage.envoyes.includes(paire.de)
+          const aPrevenir = changes.includes(paire.de) && !envoye
           const canaux = [
             { nom: 'WhatsApp', href: lienWhatsApp(message), nouvelOnglet: true },
             { nom: 'SMS', href: lienSms(message), nouvelOnglet: false },
@@ -78,6 +88,7 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder }: P
             >
               <div className="carte-partage-tete">
                 <span className="prenom carte-partage-nom">{paire.de}</span>
+                {aPrevenir && <span className="badge-change">{t.changeeBadge}</span>}
                 <label className="coche-envoye">
                   <input
                     type="checkbox"
@@ -124,6 +135,8 @@ export function Resultats({ tirage, onChange, onRefaire, onSoiree, onGarder }: P
           )
         })}
       </div>
+
+      <Retardataire tirage={tirage} onAjouter={onAjouter} />
 
       <div className="soiree-bloc">
         <div className="bloc-soiree">
