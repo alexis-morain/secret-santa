@@ -12,7 +12,7 @@ export class ErreurTirages extends Error {
 type Appel = (url: string, init: RequestInit) => Promise<Response>
 
 /** Au-delà, on n'attend plus : publication → liens longs, ouverture → « Réessayer ». */
-export const DELAIS_PAR_DEFAUT = { publier: 8000, lire: 10_000, supprimer: 8000 }
+export const DELAIS_PAR_DEFAUT = { publier: 8000, lire: 10_000, supprimer: 8000, ajouter: 8000 }
 
 export function creerClientTirages(
   appel: Appel = (u, i) => fetch(u, i),
@@ -68,6 +68,38 @@ export function creerClientTirages(
       try {
         const json = (await r.json()) as { mission?: unknown }
         if (typeof json.mission === 'string') return json.mission
+      } catch {
+        // Réponse illisible : traitée comme une panne.
+      }
+      throw new ErreurTirages('injoignable')
+    },
+
+    /**
+     * Une personne arrive après le tirage : le texte du rang `rang` est remplacé, `nouvelle`
+     * prend un rang neuf, rendu ici. Lève ErreurTirages : rien n'a changé côté serveur.
+     */
+    async ajouter(
+      id: string,
+      jeton: string,
+      rang: number,
+      remplace: string,
+      nouvelle: string,
+    ): Promise<number> {
+      const r = await requete(
+        `/tirages/${id}/ajout`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jeton}` },
+          body: JSON.stringify({ rang, remplace, nouvelle }),
+        },
+        delais.ajouter,
+      )
+      if (r.status === 404) throw new ErreurTirages('introuvable')
+      if (r.status >= 500 || r.status === 429) throw new ErreurTirages('injoignable')
+      if (!r.ok) throw new ErreurTirages('refuse')
+      try {
+        const json = (await r.json()) as { rang?: unknown }
+        if (typeof json.rang === 'number' && Number.isInteger(json.rang)) return json.rang
       } catch {
         // Réponse illisible : traitée comme une panne.
       }

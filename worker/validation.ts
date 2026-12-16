@@ -18,6 +18,8 @@ export const BORNES = {
   joursAvantEvenementMax: 800,
   /** Liens courts : jusqu'à 100 missions de 4 Ko de clair rempli, soit 4124 octets chiffrés (5499 caractères en base64url). */
   missionsMax: 100,
+  /** Places ajoutables après le tirage (une par retardataire) : le rang reste sous 1296, deux caractères en base 36. */
+  missionsTardivesMax: 10,
   chaineMission: 5499,
   corpsTiragesOctets: 600 * 1024,
 } as const

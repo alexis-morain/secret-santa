@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   chiffrerMission,
   chiffrerMissionCourte,
+  rechiffrerMissionCourte,
   dechiffrerMission,
   dechiffrerMissionCourte,
 } from './lienChiffre'
@@ -174,5 +175,41 @@ describe('remplissage des liens courts (le serveur ne voit pas la longueur des p
         .replace(/=+$/, '')
     const brute = new Uint8Array(await crypto.subtle.exportKey('raw', cle))
     expect(await dechiffrerMission(`1.${b64(brute)}.${b64(donnees)}`)).toEqual(mission)
+  })
+})
+
+describe('rechiffrer une mission courte avec une clé existante', () => {
+  it('garde la clé du lien : la nouvelle mission se lit avec la même clé', async () => {
+    const { cle, donnees } = await chiffrerMissionCourte(mission)
+    const nouvelle: Mission = { ...mission, pour: 'Nouveau', changee: true }
+    const autres = await rechiffrerMissionCourte(nouvelle, cle)
+    expect(await dechiffrerMissionCourte(cle, autres)).toEqual(nouvelle)
+    expect(autres).not.toBe(donnees)
+  })
+
+  it('remplit au même palier qu’un chiffrement neuf (le serveur ne lit pas la taille)', async () => {
+    const { cle, donnees } = await chiffrerMissionCourte({ pour: 'A' })
+    const autres = await rechiffrerMissionCourte({ pour: 'Un prénom nettement plus long' }, cle)
+    expect(autres.length).toBe(donnees.length)
+  })
+
+  it('utilise un vecteur neuf à chaque fois', async () => {
+    const { cle } = await chiffrerMissionCourte(mission)
+    expect(await rechiffrerMissionCourte(mission, cle)).not.toBe(
+      await rechiffrerMissionCourte(mission, cle),
+    )
+  })
+
+  it('refuse une clé illisible', async () => {
+    await expect(rechiffrerMissionCourte(mission, 'trop-court')).rejects.toThrow()
+  })
+})
+
+describe('le champ « changee » d’une mission', () => {
+  it('traverse le chiffrement des deux formes de lien', async () => {
+    const m: Mission = { ...mission, changee: true }
+    expect(await dechiffrerMission(await chiffrerMission(m))).toEqual(m)
+    const { cle, donnees } = await chiffrerMissionCourte(m)
+    expect(await dechiffrerMissionCourte(cle, donnees)).toEqual(m)
   })
 })

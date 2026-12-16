@@ -521,6 +521,24 @@ app.delete('/tirages/:id', async (c) => {
   return c.body(null, 204)
 })
 
+/**
+ * Une personne arrive après le tirage : remplace le texte de A et en range un nouveau. Le serveur
+ * ne sait toujours rien des paires, il ne voit que deux textes chiffrés et un rang.
+ */
+app.post('/tirages/:id/ajout', async (c) => {
+  const id = c.req.param('id')
+  if (!IDENTIFIANT_TIRAGE.test(id)) throw new ErreurHttp(404, 'introuvable')
+  await limiter(c, c.env.LIMITE_TIRAGE, `ajout:${adresseDe(c)}`)
+  const empreinte = await empreinteDe(c)
+  const corps = await lireObjet(c)
+  cles(corps, ['rang', 'remplace', 'nouvelle'])
+  const rang = entier(corps.rang, 0, 1295)
+  const remplace = champChiffre(corps.remplace, BORNES.chaineMission)
+  const nouvelle = champChiffre(corps.nouvelle, BORNES.chaineMission)
+  const r = ouvrir(await c.env.TIRAGES.getByName(id).ajouter(empreinte, rang, remplace, nouvelle))
+  return c.json({ rang: r.rang })
+})
+
 // ---------- Messagerie ----------
 
 function fil(valeur: unknown): Fil {

@@ -228,6 +228,22 @@ par le serveur, la clé reste dans le lien.
   deviner un id ne donne que des textes illisibles, et les lectures sont limitées par adresse.
 - **Ouverture** : `GET /secretsanta/api/tirages/:id/:rang` rend le texte chiffré, déchiffré dans
   le navigateur avec la clé du fragment. Un id ou un rang inconnu répond 404 sans rien écrire.
+- **Ajout après le tirage** : `POST /secretsanta/api/tirages/:id/ajout`, jeton de suppression en
+  `Authorization: Bearer` (le même que pour l'effacement), corps `{ rang, remplace, nouvelle }` : le
+  texte chiffré du rang `rang` est remplacé par `remplace`, `nouvelle` est rangé au rang suivant
+  (max + 1), rendu dans la réponse `{ rang }`. Les deux textes ont la forme d'une mission (4 Ko de
+  clair rempli au plus). Le lien court de celui qui cède ne change pas : le navigateur re-chiffre sa
+  nouvelle mission avec la clé lue dans son lien, au même rang (vecteur neuf, même palier de
+  remplissage). Le serveur ne reçoit toujours que des textes chiffrés et un rang : il ne sait pas
+  qui cède, ni qui arrive. Tout ou rien (une transaction). Le jeton est vérifié (temps constant)
+  avant le reste, puis l'existence du rang. Au plus 100 + 10 missions par tirage (le rang reste
+  sous 1296, deux caractères en base 36) : au-delà, 409 `complet`. Tirage ou rang inconnu : 404,
+  mauvais jeton : 401. Limite de débit : celle de l'effacement, par adresse, même avec un mauvais
+  jeton. Dans le navigateur, si l'appel échoue (injoignable, refusé, tirage effacé), le groupe de
+  l'organisateur n'est pas modifié. Sans serveur (liens longs `#1.`), les deux liens sont refaits
+  localement et l'ancien lien de celui qui cède montrerait encore son ancienne cible : il reçoit un lien neuf
+  (badge « à prévenir » sur sa carte). Un champ optionnel `changee: true` dans la mission de celui qui
+  cède fait afficher un bandeau à l'ouverture ; les anciennes versions l'ignorent.
 - **Effacement** : l'alarme est posée avant de répondre (si elle ne peut pas l'être, la création
   échoue et rien n'est gardé). Alarme du Durable Object 30 jours après la fin du jour de l'événement, ou
   90 jours après la création sans date. `DELETE /secretsanta/api/tirages/:id` avec le jeton de
