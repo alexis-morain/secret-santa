@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ContexteTextes } from '../../i18n/contexte'
 import { en } from '../../i18n/textes'
@@ -56,5 +56,55 @@ describe('le pied de page dit ce que le serveur garde, mode par mode', () => {
     await user.click(screen.getByRole('button', { name: 'Mode soirée' }))
     await screen.findByText(/Passe le téléphone/)
     expect(pied()).toMatch(/Le mode soirée n’envoie rien de plus/)
+  })
+})
+
+describe('le pied de page mène à l’activité et aux autres projets d’Alexis', () => {
+  const nav = () => screen.getByRole('navigation', { name: /autres projets|other work/ })
+  const lien = (nom: RegExp) => within(nav()).getByRole('link', { name: nom })
+
+  it('en français : le nom mène au site vitrine, puis activité, scrapers, création de site, SaaS Radar, Malt, LinkedIn', () => {
+    render(<PiedDePage />)
+    expect(screen.getByRole('link', { name: 'Alexis Morain' })).toHaveAttribute(
+      'href',
+      'https://alexis.morain.fr/',
+    )
+    expect(nav()).toHaveAccessibleName('Mes autres projets')
+    expect(lien(/Outbound et automatisation IA/)).toHaveAttribute(
+      'href',
+      'https://alexis.morain.fr/',
+    )
+    expect(lien(/Scrapers/)).toHaveAttribute('href', 'https://alexis.morain.fr/scrapers/')
+    expect(lien(/Création de site/)).toHaveAttribute(
+      'href',
+      'https://alexis.morain.fr/creation-site-internet/',
+    )
+    expect(lien(/SaaS Radar/)).toHaveAttribute('href', 'https://www.saasradar.fr/')
+    expect(lien(/Malt/)).toHaveAttribute('href', 'https://www.malt.fr/profile/alexismorain')
+    expect(lien(/LinkedIn/)).toHaveAttribute('href', 'https://www.linkedin.com/in/alexis-morain/')
+    for (const a of within(nav()).getAllByRole('link')) {
+      expect(a).toHaveAttribute('target', '_blank')
+      expect(a).toHaveAttribute('rel', expect.stringContaining('noopener'))
+    }
+  })
+
+  it('en anglais : les versions anglaises quand elles existent', () => {
+    render(
+      <ContexteTextes.Provider value={en}>
+        <PiedDePage />
+      </ContexteTextes.Provider>,
+    )
+    expect(screen.getByRole('link', { name: 'Alexis Morain' })).toHaveAttribute(
+      'href',
+      'https://alexis.morain.fr/en/',
+    )
+    expect(nav()).toHaveAccessibleName('My other work')
+    expect(lien(/scrapers/i)).toHaveAttribute('href', 'https://alexis.morain.fr/en/scrapers/')
+    expect(lien(/SaaS Radar/)).toHaveAttribute('href', 'https://www.saasradar.fr/en')
+    // La page « création de site » n'existe qu'en français : le libellé le dit.
+    expect(lien(/Website creation \(in French\)/)).toHaveAttribute(
+      'href',
+      'https://alexis.morain.fr/creation-site-internet/',
+    )
   })
 })

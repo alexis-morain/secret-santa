@@ -34,11 +34,7 @@ export function PiedDePage({
         <p className="pied-marque">Secret Santa</p>
         <p>
           {pied.avant}
-          <a
-            href="https://www.linkedin.com/in/alexis-morain/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <a href={pied.siteAuteur} target="_blank" rel="noopener noreferrer">
             Alexis Morain
           </a>
           {
@@ -58,6 +54,16 @@ export function PiedDePage({
           </a>
           {pied.fin}
         </p>
+        <p id="titre-pied-projets" className="pied-projets-titre">
+          {pied.menuProjets}
+        </p>
+        <nav className="pied-legal pied-projets" aria-labelledby="titre-pied-projets">
+          {pied.projets.map((p) => (
+            <a key={p.adresse + p.nom} href={p.adresse} target="_blank" rel="noopener noreferrer">
+              {p.nom}
+            </a>
+          ))}
+        </nav>
         <nav className="pied-legal" aria-label={pied.menuAutres}>
           <a href="#assistant-ia">{pied.assistant}</a>
           <a href="#bots">{pied.bots}</a>
