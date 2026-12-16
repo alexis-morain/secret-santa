@@ -140,7 +140,7 @@ describe('protocole', () => {
         Accept: 'application/json, text/event-stream',
         'CF-Connecting-IP': ipNeuve(),
       },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'x', params: 'a'.repeat(300 * 1024) }),
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'x', params: 'a'.repeat(600 * 1024) }),
     })
     expect(r.status).toBe(413)
   })
@@ -314,6 +314,96 @@ describe('create_draw', () => {
   })
 })
 
+describe('bornes et coût', () => {
+  it('un tirage possible mais très serré répond vite (repli par appariement)', async () => {
+    // 50 personnes, chacune exclue de 48 autres : une seule permutation (le cercle) est valide.
+    const noms = Array.from({ length: 50 }, (_, i) => `P${i}`)
+    const exclusions = noms.flatMap((de, i) =>
+      noms.filter((_, j) => j !== i && j !== (i + 1) % 50).map((pour) => ({ de, pour })),
+    )
+    const debut = performance.now()
+    const r = await appeler('create_draw', {
+      participants: noms,
+      exclusions,
+      montrer_paires: true,
+    })
+    const duree = performance.now() - debut
+    expect(r.resultat.isError).toBeUndefined()
+    expect(r.resultat.structuredContent.paires).toContainEqual({ de: 'P49', pour: 'P0' })
+    expect(duree).toBeLessThan(400)
+  })
+
+  it("refuse une exclusion de quelqu'un envers lui-même, et un couple d'une seule personne", async () => {
+    const soi = await appeler('check_draw', {
+      participants: PRENOMS,
+      exclusions: [{ de: 'Zélie', pour: 'zélie' }],
+    })
+    expect(soi.resultat.isError).toBe(true)
+    const couple = await appeler('create_draw', {
+      participants: PRENOMS,
+      couples: [['Ysolde', 'Ysolde']],
+    })
+    expect(couple.resultat.isError).toBe(true)
+  })
+
+  it('les listes sont bornées comme le moteur et le Durable Object les acceptent', async () => {
+    const trop = Array.from({ length: 101 }, (_, i) => `P${i}`)
+    const a = await appeler('check_draw', { participants: trop })
+    expect(a.resultat?.isError ?? a.json.error).toBeTruthy()
+    const couples = Array.from({ length: 51 }, (_, i) => [`A${i}`, `B${i}`])
+    const b = await appeler('check_draw', { participants: PRENOMS, couples })
+    expect(b.resultat?.isError ?? b.json.error).toBeTruthy()
+    const exclusions = Array.from({ length: 2451 }, () => ({ de: 'Zélie', pour: 'Ysolde' }))
+    const c = await appeler('check_draw', { participants: PRENOMS, exclusions })
+    expect(c.resultat?.isError ?? c.json.error).toBeTruthy()
+  })
+})
+
+describe('limite des créations', () => {
+  it('create_draw et create_group partagent 10 créations par minute et par adresse', async () => {
+    const ip = ipNeuve()
+    for (let i = 0; i < 5; i++) {
+      expect(
+        (await appeler('create_draw', { participants: PRENOMS }, ip)).resultat.isError,
+      ).toBeUndefined()
+      expect((await appeler('create_group', {}, ip)).resultat.isError).toBeUndefined()
+    }
+    const onzieme = await appeler('create_draw', { participants: PRENOMS }, ip)
+    expect(onzieme.resultat.isError).toBe(true)
+    expect(onzieme.resultat.content[0]?.text).toMatch(/minute/)
+    expect((await appeler('create_group', {}, ip)).resultat.isError).toBe(true)
+    // Le reste n'est pas touché, ni une autre adresse.
+    expect(
+      (await appeler('check_draw', { participants: PRENOMS }, ip)).resultat.isError,
+    ).toBeUndefined()
+    expect(
+      (await appeler('create_draw', { participants: PRENOMS })).resultat.isError,
+    ).toBeUndefined()
+  })
+})
+
+describe('consignes au modèle', () => {
+  it('create_draw dit de ne pas ouvrir les liens, create_group quand le préférer', async () => {
+    const liste = await rpc('tools/list', {})
+    const d = Object.fromEntries(
+      liste.json.result.tools.map((t: { name: string; description: string }) => [
+        t.name,
+        t.description,
+      ]),
+    )
+    expect(d.create_draw).toMatch(/never open/i)
+    expect(d.create_draw).toMatch(/never (reveal|announce)/i)
+    expect(d.create_draw).toMatch(/hand .*organizer/i)
+    expect(d.create_draw).toMatch(/takes part|participates/i)
+    expect(d.create_group).toMatch(/prefer/i)
+    expect(d.create_group).toMatch(/nobody.*pairs|no one.*pairs/i)
+    const r = await appeler('create_draw', { participants: PRENOMS })
+    expect(r.resultat.content[0]?.text).toMatch(/ne les ouvre pas/i)
+    const en = await appeler('create_draw', { participants: PRENOMS, langue: 'en' })
+    expect(en.resultat.content[0]?.text).toMatch(/do not open/i)
+  })
+})
+
 describe('delete_draw', () => {
   it('le bon jeton efface ; les liens ne marchent plus ; un mauvais jeton refuse', async () => {
     const c = await appeler('create_draw', { participants: PRENOMS })
@@ -334,8 +424,10 @@ describe('delete_draw', () => {
     )
     expect(lu.status).toBe(404)
 
+    // Idempotent : un second appel dit « déjà effacé », sans erreur.
     const encore = await appeler('delete_draw', { id, jeton: jetonSuppression })
-    expect(encore.resultat.isError).toBe(true)
+    expect(encore.resultat.isError).toBeUndefined()
+    expect(encore.resultat.structuredContent).toEqual({ efface: true })
   })
 
   it('refuse un identifiant ou un jeton mal formés', async () => {

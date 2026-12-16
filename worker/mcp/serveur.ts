@@ -1,14 +1,8 @@
 import { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { IDENTIFIANT_TIRAGE, BORNES } from '../validation'
-import {
-  creerGroupe,
-  creerTirage,
-  ErreurOutil,
-  supprimerTirage,
-  verifierTirage,
-  type EntreesDonnees,
-} from './outils'
+import { creerGroupe, creerTirage, ErreurOutil, supprimerTirage, verifierTirage } from './outils'
+import { textesDe } from './textes'
 
 /**
  * Le serveur MCP : les outils, leurs schémas et leurs descriptions (en anglais, les LLM les
@@ -36,7 +30,7 @@ const exclusions = z
 
 const couples = z
   .array(z.tuple([prenom, prenom]))
-  .max(BORNES.participantsMax)
+  .max(BORNES.missionsMax / 2)
   .optional()
   .describe('Pairs of people who must not draw each other (excluded in both directions).')
 
@@ -56,10 +50,17 @@ const texte = (contenu: string, structure: Record<string, unknown>, erreur = fal
 /** Une erreur de l'appelant se dit telle quelle ; une panne ne dit rien (une erreur peut porter un prénom). */
 function enReponse(e: unknown) {
   if (e instanceof ErreurOutil) return texte(e.message, { erreur: e.message }, true)
-  return texte('Internal error, try again later.', { erreur: 'interne' }, true)
+  return texte(textesDe('fr').interne + ' / ' + textesDe('en').interne, { erreur: 'interne' }, true)
 }
 
-export function creerServeurMcp(env: Env): McpServer {
+/**
+ * `creationAutorisee` : le limiteur des créations (10 par minute et par adresse), appelé avant
+ * `create_draw` et `create_group` : ils écrivent, les autres outils non.
+ */
+export function creerServeurMcp(env: Env, creationAutorisee: () => Promise<boolean>): McpServer {
+  const limiterCreation = async (langue: 'fr' | 'en') => {
+    if (!(await creationAutorisee())) throw new ErreurOutil(textesDe(langue).tropDeCreations)
+  }
   const serveur = new McpServer(
     { name: 'secret-santa', version: '1.0.0' },
     {
@@ -86,11 +87,9 @@ export function creerServeurMcp(env: Env): McpServer {
     (entrees) => {
       try {
         const lg = entrees.langue ?? 'fr'
-        const r = verifierTirage(entrees as EntreesDonnees, lg)
+        const r = verifierTirage(entrees, lg)
         return r.possible
-          ? texte(lg === 'en' ? 'A draw is possible.' : 'Un tirage est possible.', {
-              possible: true,
-            })
+          ? texte(textesDe(lg).possible, { possible: true })
           : texte(r.raison, { possible: false, raison: r.raison })
       } catch (e) {
         return enReponse(e)
@@ -103,7 +102,7 @@ export function creerServeurMcp(env: Env): McpServer {
     {
       title: 'Draw Secret Santa and get the links',
       description:
-        'Run a Secret Santa draw and return one private link per participant. Each link reveals only whom that person gives a gift to: send it to its owner only. The assistant (and its provider) sees the names and the links, so can open them; ask for pairs only if the organizer agreed to see them (montrer_paires, off by default). Names are processed during the call and never stored. Keep the id and deletion token: delete_draw needs them. The server erases the draw by itself after the event.',
+        'Run a Secret Santa draw and return one private link per participant. Each link shows its owner whom they give a gift to. Never open the links, never reveal or announce who gives to whom, and do not comment on the links. Hand the links to the organizer, who sends each person only their own link; if the user takes part themselves, do not comment on their link either. The assistant and its provider can see the names and the links: ask for pairs only if the organizer agreed to see them (montrer_paires, off by default). Names are processed during the call and never stored. Keep the id and the deletion token: delete_draw needs them. The server erases the draw by itself after the event.',
       inputSchema: z.object({
         participants,
         exclusions,
@@ -131,26 +130,18 @@ export function creerServeurMcp(env: Env): McpServer {
       try {
         const { montrer_paires: montrerPaires, ...reste } = entrees
         const lg = entrees.langue ?? 'fr'
+        await limiterCreation(lg)
         const s = await creerTirage(env, { ...reste, montrerPaires })
-        const lignes = s.liens.map((l) => `- ${l.participant}: ${l.lien}`)
-        const paires = s.paires?.map((p) => `- ${p.de} → ${p.pour}`)
-        const corps =
-          lg === 'en'
-            ? [
-                'Draw done. Send each link to its owner only:',
-                ...lignes,
-                ...(paires ? ['', 'Pairs (as requested):', ...paires] : []),
-                '',
-                `Erased automatically on ${s.effacementLe}. To erase it earlier: delete_draw with id "${s.id}" and token "${s.jetonSuppression}" (keep them).`,
-              ]
-            : [
-                'Tirage fait. Envoie chaque lien à son propriétaire seulement :',
-                ...lignes,
-                ...(paires ? ['', 'Paires (demandées) :', ...paires] : []),
-                '',
-                `Effacé automatiquement le ${s.effacementLe}. Pour l'effacer avant : delete_draw avec l'id « ${s.id} » et le jeton « ${s.jetonSuppression} » (à garder).`,
-              ]
-        return texte(corps.join('\n'), { ...s })
+        return texte(
+          textesDe(lg).tirage({
+            liens: s.liens,
+            paires: s.paires,
+            effacementLe: s.effacementLe,
+            id: s.id,
+            jeton: s.jetonSuppression,
+          }),
+          { ...s },
+        )
       } catch (e) {
         return enReponse(e)
       }
@@ -162,7 +153,7 @@ export function creerServeurMcp(env: Env): McpServer {
     {
       title: 'Create a sign-up group',
       description:
-        'Create a "everyone signs up" Secret Santa group: people register themselves with the invitation link, then the organizer runs the draw on the site. No names are needed here. Returns an invitation link (share it with everyone) and an organizer link (keep it secret: it runs the draw).',
+        'Create an "everyone signs up" Secret Santa group. Prefer this over create_draw when the participants can sign up themselves: each person adds their own name and gift idea with the invitation link, they get anonymous messaging with their giver or recipient, and nobody sees the pairs, not even the organizer or this assistant. The organizer then runs the draw on the site. No names are needed here. Returns an invitation link (share it with everyone) and an organizer link (keep it secret: it runs the draw).',
       inputSchema: z.object({
         ...details,
         messagerie: z
@@ -188,13 +179,13 @@ export function creerServeurMcp(env: Env): McpServer {
     },
     async ({ max_participants: maxParticipants, ...entrees }) => {
       try {
-        const g = await creerGroupe(env, { ...entrees, maxParticipants })
         const lg = entrees.langue ?? 'fr'
-        const corps =
-          lg === 'en'
-            ? `Group created.\nInvitation (share with everyone): ${g.invitation}\nOrganizer (keep secret, runs the draw): ${g.organisateur}`
-            : `Groupe créé.\nInvitation (à partager à tous) : ${g.invitation}\nOrganisateur (à garder secret, lance le tirage) : ${g.organisateur}`
-        return texte(corps, { invitation: g.invitation, organisateur: g.organisateur })
+        await limiterCreation(lg)
+        const g = await creerGroupe(env, { ...entrees, maxParticipants })
+        return texte(textesDe(lg).groupe(g.invitation, g.organisateur), {
+          invitation: g.invitation,
+          organisateur: g.organisateur,
+        })
       } catch (e) {
         return enReponse(e)
       }
@@ -206,7 +197,7 @@ export function creerServeurMcp(env: Env): McpServer {
     {
       title: 'Erase a draw',
       description:
-        'Erase a draw made with create_draw, so its links stop working. Needs the id and the deletion token returned by create_draw. Cannot be undone.',
+        'Erase a draw made with create_draw, so its links stop working. Needs the id and the deletion token returned by create_draw. Cannot be undone. Calling it again on an erased draw changes nothing.',
       inputSchema: z.object({
         id: z.string().regex(IDENTIFIANT_TIRAGE).describe('Draw id returned by create_draw.'),
         jeton: z
@@ -225,8 +216,9 @@ export function creerServeurMcp(env: Env): McpServer {
     },
     async ({ id, jeton, langue: lg }) => {
       try {
-        await supprimerTirage(env, id, jeton, lg ?? 'fr')
-        return texte(lg === 'en' ? 'Draw erased.' : 'Tirage effacé.', { efface: true })
+        const t = textesDe(lg ?? 'fr')
+        const existait = await supprimerTirage(env, id, jeton, lg ?? 'fr')
+        return texte(existait ? t.efface : t.dejaEfface, { efface: true })
       } catch (e) {
         return enReponse(e)
       }

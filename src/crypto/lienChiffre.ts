@@ -89,6 +89,7 @@ async function dechiffrer(
       cle,
       donnees.slice(TAILLE_VECTEUR),
     )
+    // `ignoreBOM` : exigé par les types du projet Worker, qui ne le laissent pas facultatif (défaut inchangé).
     const valeur: unknown = JSON.parse(
       new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(clair),
     )

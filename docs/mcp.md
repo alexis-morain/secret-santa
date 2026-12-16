@@ -11,7 +11,7 @@ Streamable HTTP, **sans état** : pas de session, pas de flux serveur (seul POST
 DELETE donnent 405), réponses en JSON. Bibliothèque : le SDK officiel `@modelcontextprotocol/server`
 (2.4.0, avec `zod` pour les schémas), transport web standard, un serveur neuf par requête. Le paquet
 `agents` (`createMcpHandler`) n'a pas été retenu : il apporte vite, rollup, postcss et d'autres
-paquets dont `npm audit --omit=dev` (CI) relève des failles, pour un gain nul ici. Le code est dans `worker/mcp/` : `route.ts` (chemin, origine, limite, transport), `serveur.ts` (outils,
+paquets dont `npm audit --omit=dev` (CI) relève des failles, pour un gain nul ici. Le code est dans `worker/mcp/` : `route.ts` (origine, limites, transport), `textes.ts` (tout ce que le MCP écrit, fr et en), `serveur.ts` (outils,
 schémas, descriptions), `outils.ts` (ce que fait chaque outil, sans le protocole).
 
 ## Se connecter
@@ -36,9 +36,13 @@ français ou en anglais selon le paramètre `langue` (défaut : `fr`).
 | `check_draw`   | Un tirage est-il possible (participants, `exclusions`, `couples`) ? Sinon, la raison en nommant qui bloque. Ne garde rien.    | lecture seule, idempotent |
 | `create_draw`  | Tire, chiffre une mission par personne, publie les textes chiffrés. Rend un lien par prénom, l'id et le jeton de suppression. | écrit, non destructif     |
 | `create_group` | Crée un groupe « chacun s'inscrit » : lien d'invitation (à partager) et lien d'organisateur (secret).                         | écrit, non destructif     |
-| `delete_draw`  | Efface un tirage (id + jeton de suppression). Les liens cessent de marcher.                                                   | destructif, idempotent    |
+| `delete_draw`  | Efface un tirage (id + jeton de suppression). Les liens cessent de marcher. Un second appel dit « déjà effacé », sans erreur. | destructif, idempotent    |
 
-`create_draw` reprend les règles du site : 2 à 100 participants, prénoms nettoyés et doublons
+`create_draw` reprend les règles du site : 2 à 100 participants (ce que le Durable Object `Tirage`
+accepte), au plus 50 couples (100 personnes) et 2450 exclusions (50 × 49, comme l'API du site) ; une
+exclusion ou un couple d'une personne avec elle-même est refusé. Le modèle reçoit la consigne de ne
+jamais ouvrir les liens ni annoncer une paire, de les remettre à l'organisateur et de ne pas
+commenter celui de l'utilisateur s'il participe. Prénoms prénoms nettoyés et doublons
 refusés comme dans l'appli, exclusions et couples, date (`AAAA-MM-JJ`, mêmes bornes que l'API),
 lieu, budget, notes, une idée de cadeau par personne. **Les paires ne sortent que si
 `montrer_paires` est vrai** (faux par défaut). Le tirage est effacé 30 jours après le jour de
@@ -66,17 +70,32 @@ les bots (`docs/bots/`).
 
 ## Abus
 
-Pas de Turnstile possible. Limiteur `LIMITE_MCP` (binding ratelimit, 120 appels POST par minute et
-par adresse : beaucoup d'utilisateurs partagent l'adresse d'un fournisseur de LLM), plus les bornes
-existantes : corps de 256 Ko au plus, 100 participants, 2450 exclusions. Pas de plafond global :
+Pas de Turnstile possible. Deux limiteurs, par adresse :
+
+- `LIMITE_MCP` : 120 appels POST par minute (beaucoup d'utilisateurs partagent l'adresse d'un
+  fournisseur de LLM) ;
+- créations (`create_draw` et `create_group`, partagées) : 10 par minute, le plafond de la création
+  sur le site. C'est le binding `LIMITE_CREATION` avec une clé préfixée `mcp:<adresse>`, donc compté à
+  part de celui du site.
+
+Côté CPU : `create_draw` ne tente que 500 permutations (`ESSAIS_MAX`) avant le repli par
+appariement, toujours valide ; un cas très serré (50 personnes, chacune exclue de 48 autres) répond
+en quelques dizaines de millisecondes. Dans ces cas serrés, la distribution des tirages est moins
+uniforme que sur le site (200 000 essais dans le navigateur), jamais invalide. Le corps d'une requête
+est limité à 512 Ko, soit le pire appel permis. Pas de plafond global :
 si un abus apparaît, la suite est un plafond de tirages par heure dans un Durable Object (à décider,
 rien d'inventé ici).
 
 ## Limites
 
 - Un appel qui porte un en-tête `Origin` (une page web) n'est accepté que de `alexis.morain.fr`, de
-  l'hôte de `URL_PUBLIQUE` ou de `localhost` ; il n'y a pas d'en-têtes CORS. Les connecteurs des
-  assistants appellent depuis leurs serveurs, sans `Origin`.
+  l'hôte de `URL_PUBLIQUE` ou de `localhost` ; il n'y a pas d'en-têtes CORS et pas de réponse à `OPTIONS` (405) :
+  **les clients exécutés dans un navigateur ne sont pas visés**. Les connecteurs des assistants et
+  Claude Code appellent depuis un serveur ou un terminal, sans `Origin` ; l'inspecteur MCP passe par
+  son propre proxy.
+- Le code du MCP est chargé à la demande (`import()` dans `worker/index.ts`) : le SDK et zod ne sont
+  évalués qu'au premier appel sur `/secretsanta/mcp`. Ni `config/_headers` ni la CSP ne s'y appliquent
+  (ils ne concernent que les assets) et le site garde les siens.
 - Protocole : le transport sans état du SDK 2.4 parle le cycle `initialize` (celui de tous les
   clients actuels). Les clients du futur protocole « sans handshake » ne sont pas visés ici.
 - Pas d'outil de lecture d'un tirage : un lien se lit sur le site, avec sa clé.

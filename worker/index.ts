@@ -13,7 +13,6 @@ import {
   traiterDiscord,
 } from './bots/discord'
 import { planifier } from './bots/taches'
-import { CHEMIN_MCP, repondreMcp } from './mcp/route'
 import { traiterTelegram } from './bots/telegram'
 import type { CodeEchec, Echec, Fil, Reglages } from './groupe'
 import {
@@ -610,14 +609,25 @@ app.delete('/groupes/:groupe', async (c) => {
 })
 
 // Le MCP vit hors de /api : son chemin passe d'abord, tout le reste est l'API (ou les assets).
+// Son code (SDK, zod) n'est chargé qu'au premier appel : il ne pèse pas sur le reste.
+const CHEMIN_MCP = '/secretsanta/mcp'
+
+/** Jamais posé en production : seul `wrangler dev --var` coupe la limitation (e2e locaux). */
+const limiteurs = (env: Env) => {
+  const coupee = String(env.SANS_LIMITE_DEBIT) === '1'
+  return {
+    appel: async (ip: string) => coupee || (await env.LIMITE_MCP.limit({ key: ip })).success,
+    // Même plafond que la création sur le site (10 par minute), compté à part : clé préfixée.
+    creation: async (ip: string) =>
+      coupee || (await env.LIMITE_CREATION.limit({ key: `mcp:${ip}` })).success,
+  }
+}
+
 export default {
-  fetch(request: Request, env: Env, ctx: ExecutionContext): Response | Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     if (new URL(request.url).pathname === CHEMIN_MCP) {
-      return repondreMcp(request, env, async (ip) => {
-        // Jamais posé en production : seul `wrangler dev --var` coupe la limitation (e2e locaux).
-        if (String(env.SANS_LIMITE_DEBIT) === '1') return true
-        return (await env.LIMITE_MCP.limit({ key: ip })).success
-      })
+      const { repondreMcp } = await import('./mcp/route')
+      return repondreMcp(request, env, limiteurs(env))
     }
     return app.fetch(request, env, ctx)
   },

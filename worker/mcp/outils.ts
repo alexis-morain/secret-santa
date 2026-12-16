@@ -11,9 +11,10 @@ import { nettoyerEnvie } from '../../src/domain/envies'
 import type { Evenement, Mission } from '../../src/domain/evenement'
 import { hasardCrypto, melanger } from '../../src/domain/hasard'
 import { cleNom, nettoyerNom } from '../../src/domain/noms'
-import { tirer, verifierFaisable, type Echec, type Exclusion } from '../../src/domain/tirage'
+import { tirer, verifierFaisable, type Exclusion } from '../../src/domain/tirage'
 import { echeanceServeur, fragmentCourt } from '../../src/features/commun/liensCourts'
-import { BORNES, ErreurHttp, dateEvenement } from '../validation'
+import { ErreurHttp, BORNES, dateEvenement } from '../validation'
+import { textesDe, type Langue } from './textes'
 
 /**
  * Ce que font les outils du MCP, sans le protocole : des entrées déjà typées (zod) vers des
@@ -22,8 +23,14 @@ import { BORNES, ErreurHttp, dateEvenement } from '../validation'
  * (comme le navigateur) et oublie le reste. Aucun prénom n'est écrit en base ni dans un journal.
  */
 
-/** Langue des réponses (même valeurs que `Langue` du site, dont le fichier lit `import.meta.env`, absent du Worker). */
-export type Langue = 'fr' | 'en'
+export type { Langue }
+
+/**
+ * Essais de permutation avant le repli par appariement. Le site en tente 200 000 dans le navigateur
+ * de l'organisateur ; ici, c'est le CPU du Worker, ouvert à tous : 500 essais, puis le repli (toujours
+ * valide). Les cas serrés sortent moins uniformes que sur le site, jamais invalides.
+ */
+export const ESSAIS_MAX = 500
 
 /** Une erreur dite à celui qui appelle l'outil (jamais une panne : le LLM peut corriger et réessayer). */
 export class ErreurOutil extends Error {}
@@ -70,15 +77,11 @@ export function adresseSite(env: Env, fragment: string, langue: Langue): string 
   return `${base}/${langue === 'en' ? 'en/' : ''}#${fragment}`
 }
 
-function dire(fr_: string, en_: string, langue: Langue): string {
-  return langue === 'en' ? en_ : fr_
-}
-
 /** Prénoms nettoyés comme dans l'appli ; un nom vide est une erreur. Les doublons sont jugés par le moteur. */
 function nomsPropres(participants: readonly string[], langue: Langue): string[] {
   const noms = participants.map(nettoyerNom)
   if (noms.some((n) => n === '')) {
-    throw new ErreurOutil(dire('Un prénom est vide.', 'A name is empty.', langue))
+    throw new ErreurOutil(textesDe(langue).prenomVide)
   }
   return noms
 }
@@ -88,69 +91,28 @@ function reglesDe(entrees: EntreesDonnees, noms: readonly string[], langue: Lang
   const connus = new Map(noms.map((n) => [cleNom(n), n]))
   const trouver = (nom: string): string => {
     const connu = connus.get(cleNom(nom))
-    if (connu === undefined) {
-      throw new ErreurOutil(
-        dire(
-          `« ${nom} » n'est pas dans la liste des participants.`,
-          `"${nom}" is not in the list of participants.`,
-          langue,
-        ),
-      )
-    }
+    if (connu === undefined) throw new ErreurOutil(textesDe(langue).inconnu(nom))
     return connu
   }
   const regles: Exclusion[] = []
-  for (const { de, pour } of entrees.exclusions ?? [])
-    regles.push({ de: trouver(de), pour: trouver(pour) })
+  const sansSoi = (x: string, y: string) => {
+    if (x === y) throw new ErreurOutil(textesDe(langue).soiMeme(x))
+  }
+  for (const { de, pour } of entrees.exclusions ?? []) {
+    const [x, y] = [trouver(de), trouver(pour)]
+    sansSoi(x, y)
+    regles.push({ de: x, pour: y })
+  }
   for (const [a, b] of entrees.couples ?? []) {
     const [x, y] = [trouver(a), trouver(b)]
+    sansSoi(x, y)
     regles.push({ de: x, pour: y }, { de: y, pour: x })
   }
   return regles
 }
 
 function verifierTaille(noms: readonly string[], langue: Langue): void {
-  if (noms.length > BORNES.missionsMax) {
-    throw new ErreurOutil(
-      dire(
-        `Au plus ${BORNES.missionsMax} participants.`,
-        `At most ${BORNES.missionsMax} participants.`,
-        langue,
-      ),
-    )
-  }
-}
-
-const enumerer = (noms: readonly string[], et: string) =>
-  noms.length <= 1 ? noms.join('') : `${noms.slice(0, -1).join(', ')} ${et} ${noms.at(-1) ?? ''}`
-
-/**
- * Pourquoi le tirage est impossible, en nommant qui bloque. Mêmes phrases que l'interface
- * (`messageEchec`), reprises ici : importer ses textes ferait entrer tout le dictionnaire du site dans le Worker.
- */
-function messageDe(echec: Echec, langue: Langue): string {
-  switch (echec.type) {
-    case 'trop-peu':
-      return dire('Il faut au moins 2 personnes.', 'You need at least 2 people.', langue)
-    case 'doublon':
-      return dire(
-        `« ${echec.nom} » est déjà dans la liste.`,
-        `"${echec.nom}" is already on the list.`,
-        langue,
-      )
-    case 'sans-cible':
-      return dire(
-        `${echec.nom} ne peut offrir à personne : retire une de ses exclusions.`,
-        `${echec.nom} can't give to anyone. Remove one of their exclusions.`,
-        langue,
-      )
-    case 'blocage':
-      return dire(
-        `${enumerer(echec.donneurs, 'et')} ne peuvent offrir qu'à ${enumerer(echec.cibles, 'et')} : il manque une personne. Retire une exclusion.`,
-        `${enumerer(echec.donneurs, 'and')} can only give to ${enumerer(echec.cibles, 'and')}, so someone would be left out. Remove an exclusion.`,
-        langue,
-      )
-  }
+  if (noms.length > BORNES.missionsMax) throw new ErreurOutil(textesDe(langue).tropDeMonde)
 }
 
 /** Un tirage est-il possible ? Ne tire rien, ne garde rien. */
@@ -161,7 +123,9 @@ export function verifierTirage(
   const noms = nomsPropres(entrees.participants, langue)
   verifierTaille(noms, langue)
   const echec = verifierFaisable(noms, reglesDe(entrees, noms, langue))
-  return echec === null ? { possible: true } : { possible: false, raison: messageDe(echec, langue) }
+  return echec === null
+    ? { possible: true }
+    : { possible: false, raison: textesDe(langue).echec(echec) }
 }
 
 function evenementDe(entrees: EntreesEvenement, maintenant: number, langue: Langue): Evenement {
@@ -171,13 +135,7 @@ function evenementDe(entrees: EntreesEvenement, maintenant: number, langue: Lang
       date = dateEvenement(entrees.date, maintenant)
     } catch (e) {
       if (!(e instanceof ErreurHttp)) throw e
-      throw new ErreurOutil(
-        dire(
-          "Date refusée : AAAA-MM-JJ, pas passée depuis plus d'un jour, à moins de 800 jours.",
-          'Date refused: YYYY-MM-DD, not more than a day in the past, within 800 days.',
-          langue,
-        ),
-      )
+      throw new ErreurOutil(textesDe(langue).dateRefusee)
     }
   }
   return {
@@ -203,21 +161,13 @@ export async function creerTirage(
   const idees = new Map<string, string>()
   for (const [nom, texte] of Object.entries(entrees.idees ?? {})) {
     const connu = noms.find((n) => cleNom(n) === cleNom(nom))
-    if (connu === undefined) {
-      throw new ErreurOutil(
-        dire(
-          `« ${nom} » n'est pas dans la liste des participants.`,
-          `"${nom}" is not in the list of participants.`,
-          langue,
-        ),
-      )
-    }
+    if (connu === undefined) throw new ErreurOutil(textesDe(langue).inconnu(nom))
     const envie = nettoyerEnvie(texte)
     if (envie !== '') idees.set(connu, envie)
   }
 
-  const resultat = tirer(noms, regles, hasardCrypto)
-  if (!resultat.ok) throw new ErreurOutil(messageDe(resultat.echec, langue))
+  const resultat = tirer(noms, regles, hasardCrypto, { essaisMax: ESSAIS_MAX })
+  if (!resultat.ok) throw new ErreurOutil(textesDe(langue).echec(resultat.echec))
 
   const courtes = await Promise.all(
     resultat.paires.map((paire) => {
@@ -307,18 +257,18 @@ export async function creerGroupe(
   }
 }
 
-/** Efface un tirage avec son jeton de suppression. */
+/**
+ * Efface un tirage avec son jeton de suppression. Rend false s'il n'existait plus (déjà effacé ou
+ * inconnu) : un second appel n'est pas une erreur. Un mauvais jeton, lui, est refusé.
+ */
 export async function supprimerTirage(
   env: Env,
   id: string,
   jeton: string,
   langue: Langue,
-): Promise<void> {
+): Promise<boolean> {
   const r = await env.TIRAGES.getByName(id).effacer(await empreinteJeton(jeton))
-  if (r.ok) return
-  throw new ErreurOutil(
-    r.code === 'jeton'
-      ? dire('Jeton de suppression refusé.', 'Deletion token refused.', langue)
-      : dire('Tirage introuvable (déjà effacé ?).', 'Draw not found (already deleted?).', langue),
-  )
+  if (r.ok) return true
+  if (r.code === 'jeton') throw new ErreurOutil(textesDe(langue).jetonRefuse)
+  return false
 }
