@@ -688,6 +688,31 @@ describe('messagerie : la numérotation ne revient pas en arrière', () => {
     expect(lus.json.messages.map((m: { n: number }) => m.n)).toEqual([4])
   })
 
+  it('A écrit au nouveau avec une paire neuve : pas de cle-differente', async () => {
+    const g = await groupeTire()
+    const a = g.membres[0]!
+    const cibleA = await cibleDe(g, a)
+    const ecrire = async (jeton: string, publique: string) =>
+      appeler('POST', `/groupes/${g.groupe}/messages`, {
+        jeton,
+        corps: {
+          fil: 'donne',
+          cleSanta: publique,
+          contenu: await chiffrerChamp(g.kg, 'idee', 'x'),
+        },
+      })
+    expect((await ecrire(a.jeton, (await genererPaireMessagerie()).publique)).statut).toBe(201)
+    await ouvrirPlace(g, a)
+    const { membre: eva } = await rejoindre(g, 'Eva')
+    // Le fil vers l'ancienne cible est parti : A en ouvre un neuf vers Eva, avec une autre clé.
+    expect(await cibleDe(g, a)).toBe(eva.id)
+    const r = await ecrire(a.jeton, (await genererPaireMessagerie()).publique)
+    expect([r.statut, r.json.n]).toEqual([201, 1])
+    // Et Eva, Santa de l'ancienne cible, ouvre aussi un fil neuf.
+    expect((await ecrire(eva.jeton, (await genererPaireMessagerie()).publique)).statut).toBe(201)
+    expect(cibleA).toBeTruthy()
+  })
+
   it('un nouveau tirage remet les compteurs à zéro', async () => {
     const g = await groupeTire()
     const a = g.membres[0]!

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import {
   chiffrerChamp,
   exporterCleGroupe,
+  importerCleGroupe,
   genererCleGroupe,
   genererPaireMessagerie,
 } from '../../crypto/groupe'
@@ -15,7 +16,7 @@ import { ContexteApi } from './contexteApi'
 import { GroupeOrganisateur } from './GroupeOrganisateur'
 import { Invitation } from './Invitation'
 import { lireLienGroupe } from './liens'
-import { memoriser } from './stockage'
+import { lireSauvegarde, memoriser } from './stockage'
 import { PagePerso } from './PagePerso'
 import { creerServeurFactice, type ServeurFactice } from './serveurFactice'
 import { chiffrerEvenement } from './vue'
@@ -235,4 +236,56 @@ describe('page de celui dont la cible a changé', () => {
     await screen.findByRole('button', { name: 'Déplier le papier' })
     expect(screen.queryByText(/Ta cible a changé/)).not.toBeInTheDocument()
   })
+})
+
+describe('messagerie de celui dont la cible a changé', () => {
+  it('repart de zéro et d’une paire neuve, et peut écrire au nouveau', async () => {
+    const { s, kgTexte, membres } = await groupeTire()
+    const alice = membres[0]!
+    const ancienne = await s.client.maCible(G, alice.jeton)
+    // Ce navigateur avait lu 5 messages et gardait la paire du fil vers l'ancienne cible.
+    const vieille = await genererPaireMessagerie()
+    memoriser(localStorage, G, {
+      kg: kgTexte,
+      moi: { id: alice.id, jeton: alice.jeton, privee: alice.privee },
+      fil: { privee: vieille.privee, publique: vieille.publique },
+      lus: { donne: 5, recu: 0 },
+      cibleLue: ancienne.cible,
+    })
+    // Quelqu'un prend la place d'Alice : sa cible devient le nouveau.
+    s.groupe.placeTardive = alice.id
+    const eva = await s.client.rejoindre(G, { prenom: 'Eva', clePublique: 'y' }, 'jeton-de-test')
+    expect((await s.client.maCible(G, alice.jeton)).cible).toBe(eva.participant)
+    const evaPaire = await genererPaireMessagerie()
+    s.groupe.participants.find((p) => p.id === eva.participant)!.clePublique = evaPaire.publique
+    s.groupe.participants.find((p) => p.id === eva.participant)!.prenom = await chiffrerChamp(
+      await importerCleGroupe(kgTexte).then((k) => k!),
+      'prenom',
+      'Eva',
+    )
+
+    const user = userEvent.setup()
+    avec(
+      s,
+      <PagePerso
+        groupe={G}
+        kg={kgTexte}
+        participant={alice.id}
+        jeton={alice.jeton}
+        privee={alice.privee}
+      />,
+    )
+    const deplier = await screen.findByRole('button', { name: 'Déplier le papier' })
+    await waitFor(() => expect(deplier).toBeEnabled())
+    await user.click(deplier)
+    await user.click(await screen.findByRole('button', { name: /À ma cible/ }))
+    await user.type(await screen.findByLabelText('Ton message'), 'Bienvenue')
+    await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+    expect(await screen.findByText('Bienvenue', { selector: '.message-texte' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    const e = lireSauvegarde(localStorage)[G]
+    expect(e?.cibleLue).toBe(eva.participant)
+    expect(e?.fil?.publique).not.toBe(vieille.publique)
+    expect(e?.lus?.donne).toBe(1)
+  }, 20_000)
 })

@@ -11,13 +11,15 @@ import { Bouton, Champ } from '../commun/ui'
 import { ErreurApi, type Derniers, type Fil } from './api'
 import { useApi } from './contexteApi'
 import { texteErreur } from './erreurs'
-import { lireSauvegarde, memoriser, type Entree } from './stockage'
+import { lireSauvegarde, memoriser, rattacherCible, type Entree } from './stockage'
 
 interface Props {
   groupe: string
   jeton: string
   /** Ma clé privée de messagerie (je suis la cible du fil « de mon Santa »). */
   privee: string
+  /** Id de ma cible : ce qui est compté et gardé pour le fil « à ma cible » ne vaut que pour elle. */
+  cibleId: string
   /** Clé publique de ma cible, pour écrire au fil « à ma cible ». */
   cleCible: string | null
   /** Derniers numéros de mes fils, relus avec l'état du groupe. */
@@ -34,7 +36,7 @@ interface Ligne {
  * Deux fils anonymes. « À ma cible » : j'écris avec une clé éphémère, ma cible ne sait pas
  * qui je suis. « De mon Santa » : je lis et je réponds avec la clé enregistrée à l'inscription.
  */
-export function Messagerie({ groupe, jeton, privee, cleCible, derniers }: Props) {
+export function Messagerie({ groupe, jeton, privee, cibleId, cleCible, derniers }: Props) {
   const textes = useTextes()
   const t = textes.groupe
   const api = useApi()
@@ -48,9 +50,14 @@ export function Messagerie({ groupe, jeton, privee, cleCible, derniers }: Props)
 
   const derniersNumeros = derniers ?? { donne: 0, recu: 0 }
   // Ce qui était déjà lu à l'ouverture de la page : de quoi savoir quel fil a du nouveau.
-  const [luAvant] = useState(
-    () => lireSauvegarde(localStorage)[groupe]?.lus ?? { donne: 0, recu: 0 },
-  )
+  const [luAvant] = useState(() => {
+    const e = lireSauvegarde(localStorage)[groupe]
+    if (!e) return { donne: 0, recu: 0 }
+    // Ma cible a peut-être changé : compteur et paire du fil « à ma cible » repartent à neuf.
+    const rattachee = rattacherCible(e, cibleId)
+    memoriser(localStorage, groupe, rattachee)
+    return rattachee.lus ?? { donne: 0, recu: 0 }
+  })
   const [lusVus, setLusVus] = useState(luAvant)
   const nouveaux = (f: Fil) => Math.max(0, derniersNumeros[f] - lusVus[f])
   // Le fil ouvert d'abord : celui qui a du nouveau, sinon celui de mon Santa.

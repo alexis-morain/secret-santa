@@ -119,10 +119,13 @@ de cible, toutes les autres paires restent. A est prévenu.
   toujours possible. On ne vérifie pas les paires de l'an dernier : un refus en dirait trop sur la cible de A.
 - **Numérotation des fils** : à la suppression du fil de B, son dernier numéro est gardé (table
   `plancher_fils`) et le fil suivant repart au-delà. Le compteur « lu » gardé dans le navigateur de B ne peut
-  donc pas masquer ses nouveaux messages. Un nouveau tirage remet ces compteurs à zéro. Limite : le fil
-  rangé sous le nouvel inscrit (celui de A vers lui) n'a pas de plancher, pour ne pas révéler au nouveau le
-  nombre de messages de l'ancien fil ; le compteur « lu » de A peut donc masquer ses premiers messages
-  vers le nouveau.
+  donc pas masquer ses nouveaux messages. Un nouveau tirage remet ces compteurs à zéro.
+- **Côté A (client, sans plancher serveur)** : le navigateur de A associe `lus.donne` et la paire
+  éphémère du fil « à ma cible » à l'id de la cible pour laquelle ils ont été comptés (`cibleLue`
+  dans le stockage local). Quand `/moi/cible` renvoie une autre cible, ils repartent de 0 et d'une
+  paire neuve ; le fil « de mon Santa » ne bouge pas. Un ancien stockage sans `cibleLue` est gardé
+  tel quel et rempli à la prochaine ouverture. Ainsi le nouveau ne voit jamais le nombre de messages
+  de l'ancien fil, et A ne se heurte pas à `409 cle-differente` en écrivant au nouveau.
 - **Mail de confirmation du nouveau** (adresse facultative) : il part avant l'insertion ; s'il échoue
   (`502 envoi-impossible`), rien n'a changé et la place reste ouverte. Si la place est prise par un autre
   pendant l'envoi, ce mail est parti pour rien : l'inscription est refusée (`409 deja-tire`) et son lien de

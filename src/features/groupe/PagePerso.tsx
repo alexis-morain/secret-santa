@@ -186,6 +186,7 @@ export function PagePerso(creds: IdentifiantsParticipant) {
             groupe={groupe}
             jeton={jeton}
             privee={privee}
+            cibleId={cibleId}
             cleCible={cible?.clePublique ?? null}
             derniers={vue.moi.derniers}
           />

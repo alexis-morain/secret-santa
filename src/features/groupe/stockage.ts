@@ -22,6 +22,12 @@ export interface Entree {
   fil?: { privee: string; publique: string }
   /** Dernier numéro lu dans chacun de mes deux fils. */
   lus?: { donne: number; recu: number }
+  /**
+   * Id de la cible pour laquelle `lus.donne` et `fil` ont été comptés et créés. Si ma cible
+   * change (quelqu'un a pris une place après le tirage), l'un et l'autre repartent de zéro.
+   * Absent dans un ancien stockage : gardé tel quel, il sera rempli à la prochaine ouverture.
+   */
+  cibleLue?: string
   /** Date (ms) à laquelle le serveur aura effacé le groupe : ici aussi, on l'oublie. */
   expire?: number
 }
@@ -79,6 +85,10 @@ function entreeValide(v: unknown): Entree | null {
     }
     sortie.lus = { donne: l.donne as number, recu: l.recu as number }
   }
+  if (e.cibleLue !== undefined) {
+    if (typeof e.cibleLue !== 'string' || !/^[0-9a-f]{24}$/.test(e.cibleLue)) return null
+    sortie.cibleLue = e.cibleLue
+  }
   if (e.expire !== undefined) {
     if (typeof e.expire !== 'number' || !Number.isFinite(e.expire)) return null
     sortie.expire = e.expire
@@ -122,6 +132,18 @@ function ecrire(stockage: Pick<Storage, 'setItem'>, groupes: Sauvegarde): boolea
   } catch {
     return false
   }
+}
+
+/**
+ * Rattache ce que ce navigateur retient du fil « à ma cible » à la cible actuelle. Si elle a
+ * changé depuis le dernier comptage, le compteur du fil et sa paire éphémère (qui ne valent que
+ * pour l'ancienne cible) sont remis à neuf ; le fil « de mon Santa » ne bouge pas.
+ */
+export function rattacherCible(e: Entree, cible: string): Entree {
+  if (e.cibleLue === undefined || e.cibleLue === cible) return { ...e, cibleLue: cible }
+  const renouvelee: Entree = { ...e, cibleLue: cible, lus: { donne: 0, recu: e.lus?.recu ?? 0 } }
+  delete renouvelee.fil
+  return renouvelee
 }
 
 /** false si le navigateur refuse de garder (navigation privée). */
