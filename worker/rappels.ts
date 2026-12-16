@@ -49,7 +49,7 @@ const TEXTES = {
     cibleChangee: {
       sujet: 'Ta cible Secret Santa a changé',
       corps: (lien: string) =>
-        `Bonjour,\n\nQuelqu’un a rejoint ton Secret Santa après le tirage, et ta cible a changé. Ouvre ton lien personnel, celui que tu as gardé à ton inscription, pour la voir. Si tu avais déjà acheté un cadeau, parles-en à l’organisateur. Ce mail ne contient ni ta cible ni ton lien.\n\nTu ne veux plus de mails ? Un clic suffit :\n${lien}`,
+        `Bonjour,\n\nQuelqu’un a rejoint ton Secret Santa après le tirage, et ta cible a changé. Ouvre ton lien personnel, celui que tu as gardé à ton inscription, pour la voir. Si tu avais déjà acheté un cadeau, parle-en à l’organisateur. Ce mail ne contient ni ta cible ni ton lien.\n\nTu ne veux plus de mails ? Un clic suffit :\n${lien}`,
     },
     confirmation: {
       sujet: 'Confirme tes rappels Secret Santa',
@@ -144,12 +144,14 @@ interface LigneGroupe {
   id_groupe: string | null
 }
 
-type LigneInscrit = {
+/** Un inscrit joignable par mail : de quoi composer le lien et les en-têtes de désinscription. */
+export type Destinataire = {
   id: string
   mail: string
   langue: string | null
   jeton_rappel: string
 }
+type LigneInscrit = Destinataire
 
 const EFFACER_ADRESSE = `mail = NULL, mail_cle = NULL, langue = NULL, jeton_rappel = NULL,
   jeton_confirmation = NULL, empreinte_confirmation = NULL, mail_demande_le = NULL, mail_confirme = 0`

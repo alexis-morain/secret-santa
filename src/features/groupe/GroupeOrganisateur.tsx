@@ -47,7 +47,7 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
   const [prenom, setPrenom] = useState('')
   const [idee, setIdee] = useState('')
   const [mail, setMail] = useState('')
-  const [cede, setCede] = useState('')
+  const [cede, setCede] = useState<'' | 'moi' | 'hasard'>('')
 
   // Un lien d'organisateur ouvert dans un autre navigateur est aussi gardé ici.
   useEffect(() => {
@@ -147,7 +147,8 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
     e.preventDefault()
     if (cede === '') return
     void agir(async () => {
-      await api.placeTardive(groupe, jeton, cede)
+      // « Moi » se prouve avec le jeton de mon propre participant, jamais avec un nom.
+      await api.placeTardive(groupe, jeton, cede, cede === 'moi' ? moi?.jeton : undefined)
       setCede('')
     })
   }
@@ -348,13 +349,14 @@ export function GroupeOrganisateur({ groupe, jeton, kg: kgTexte }: IdentifiantsO
                     <p className="aide">{t.tardifAide}</p>
                     <Champ etiquette={t.tardifCede} aide={t.tardifCedeAide}>
                       {(props) => (
-                        <select {...props} value={cede} onChange={(e) => setCede(e.target.value)}>
+                        <select
+                          {...props}
+                          value={cede}
+                          onChange={(e) => setCede(e.target.value as '' | 'moi' | 'hasard')}
+                        >
                           <option value="">{t.tardifCedeChoix}</option>
-                          {vue.inscrits.map((i) => (
-                            <option key={i.id} value={i.id}>
-                              {noms.get(i.id) ?? t.illisible}
-                            </option>
-                          ))}
+                          {dejaMoi && <option value="moi">{t.tardifCedeMoi}</option>}
+                          <option value="hasard">{t.tardifCedeHasard}</option>
                         </select>
                       )}
                     </Champ>

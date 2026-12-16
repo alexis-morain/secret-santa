@@ -76,17 +76,37 @@ le lien personnel ailleurs ne rouvre pas ce fil (l'interface le dit).
 ## Ajout après le tirage (mode inscription)
 
 Quelqu'un arrive une fois le tirage fait : on coupe une flèche A → B en A → nouveau → B. Seul A change
-de cible, toutes les autres paires restent. L'organisateur choisit A (souvent lui-même) ; A est prévenu.
+de cible, toutes les autres paires restent. A est prévenu.
 
-- **Ouvrir une place** : `POST /groupes/:g/place-tardive`, jeton d'organisateur, corps `{ "cede": "<id de A>" }`
-  (ou `{ "cede": null }` pour la refermer). Réponse `{ "ok": true }`, rien des paires. Refus : `401` (pas
-  l'organisateur), `409 pas-tire`, `410 termine` (jour de l'événement passé), `409 complet`,
-  `422 cede-inconnu`. Rouvrir change simplement qui cède, tant que personne n'a pris la place. Une seule
-  place à la fois (colonne `groupe.place_tardive`, ajoutée aux anciens groupes par `assurerSchema`, comme
-  `participants.cible_changee_le`).
+- **Qui cède : l'organisateur ne désigne personne.** `POST /groupes/:g/place-tardive`, jeton
+  d'organisateur, corps `{ "cede": "moi", "jetonParticipant": "<jeton de son participant>" }`,
+  `{ "cede": "hasard" }` ou `{ "cede": null }` (referme la place). Toute autre valeur, et en
+  particulier un id de participant, répond `400`. Pourquoi : si l'organisateur choisissait A, il
+  pourrait ouvrir la place pour X, s'inscrire lui-même par l'invitation et lire l'ancienne cible de X
+  (`GET moi/cible`).
+  - **« moi »** : l'organisateur cède sa propre cible. Il le prouve en présentant le jeton du
+    participant qu'il est devenu en s'inscrivant (celui que son navigateur garde) ; le serveur en
+    retrouve l'empreinte et stocke l'id de ce participant. Pas de jeton valide : `401`. En
+    s'inscrivant ensuite il reçoit sa propre ancienne cible, qu'il connaissait déjà.
+  - **« hasard »** : le serveur ne choisit rien à l'ouverture (il garde seulement le mot « hasard »).
+    Au moment où le retardataire s'inscrit, dans la même séquence synchrone que la transaction, il tire
+    A uniformément (`crypto.getRandomValues`) parmi les inscrits de cet instant. A n'est révélé à
+    personne : ni dans la réponse, ni dans l'état (qui ne dit que `placeTardive: boolean`), ni à
+    l'organisateur. A est prévenu comme dans le cas « moi ».
+- **Réponse et refus** : `{ "ok": true }`, rien des paires. `401` (pas l'organisateur, ou jeton de
+  participant invalide), `409 pas-tire`, `410 termine` (jour de l'événement passé), `409 complet`. Rouvrir
+  change simplement qui cède, tant que personne n'a pris la place. Une seule place à la fois (colonne
+  `groupe.place_tardive`, ajoutée aux anciens groupes par `assurerSchema`, comme
+  `participants.cible_changee_le` et la table `plancher_fils`).
 - **Ce que voit l'organisateur** : `placeTardive: boolean` dans l'état du groupe et dans `ouverture`
-  (sans jeton), jamais l'id de A ni aucune cible. L'organisateur ne lit que des prénoms d'inscrits pour
-  choisir A. Il sait seulement ce qu'il a lui-même choisi : A, et que le nouveau lui succède dans la liste.
+  (sans jeton), jamais l'id de A ni aucune cible. L'interface propose « Moi » seulement s'il est inscrit,
+  et « Au hasard » toujours : plus aucune liste de prénoms.
+- **Ce que l'organisateur peut encore apprendre, franchement** : en s'inscrivant lui-même comme retardataire
+  avec « hasard », il reçoit la cible d'un inscrit tiré au hasard, sans savoir de qui elle était (cela peut
+  être lui-même). Il ne peut pas viser quelqu'un, mais il apprend ainsi qu'une personne du groupe est la cible
+  d'une autre, et il peut renouveler l'opération tant que le groupe n'est pas complet (chaque essai ajoute un
+  inscrit, visible de tous, et prévient la personne tirée). C'est le prix de pouvoir ajouter quelqu'un sans
+  refaire le tirage.
 - **S'inscrire sur la place** : `POST /groupes/:g/participants`, comme avant. Tant qu'aucune place n'est
   ouverte (ou après l'événement), le tirage fait ferme l'inscription comme avant (`409 deja-tire`). Sur une
   place ouverte, dans **une seule transaction** : le nouveau est inséré avec `cible` = l'ancienne cible B de
@@ -97,17 +117,24 @@ de cible, toutes les autres paires restent. L'organisateur choisit A (souvent lu
   une seule personne prend la place, la suivante reçoit `409 deja-tire`. Le plafond `maxParticipants`
   s'applique (`409 complet`). Aucune exclusion ne joue : elles ne comptent qu'au tirage, et l'insertion est
   toujours possible. On ne vérifie pas les paires de l'an dernier : un refus en dirait trop sur la cible de A.
+- **Numérotation des fils** : à la suppression du fil de B, son dernier numéro est gardé (table
+  `plancher_fils`) et le fil suivant repart au-delà. Le compteur « lu » gardé dans le navigateur de B ne peut
+  donc pas masquer ses nouveaux messages. Un nouveau tirage remet ces compteurs à zéro. Limite : le fil
+  rangé sous le nouvel inscrit (celui de A vers lui) n'a pas de plancher, pour ne pas révéler au nouveau le
+  nombre de messages de l'ancien fil ; le compteur « lu » de A peut donc masquer ses premiers messages
+  vers le nouveau.
 - **Mail de confirmation du nouveau** (adresse facultative) : il part avant l'insertion ; s'il échoue
-  (`502 envoi-impossible`), rien n'a changé et la place reste ouverte.
+  (`502 envoi-impossible`), rien n'a changé et la place reste ouverte. Si la place est prise par un autre
+  pendant l'envoi, ce mail est parti pour rien : l'inscription est refusée (`409 deja-tire`) et son lien de
+  confirmation ne mène à aucun inscrit (`401`). Accepté : ce cas demande deux inscriptions simultanées.
 - **Prévenir A** : `moi.changee: boolean` dans son état (la page affiche un bandeau « ta cible a changé »).
-  Si A a une adresse confirmée, un mail part après l'insertion, du même expéditeur que les rappels, avec le
-  même lien de désinscription et les mêmes en-têtes `List-Unsubscribe`. Sans prénom (le serveur ne le
-  connaît pas), sans cible, sans lien personnel. Si l'envoi échoue, l'inscription reste faite : le serveur
-  journalise seulement `mail-cible-changee-echec`, ni adresse, ni prénom, ni identifiant.
+  Si A a une adresse confirmée (et ne s'est pas désinscrit des mails), un mail part après l'insertion, du
+  même expéditeur que les rappels, avec le même lien de désinscription et les mêmes en-têtes
+  `List-Unsubscribe`. Sans prénom (le serveur ne le connaît pas), sans cible, sans lien personnel. Si
+  l'envoi échoue, l'inscription reste faite : le serveur journalise seulement `mail-cible-changee-echec`,
+  ni adresse, ni prénom, ni identifiant.
 - **Nouveau tirage** (`tirage/refaire`) : place fermée, mentions « cible changée » effacées.
 - **Hors périmètre** : les bots Discord et Telegram.
-- **Limite** : les compteurs « lus » gardés dans le navigateur de A (et de B) ne savent pas que le fil a été
-  remplacé ; un nouveau message peut ne pas être signalé tant que le numéro n'a pas dépassé l'ancien.
 
 ## Rappels par mail (mode inscription)
 

@@ -79,8 +79,16 @@ async function groupeTire(maxParticipants = 20, date: string | null = dans(20)) 
 const cibleDe = async (g: Groupe, m: Membre) =>
   (await appeler('GET', `/groupes/${g.groupe}/moi/cible`, { jeton: m.jeton })).json.cible as string
 
-const ouvrirPlace = (g: Groupe, cede: string | null, jeton = g.organisateur) =>
-  appeler('POST', `/groupes/${g.groupe}/place-tardive`, { jeton, corps: { cede } })
+/**
+ * `membre` : cet inscrit est l'organisateur et cède sa propre cible (il présente son jeton de
+ * participant). `'hasard'` : le serveur tire. `null` : on referme la place.
+ */
+const ouvrirPlace = (g: Groupe, cede: Membre | 'hasard' | null, jeton = g.organisateur) =>
+  appeler('POST', `/groupes/${g.groupe}/place-tardive`, {
+    jeton,
+    corps:
+      cede === null || cede === 'hasard' ? { cede } : { cede: 'moi', jetonParticipant: cede.jeton },
+  })
 
 const sql = <T extends Record<string, string | number | null>>(g: Groupe, requete: string) =>
   runInDurableObject(env.GROUPES.getByName(g.groupe), (_i, e) =>
@@ -125,7 +133,7 @@ describe('ouvrir une place après le tirage', () => {
     const g = await groupeTire()
     const [a] = g.membres
     expect((await appeler('GET', `/groupes/${g.groupe}/ouverture`)).json.placeTardive).toBe(false)
-    expect((await ouvrirPlace(g, a!.id)).statut).toBe(200)
+    expect((await ouvrirPlace(g, a!)).statut).toBe(200)
     expect((await appeler('GET', `/groupes/${g.groupe}/ouverture`)).json).toMatchObject({
       tire: true,
       placeTardive: true,
@@ -139,50 +147,79 @@ describe('ouvrir une place après le tirage', () => {
   it('refuse un participant, un faux jeton, un corps invalide', async () => {
     const g = await groupeTire()
     const [a] = g.membres
-    expect((await ouvrirPlace(g, a!.id, a!.jeton)).statut).toBe(401)
-    expect((await ouvrirPlace(g, a!.id, 'faux')).statut).toBe(401)
-    expect(
-      (
-        await appeler('POST', `/groupes/${g.groupe}/place-tardive`, {
-          jeton: g.organisateur,
-          corps: { cede: a!.id, autre: 1 },
-        })
-      ).statut,
-    ).toBe(400)
-    expect(
-      (
-        await appeler('POST', `/groupes/${g.groupe}/place-tardive`, {
-          jeton: g.organisateur,
-          corps: {},
-        })
-      ).statut,
-    ).toBe(400)
-    expect((await ouvrirPlace(g, 'pas-un-id')).statut).toBe(400)
+    expect((await ouvrirPlace(g, a!, a!.jeton)).statut).toBe(401)
+    expect((await ouvrirPlace(g, a!, 'faux')).statut).toBe(401)
+    const brut = (corps: unknown) =>
+      appeler('POST', `/groupes/${g.groupe}/place-tardive`, { jeton: g.organisateur, corps })
+    expect((await brut({ cede: 'hasard', autre: 1 })).statut).toBe(400)
+    expect((await brut({})).statut).toBe(400)
+    expect((await brut({ cede: 'quelquun' })).statut).toBe(400)
+    // « moi » sans preuve : refusé, il n'y a rien à prouver avec le seul jeton d'organisateur.
+    expect((await brut({ cede: 'moi' })).statut).toBe(400)
+    // « hasard » ne prend pas de jeton de participant.
+    expect((await brut({ cede: 'hasard', jetonParticipant: a!.jeton })).statut).toBe(400)
   })
 
-  it('refuse avant le tirage, après l’événement, quand le groupe est complet, ou pour un id inconnu', async () => {
+  it('n’accepte plus d’id arbitraire : l’organisateur ne choisit pas qui cède', async () => {
+    const g = await groupeTire()
+    const [a, b] = g.membres
+    for (const cede of [a!.id, b!.id, 'f'.repeat(24)]) {
+      expect(
+        (
+          await appeler('POST', `/groupes/${g.groupe}/place-tardive`, {
+            jeton: g.organisateur,
+            corps: { cede },
+          })
+        ).statut,
+      ).toBe(400)
+      expect(
+        (
+          await appeler('POST', `/groupes/${g.groupe}/place-tardive`, {
+            jeton: g.organisateur,
+            corps: { cede, jetonParticipant: a!.jeton },
+          })
+        ).statut,
+      ).toBe(400)
+    }
+    expect((await appeler('GET', `/groupes/${g.groupe}/ouverture`)).json.placeTardive).toBe(false)
+  })
+
+  it('« moi » exige un jeton de participant valide', async () => {
+    const g = await groupeTire()
+    const brut = (jetonParticipant: string) =>
+      appeler('POST', `/groupes/${g.groupe}/place-tardive`, {
+        jeton: g.organisateur,
+        corps: { cede: 'moi', jetonParticipant },
+      })
+    // Un jeton bien formé mais inconnu, un jeton mal formé, le jeton d'organisateur (pas un participant).
+    expect((await brut('A'.repeat(43))).statut).toBe(401)
+    expect((await brut('trop-court')).statut).toBe(400)
+    expect((await brut(g.organisateur)).statut).toBe(401)
+    // Le jeton d'un participant d'un autre groupe ne vaut rien ici.
+    const autre = await groupeTire()
+    expect((await brut(autre.membres[0]!.jeton)).statut).toBe(401)
+    expect((await appeler('GET', `/groupes/${g.groupe}/ouverture`)).json.placeTardive).toBe(false)
+  })
+
+  it('refuse avant le tirage, après l’événement, ou quand le groupe est complet', async () => {
     const avant = await creer()
     const { membre } = await rejoindre(avant, 'Alice')
-    const r = await ouvrirPlace(avant, membre.id)
+    const r = await ouvrirPlace(avant, membre)
     expect([r.statut, r.json.erreur]).toEqual([409, 'pas-tire'])
 
-    const g = await groupeTire()
-    const inconnu = await ouvrirPlace(g, 'f'.repeat(24))
-    expect([inconnu.statut, inconnu.json.erreur]).toEqual([422, 'cede-inconnu'])
-
     const plein = await groupeTire(4)
-    const c = await ouvrirPlace(plein, plein.membres[0]!.id)
+    const c = await ouvrirPlace(plein, plein.membres[0]!)
     expect([c.statut, c.json.erreur]).toEqual([409, 'complet'])
 
     const passe = await groupeTire()
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 25 * JOUR })
-    const t = await ouvrirPlace(passe, passe.membres[0]!.id)
+    const t = await ouvrirPlace(passe, passe.membres[0]!)
     expect([t.statut, t.json.erreur]).toEqual([410, 'termine'])
   })
 
   it('une place fermée par l’événement terminé n’est plus annoncée', async () => {
     const g = await groupeTire()
-    await ouvrirPlace(g, g.membres[0]!.id)
+    await ouvrirPlace(g, g.membres[0]!)
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 25 * JOUR })
     expect((await appeler('GET', `/groupes/${g.groupe}/ouverture`)).json.placeTardive).toBe(false)
     const { r } = await rejoindre(g, 'Eva')
@@ -191,9 +228,9 @@ describe('ouvrir une place après le tirage', () => {
 
   it('un nouveau tirage ferme la place et efface les mentions de cible changée', async () => {
     const g = await groupeTire()
-    await ouvrirPlace(g, g.membres[0]!.id)
+    await ouvrirPlace(g, g.membres[0]!)
     await rejoindre(g, 'Eva')
-    await ouvrirPlace(g, g.membres[1]!.id)
+    await ouvrirPlace(g, g.membres[1]!)
     expect(
       (await appeler('POST', `/groupes/${g.groupe}/tirage/refaire`, { jeton: g.organisateur }))
         .statut,
@@ -216,7 +253,7 @@ describe('s’inscrire sur une place ouverte', () => {
     const g = await groupeTire()
     const avant = await Promise.all(g.membres.map((m) => cibleDe(g, m)))
     const a = g.membres[0]!
-    await ouvrirPlace(g, a.id)
+    await ouvrirPlace(g, a)
     const { r, membre: eva } = await rejoindre(g, 'Eva')
     expect(r.statut).toBe(201)
     expect(await cibleDe(g, eva)).toBe(avant[0])
@@ -229,7 +266,7 @@ describe('s’inscrire sur une place ouverte', () => {
 
   it('une seule personne par place : la suivante est refusée comme avant', async () => {
     const g = await groupeTire()
-    await ouvrirPlace(g, g.membres[0]!.id)
+    await ouvrirPlace(g, g.membres[0]!)
     expect((await rejoindre(g, 'Eva')).r.statut).toBe(201)
     const { r } = await rejoindre(g, 'Félix')
     expect([r.statut, r.json.erreur]).toEqual([409, 'deja-tire'])
@@ -240,8 +277,8 @@ describe('s’inscrire sur une place ouverte', () => {
   it('la place peut passer à un autre donneur tant que personne ne l’a prise', async () => {
     const g = await groupeTire()
     const [a, b] = g.membres
-    await ouvrirPlace(g, a!.id)
-    await ouvrirPlace(g, b!.id)
+    await ouvrirPlace(g, a!)
+    await ouvrirPlace(g, b!)
     const cibleB = await cibleDe(g, b!)
     const { membre: eva } = await rejoindre(g, 'Eva')
     expect(await cibleDe(g, eva)).toBe(cibleB)
@@ -250,7 +287,7 @@ describe('s’inscrire sur une place ouverte', () => {
 
   it('une place annulée referme l’inscription', async () => {
     const g = await groupeTire()
-    await ouvrirPlace(g, g.membres[0]!.id)
+    await ouvrirPlace(g, g.membres[0]!)
     await ouvrirPlace(g, null)
     const { r } = await rejoindre(g, 'Eva')
     expect([r.statut, r.json.erreur]).toEqual([409, 'deja-tire'])
@@ -258,7 +295,7 @@ describe('s’inscrire sur une place ouverte', () => {
 
   it('dit « cible changée » à A seul, jamais à l’organisateur ni aux autres', async () => {
     const g = await groupeTire()
-    await ouvrirPlace(g, g.membres[0]!.id)
+    await ouvrirPlace(g, g.membres[0]!)
     await rejoindre(g, 'Eva')
     const lire = (jeton: string) => appeler('GET', `/groupes/${g.groupe}`, { jeton })
     expect((await lire(g.membres[0]!.jeton)).json.moi.changee).toBe(true)
@@ -292,7 +329,7 @@ describe('s’inscrire sur une place ouverte', () => {
       }
     })
     expect(b).toBeDefined()
-    await ouvrirPlace(g, a!.id)
+    await ouvrirPlace(g, a!)
     expect((await rejoindre(g, 'Eva')).r.statut).toBe(201)
     expect(await sql(g, `SELECT cible FROM fils WHERE cible = '${cibleA}'`)).toEqual([])
     expect(await sql(g, `SELECT cible FROM messages WHERE cible = '${cibleA}'`)).toEqual([])
@@ -307,7 +344,7 @@ describe('s’inscrire sur une place ouverte', () => {
 
   it('refuse un groupe qui vient de se remplir, sans rien changer', async () => {
     const g = await groupeTire(5)
-    await ouvrirPlace(g, g.membres[0]!.id)
+    await ouvrirPlace(g, g.membres[0]!)
     // Entre l’ouverture et l’inscription, le plafond baisse à ce qui est déjà inscrit.
     await runInDurableObject(env.GROUPES.getByName(g.groupe), (_i, e) =>
       e.storage.sql.exec(
@@ -325,7 +362,7 @@ describe('s’inscrire sur une place ouverte', () => {
     const g = await groupeTire()
     const a = g.membres[0]!
     const cibleA = await cibleDe(g, a)
-    await ouvrirPlace(g, a.id)
+    await ouvrirPlace(g, a)
     // Un trigger fait échouer la mise à jour de A : l’inscrit ne doit pas rester.
     await sql(
       g,
@@ -351,7 +388,7 @@ describe('prévenir A par mail', () => {
     await confirmer(f.envoyes, mail)
     for (const nom of ['Bastien', 'Chloé', 'David']) await rejoindre(g, nom)
     await appeler('POST', `/groupes/${g.groupe}/tirage`, { jeton: g.organisateur })
-    await ouvrirPlace(g, alice.id)
+    await ouvrirPlace(g, alice)
     const eva = await rejoindre(g, 'Eva')
     expect(eva.r.statut).toBe(201)
     const [m] = f.changements()
@@ -360,6 +397,8 @@ describe('prévenir A par mail', () => {
     expect(m!.de).toMatch(/@santa\.morain\.fr>?$/)
     expect(m!.sujet).toBe('Ta cible Secret Santa a changé')
     expect(m!.texte).not.toMatch(/Alice|Bastien|Chloé|David|Eva/)
+    expect(m!.texte).toContain('parle-en à l’organisateur')
+    expect(m!.texte).not.toContain('parles-en')
     expect(m!.texte).not.toMatch(/#(p|g|o|1|2)\./)
     expect(m!.texte).toMatch(
       new RegExp(
@@ -383,7 +422,7 @@ describe('prévenir A par mail', () => {
     await confirmer(f.envoyes, mail)
     for (const nom of ['Bastien', 'Chloé']) await rejoindre(g, nom)
     await appeler('POST', `/groupes/${g.groupe}/tirage`, { jeton: g.organisateur })
-    await ouvrirPlace(g, alice.id)
+    await ouvrirPlace(g, alice)
     await rejoindre(g, 'Eva')
     expect(f.changements()[0]!.sujet).toBe('Your Secret Santa name has changed')
   })
@@ -395,9 +434,9 @@ describe('prévenir A par mail', () => {
     const bastien = (await rejoindre(g, 'Bastien')).membre
     await rejoindre(g, 'Chloé')
     await appeler('POST', `/groupes/${g.groupe}/tirage`, { jeton: g.organisateur })
-    await ouvrirPlace(g, alice.id)
+    await ouvrirPlace(g, alice)
     await rejoindre(g, 'Eva')
-    await ouvrirPlace(g, bastien.id)
+    await ouvrirPlace(g, bastien)
     await rejoindre(g, 'Félix')
     expect(f.changements()).toEqual([])
   })
@@ -410,7 +449,7 @@ describe('prévenir A par mail', () => {
     await confirmer(f.envoyes, mail)
     for (const nom of ['Bastien', 'Chloé']) await rejoindre(g, nom)
     await appeler('POST', `/groupes/${g.groupe}/tirage`, { jeton: g.organisateur })
-    await ouvrirPlace(g, alice.id)
+    await ouvrirPlace(g, alice)
     const journal = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     f.echecs.restants = 1
     const eva = await rejoindre(g, 'Eva')
@@ -427,7 +466,7 @@ describe('prévenir A par mail', () => {
     const g = await groupeTire()
     const a = g.membres[0]!
     const cibleA = await cibleDe(g, a)
-    await ouvrirPlace(g, a.id)
+    await ouvrirPlace(g, a)
     const mail = adresse('eva')
     f.echecs.restants = 1
     const raté = await rejoindre(g, 'Eva', { mail })
@@ -450,12 +489,219 @@ describe('migration', () => {
       ;(i as unknown as { schemaAJour: boolean }).schemaAJour = false
     })
     expect((await appeler('GET', `/groupes/${g.groupe}/ouverture`)).json.placeTardive).toBe(false)
-    expect((await ouvrirPlace(g, g.membres[0]!.id)).statut).toBe(200)
+    expect((await ouvrirPlace(g, g.membres[0]!)).statut).toBe(200)
     expect((await rejoindre(g, 'Eva')).r.statut).toBe(201)
     const colonnes = await sql<{ name: string }>(
       g,
       "SELECT name FROM pragma_table_info('participants') WHERE name = 'cible_changee_le'",
     )
     expect(colonnes).toHaveLength(1)
+  })
+})
+
+describe('« au hasard » : le serveur tire qui cède, et ne le dit à personne', () => {
+  it('ne répond rien d’identifiant, ne garde que « hasard » et le montre à personne', async () => {
+    const g = await groupeTire()
+    const r = await ouvrirPlace(g, 'hasard')
+    expect([r.statut, r.json]).toEqual([200, { ok: true }])
+    expect(await sql(g, 'SELECT place_tardive FROM groupe')).toEqual([{ place_tardive: 'hasard' }])
+    const etat = await appeler('GET', `/groupes/${g.groupe}`, { jeton: g.organisateur })
+    expect(etat.json.placeTardive).toBe(true)
+    expect(Object.keys(etat.json).sort()).toEqual(
+      [
+        'dateEvenement',
+        'evenement',
+        'inscrits',
+        'moi',
+        'participants',
+        'placeTardive',
+        'reglages',
+        'tire',
+      ].sort(),
+    )
+    expect((await appeler('GET', `/groupes/${g.groupe}/ouverture`)).json).toEqual({
+      tire: true,
+      complet: false,
+      dateEvenement: expect.any(String),
+      placeTardive: true,
+    })
+  })
+
+  it('tire A parmi les inscrits au moment de l’inscription : un seul change, les autres restent', async () => {
+    const g = await groupeTire()
+    const avant = await Promise.all(g.membres.map((m) => cibleDe(g, m)))
+    await ouvrirPlace(g, 'hasard')
+    const { r, membre: eva } = await rejoindre(g, 'Eva')
+    expect(r.statut).toBe(201)
+    const apres = await Promise.all(g.membres.map((m) => cibleDe(g, m)))
+    const changes = g.membres.flatMap((_, i) => (apres[i] === avant[i] ? [] : [i]))
+    expect(changes).toHaveLength(1)
+    const i = changes[0]!
+    expect(apres[i]).toBe(eva.id)
+    expect(await cibleDe(g, eva)).toBe(avant[i])
+    for (const [k, m] of g.membres.entries()) {
+      const etat = await appeler('GET', `/groupes/${g.groupe}`, { jeton: m.jeton })
+      expect(etat.json.moi.changee).toBe(k === i)
+    }
+    expect(await sql(g, 'SELECT place_tardive FROM groupe')).toEqual([{ place_tardive: null }])
+  })
+
+  it('tire sans favori : sur 30 groupes de 3, plus d’un inscrit est tiré', async () => {
+    const tires = new Set<number>()
+    for (let essai = 0; essai < 30; essai += 1) {
+      const g = await creer()
+      const membres: Membre[] = []
+      for (const nom of ['A', 'B', 'C']) membres.push((await rejoindre(g, nom)).membre)
+      await appeler('POST', `/groupes/${g.groupe}/tirage`, { jeton: g.organisateur })
+      await ouvrirPlace(g, 'hasard')
+      const { membre: eva } = await rejoindre(g, 'Eva')
+      for (const [i, m] of membres.entries()) if ((await cibleDe(g, m)) === eva.id) tires.add(i)
+    }
+    expect(tires.size).toBeGreaterThan(1)
+  })
+
+  it('le prévient comme avant : mail s’il a une adresse confirmée', async () => {
+    const f = fauxClient()
+    const g = await creer()
+    const mail = adresse('seule')
+    const seule = (await rejoindre(g, 'Seule', { mail })).membre
+    await confirmer(f.envoyes, mail)
+    await rejoindre(g, 'Autre')
+    await appeler('POST', `/groupes/${g.groupe}/tirage`, { jeton: g.organisateur })
+    await ouvrirPlace(g, 'hasard')
+    const { membre: eva } = await rejoindre(g, 'Eva')
+    const change = (await cibleDe(g, seule)) === eva.id
+    expect(f.changements().length).toBe(change ? 1 : 0)
+  })
+})
+
+describe('le scénario d’attaque : l’organisateur ne lit pas la cible de quelqu’un d’autre', () => {
+  it('ouvre, s’inscrit lui-même, lit sa cible : il ne peut pas désigner X', async () => {
+    const g = await creer()
+    const membres: Membre[] = []
+    for (const nom of ['Olivier', 'Xavier', 'Yann', 'Zoé']) {
+      membres.push((await rejoindre(g, nom)).membre)
+    }
+    await appeler('POST', `/groupes/${g.groupe}/tirage`, { jeton: g.organisateur })
+    const [olivier, xavier] = membres as [Membre, Membre]
+    const cibleDeX = await cibleDe(g, xavier)
+    const cibleDOlivier = await cibleDe(g, olivier)
+    // Par id : refusé, quel que soit le jeton présenté.
+    for (const corps of [
+      { cede: xavier.id },
+      { cede: xavier.id, jetonParticipant: olivier.jeton },
+      { cede: 'moi', jetonParticipant: xavier.id },
+      { cede: 'moi', jetonParticipant: 'x'.repeat(43) },
+    ]) {
+      const r = await appeler('POST', `/groupes/${g.groupe}/place-tardive`, {
+        jeton: g.organisateur,
+        corps,
+      })
+      expect(r.statut).toBeGreaterThanOrEqual(400)
+    }
+    expect((await appeler('GET', `/groupes/${g.groupe}/ouverture`)).json.placeTardive).toBe(false)
+    // Avec « moi », il cède sa propre cible : en s'inscrivant il ne lit que ce qu'il savait déjà.
+    expect((await ouvrirPlace(g, olivier)).statut).toBe(200)
+    const { membre: pirate } = await rejoindre(g, 'Olivier bis')
+    expect(await cibleDe(g, pirate)).toBe(cibleDOlivier)
+    expect(await cibleDe(g, pirate)).not.toBe(cibleDeX)
+  })
+})
+
+describe('mails', () => {
+  it('ne prévient pas celui qui s’est désinscrit des mails', async () => {
+    const f = fauxClient()
+    const g = await creer()
+    const mail = adresse('alice')
+    const alice = (await rejoindre(g, 'Alice', { mail })).membre
+    await confirmer(f.envoyes, mail)
+    for (const nom of ['Bastien', 'Chloé']) await rejoindre(g, nom)
+    await appeler('POST', `/groupes/${g.groupe}/tirage`, { jeton: g.organisateur })
+    expect(
+      (await appeler('DELETE', `/groupes/${g.groupe}/moi/mail`, { jeton: alice.jeton })).statut,
+    ).toBe(204)
+    await ouvrirPlace(g, alice)
+    expect((await rejoindre(g, 'Eva')).r.statut).toBe(201)
+    expect(f.changements()).toEqual([])
+  })
+
+  it('ne prévient pas celui qui s’est désinscrit en un clic depuis un mail', async () => {
+    const f = fauxClient()
+    const g = await creer()
+    const mail = adresse('alice')
+    const alice = (await rejoindre(g, 'Alice', { mail })).membre
+    await confirmer(f.envoyes, mail)
+    for (const nom of ['Bastien', 'Chloé']) await rejoindre(g, nom)
+    await appeler('POST', `/groupes/${g.groupe}/tirage`, { jeton: g.organisateur })
+    const lignes = await sql<{ jeton_rappel: string }>(
+      g,
+      `SELECT jeton_rappel FROM participants WHERE id = '${alice.id}'`,
+    )
+    expect(
+      (await appeler('POST', `/groupes/${g.groupe}/rappels/${alice.id}/${lignes[0]!.jeton_rappel}`))
+        .statut,
+    ).toBe(204)
+    await ouvrirPlace(g, alice)
+    await rejoindre(g, 'Eva')
+    expect(f.changements()).toEqual([])
+  })
+})
+
+describe('messagerie : la numérotation ne revient pas en arrière', () => {
+  it('le fil remplacé de B repart au-delà de l’ancien dernier numéro', async () => {
+    const g = await groupeTire()
+    const [a, b] = g.membres as [Membre, Membre, Membre, Membre]
+    const cibleA = await cibleDe(g, a)
+    const cible = g.membres.find((m) => m.id === cibleA) ?? b
+    await runInDurableObject(env.GROUPES.getByName(g.groupe), (_i, e) => {
+      e.storage.sql.exec('INSERT INTO fils (cible, cle_santa) VALUES (?, ?)', cibleA, 'k')
+      for (const n of [1, 2, 3]) {
+        e.storage.sql.exec(
+          "INSERT INTO messages (cible, n, sens, contenu, cree_le) VALUES (?, ?, 'santa', 'x', 1)",
+          cibleA,
+          n,
+        )
+      }
+    })
+    await ouvrirPlace(g, a)
+    const { membre: eva } = await rejoindre(g, 'Eva')
+    const derniers = async (m: Membre) =>
+      (await appeler('GET', `/groupes/${g.groupe}`, { jeton: m.jeton })).json.moi.derniers
+    // Le fil est vide, mais B n'a rien de « plus ancien » à lire.
+    expect((await derniers(cible)).recu).toBe(0)
+    const paire = await genererPaireMessagerie()
+    const ecrit = await appeler('POST', `/groupes/${g.groupe}/messages`, {
+      jeton: eva.jeton,
+      corps: {
+        fil: 'donne',
+        cleSanta: paire.publique,
+        contenu: await chiffrerChamp(g.kg, 'idee', 'bonjour'),
+      },
+    })
+    expect(ecrit.statut).toBe(201)
+    // Au-delà de 3 : le compteur « lu » gardé par B dans son navigateur ne masque rien.
+    expect(ecrit.json.n).toBe(4)
+    expect((await derniers(cible)).recu).toBe(4)
+    const lus = await appeler('GET', `/groupes/${g.groupe}/messages?fil=recu&apres=3`, {
+      jeton: cible.jeton,
+    })
+    expect(lus.json.messages.map((m: { n: number }) => m.n)).toEqual([4])
+  })
+
+  it('un nouveau tirage remet les compteurs à zéro', async () => {
+    const g = await groupeTire()
+    const a = g.membres[0]!
+    const cibleA = await cibleDe(g, a)
+    await runInDurableObject(env.GROUPES.getByName(g.groupe), (_i, e) => {
+      e.storage.sql.exec('INSERT INTO fils (cible, cle_santa) VALUES (?, ?)', cibleA, 'k')
+      e.storage.sql.exec(
+        "INSERT INTO messages (cible, n, sens, contenu, cree_le) VALUES (?, 5, 'santa', 'x', 1)",
+        cibleA,
+      )
+    })
+    await ouvrirPlace(g, a)
+    await rejoindre(g, 'Eva')
+    await appeler('POST', `/groupes/${g.groupe}/tirage/refaire`, { jeton: g.organisateur })
+    expect(await sql(g, 'SELECT cible FROM plancher_fils')).toEqual([])
   })
 })

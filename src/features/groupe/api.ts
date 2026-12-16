@@ -156,9 +156,20 @@ export function creerClient(
       requete<{ ok: true }>('POST', `${g(groupe)}/exclusions`, { jeton, corps: { exclusions } }),
     tirer: (groupe: string, jeton: string) =>
       requete<{ tire: true }>('POST', `${g(groupe)}/tirage`, { jeton }),
-    /** Après le tirage : ouvre une place (`cede` lui cède sa cible) ou la referme (`null`). */
-    placeTardive: (groupe: string, jeton: string, cede: string | null) =>
-      requete<{ ok: true }>('POST', `${g(groupe)}/place-tardive`, { jeton, corps: { cede } }),
+    /**
+     * Après le tirage : ouvre une place ou la referme (`null`). « moi » : l'organisateur cède sa
+     * propre cible et le prouve avec le jeton de son participant ; « hasard » : le serveur tire.
+     */
+    placeTardive: (
+      groupe: string,
+      jeton: string,
+      cede: 'moi' | 'hasard' | null,
+      jetonParticipant?: string,
+    ) =>
+      requete<{ ok: true }>('POST', `${g(groupe)}/place-tardive`, {
+        jeton,
+        corps: cede === 'moi' ? { cede, jetonParticipant } : { cede },
+      }),
     maCible: (groupe: string, jeton: string) =>
       requete<{ cible: string }>('GET', `${g(groupe)}/moi/cible`, { jeton }),
     retirer: (groupe: string, jeton: string, participant: string) =>

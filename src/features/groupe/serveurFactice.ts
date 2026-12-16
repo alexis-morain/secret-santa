@@ -23,7 +23,7 @@ export function creerServeurFactice() {
     dateEvenement: null as string | null,
     reglages: { messagerie: true, maxParticipants: 20 } as Reglages,
     tire: false,
-    /** Id de celui qui cède sa cible à la prochaine inscrite, tant que la place est ouverte. */
+    /** « hasard », ou l'id de l'organisateur inscrit qui cède sa cible, tant que la place est ouverte. */
     placeTardive: null as string | null,
     organisateur: genererJeton(),
     participants: [] as {
@@ -85,7 +85,11 @@ export function creerServeurFactice() {
         cible: null,
       }
       if (g.tire) {
-        const a = g.participants.find((x) => x.id === g.placeTardive)
+        // Le vrai serveur tire au hasard ; ici le premier inscrit, sans hasard.
+        const a =
+          g.placeTardive === 'hasard'
+            ? g.participants[0]
+            : g.participants.find((x) => x.id === g.placeTardive)
         if (!a) throw new ErreurApi(409, 'deja-tire')
         p.cible = a.cible
         a.cible = p.id
@@ -183,14 +187,17 @@ export function creerServeurFactice() {
       g.tire = true
       return { tire: true }
     },
-    placeTardive: async (_groupe, jeton, cede) => {
+    placeTardive: async (_groupe, jeton, cede, jetonParticipant) => {
       exigerOrga(jeton)
       note('place-tardive', cede)
       if (!g.tire) throw new ErreurApi(409, 'pas-tire')
-      if (cede !== null && !g.participants.some((p) => p.id === cede)) {
-        throw new ErreurApi(422, 'cede-inconnu')
+      if (cede === 'moi') {
+        const moi = g.participants.find((p) => p.jeton === jetonParticipant)
+        if (!moi) throw new ErreurApi(401, 'jeton')
+        g.placeTardive = moi.id
+      } else {
+        g.placeTardive = cede
       }
-      g.placeTardive = cede
       return { ok: true }
     },
     maCible: async (_groupe, jeton) => {

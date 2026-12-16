@@ -15,6 +15,7 @@ import { ContexteApi } from './contexteApi'
 import { GroupeOrganisateur } from './GroupeOrganisateur'
 import { Invitation } from './Invitation'
 import { lireLienGroupe } from './liens'
+import { memoriser } from './stockage'
 import { PagePerso } from './PagePerso'
 import { creerServeurFactice, type ServeurFactice } from './serveurFactice'
 import { chiffrerEvenement } from './vue'
@@ -67,31 +68,54 @@ async function groupeTire(prenoms = ['Alice', 'Bastien', 'Chloé']) {
 }
 
 describe('organisateur : ajouter une personne en retard', () => {
-  it('ouvre une place en choisissant qui cède sa cible, puis donne le lien d’invitation', async () => {
-    const { s, kgTexte, organisateur, membres } = await groupeTire()
+  it('propose « Au hasard » sans jamais lister les inscrits, et donne le lien d’invitation', async () => {
+    const { s, kgTexte, organisateur } = await groupeTire()
     const user = userEvent.setup()
     avec(s, <GroupeOrganisateur groupe={G} jeton={organisateur} kg={kgTexte} />)
     const bloc = await screen.findByRole('region', { name: /Quelqu’un arrive après le tirage/ })
     const bouton = within(bloc).getByRole('button', { name: 'Ouvrir une place' })
     expect(bouton).toBeDisabled()
-    // Seuls des prénoms d'inscrits sont proposés, jamais une cible.
-    const choix = within(bloc).getByRole('combobox', { name: /Qui lui offre/ })
+    // Aucun prénom, et pas « Moi » : l'organisateur n'est pas inscrit.
+    const choix = within(bloc).getByRole('combobox', { name: /Qui lui cède sa cible/ })
     expect(
       within(choix)
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['Choisis une personne', 'Alice', 'Bastien', 'Chloé'])
-    await user.selectOptions(choix, 'Bastien')
+    ).toEqual(['Choisis', 'Au hasard (personne ne saura qui)'])
+    await user.selectOptions(choix, 'Au hasard (personne ne saura qui)')
     await user.click(bouton)
     expect(await within(bloc).findByText(/Une place est ouverte/)).toBeInTheDocument()
-    expect(s.groupe.placeTardive).toBe(membres[1]!.id)
+    expect(s.groupe.placeTardive).toBe('hasard')
     await user.click(within(bloc).getByRole('button', { name: 'Copier le lien' }))
     expect(await navigator.clipboard.readText()).toMatch(new RegExp(`#g\\.${G}\\.${kgTexte}$`))
   })
 
-  it('annule la place tant que personne ne l’a prise', async () => {
+  it('propose « Moi » seulement à l’organisateur inscrit, avec le jeton de son participant', async () => {
     const { s, kgTexte, organisateur, membres } = await groupeTire()
-    s.groupe.placeTardive = membres[0]!.id
+    const olivier = membres[0]!
+    memoriser(localStorage, G, {
+      kg: kgTexte,
+      organisateur,
+      moi: { id: olivier.id, jeton: olivier.jeton, privee: olivier.privee },
+    })
+    const user = userEvent.setup()
+    avec(s, <GroupeOrganisateur groupe={G} jeton={organisateur} kg={kgTexte} />)
+    const bloc = await screen.findByRole('region', { name: /Quelqu’un arrive après le tirage/ })
+    const choix = within(bloc).getByRole('combobox', { name: /Qui lui cède sa cible/ })
+    expect(
+      within(choix)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Choisis', 'Moi (je lui cède ma cible)', 'Au hasard (personne ne saura qui)'])
+    await user.selectOptions(choix, 'Moi (je lui cède ma cible)')
+    await user.click(within(bloc).getByRole('button', { name: 'Ouvrir une place' }))
+    expect(await within(bloc).findByText(/Une place est ouverte/)).toBeInTheDocument()
+    expect(s.groupe.placeTardive).toBe(olivier.id)
+  })
+
+  it('annule la place tant que personne ne l’a prise', async () => {
+    const { s, kgTexte, organisateur } = await groupeTire()
+    s.groupe.placeTardive = 'hasard'
     const user = userEvent.setup()
     avec(s, <GroupeOrganisateur groupe={G} jeton={organisateur} kg={kgTexte} />)
     await user.click(await screen.findByRole('button', { name: 'Annuler la place' }))
@@ -122,8 +146,8 @@ describe('organisateur : ajouter une personne en retard', () => {
     const user = userEvent.setup()
     avec(s, <GroupeOrganisateur groupe={G} jeton={organisateur} kg={kgTexte} />)
     await user.selectOptions(
-      await screen.findByRole('combobox', { name: /Qui lui offre/ }),
-      'Alice',
+      await screen.findByRole('combobox', { name: /Qui lui cède sa cible/ }),
+      'Au hasard (personne ne saura qui)',
     )
     await user.click(screen.getByRole('button', { name: 'Ouvrir une place' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('L’événement est passé')
