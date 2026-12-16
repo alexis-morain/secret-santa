@@ -1,21 +1,16 @@
+import { typographie } from '../../i18n/typographie'
+
 /**
  * Les textes de la page « Avec un assistant IA » : chargés avec elle, hors du paquet principal.
  * Les liens s'écrivent [texte](adresse). Le compromis est dit sans détour : par MCP, le serveur
  * et l'assistant voient les prénoms. Menus vérifiés le 16/12/2026 dans les docs de Claude
  * (claude.com/docs/connectors/custom/remote-mcp) et d'OpenAI (developer-mode).
  */
-const N = '\u00a0'
+/** Les espaces insécables du français, posés sur chaque texte (comme les pages légales). */
+const typographier = <T extends Record<string, string>>(textes: T): T =>
+  Object.fromEntries(Object.entries(textes).map(([cle, texte]) => [cle, typographie(texte)])) as T
 
-/** Espaces insécables du français : avant « : ; ? ! » et après « « » (comme les pages légales). */
-const typographie = <T extends Record<string, string>>(textes: T): T =>
-  Object.fromEntries(
-    Object.entries(textes).map(([cle, texte]) => [
-      cle,
-      texte.replace(/ ([:;?!»])/g, `${N}$1`).replace(/« /g, `«${N}`),
-    ]),
-  ) as T
-
-export const assistantFr = typographie({
+export const assistantFr = typographier({
   titre: 'Avec un assistant IA',
   chapo:
     'Claude ou ChatGPT peuvent faire le tirage à ta place. Tu leur donnes les prénoms et les règles, ils te rendent un lien par personne, les mêmes que sur le site.',

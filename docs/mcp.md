@@ -23,8 +23,8 @@ schémas, descriptions), `outils.ts` (ce que fait chaque outil, sans le protocol
 - **ChatGPT** (site web) : page Plugins (`chatgpt.com/plugins`) → « + » → Add custom MCP server,
   adresse ci-dessus, « No authentication », puis `@` dans une conversation. L'ancien chemin
   « Connecteurs → mode développeur » a été remplacé (doc OpenAI consultée le 16/12/2026).
-- **Sur le site** : la page « Avec un assistant IA » (`#assistant-ia`, liens dans le pied de page de
-  toutes les pages) donne l'adresse avec un bouton copier, ces étapes et le compromis de
+- **Sur le site** : la page « Avec un assistant IA » (`#assistant-ia`, lien « Avec un assistant IA » dans le
+  pied de page du site, à côté d'un lien vers la page des bots) donne l'adresse avec un bouton copier, ces étapes et le compromis de
   confidentialité, en français et en anglais (`src/features/assistant/`). Ce n'est pas une
   publication en annuaire.
 - **Inspecteur MCP** : `npx @modelcontextprotocol/inspector`, transport « Streamable HTTP ».
@@ -103,6 +103,10 @@ texte de A et range le nouveau au rang suivant (au plus 10 ajouts, `missionsTard
   qu'il offre au nouveau) : la réponse demande à tout le monde de rouvrir son lien.
 - Refus clairs : prénom vide ou déjà dans le tirage, donneur absent des liens, lien illisible ou
   d'un autre tirage, mauvais jeton, tirage effacé, tirage complet. Rien ne change en cas de refus.
+  Un lien qui ne se déchiffre pas n'est pas recopié dans l'erreur (sa clé ne repasse pas).
+- Ordre des contrôles : le jeton n'est vérifié que par le Durable Object, au moment d'écrire. Avec
+  un mauvais jeton et un prénom déjà présent, la réponse dit donc « déjà dans le tirage ». Ce n'est
+  pas une fuite (l'appelant a les liens et peut les lire) et rien n'est écrit.
 - Limite : sans les liens (perdus par l'assistant), l'ajout est impossible. Le serveur n'a aucun
   moyen de retrouver une clé ; il reste à effacer et refaire.
 

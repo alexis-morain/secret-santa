@@ -11,6 +11,7 @@ import {
   genererJeton,
 } from '../../src/crypto/groupe'
 import { versBase64Url } from '../../src/crypto/base64url'
+import { missionsDeLAjout } from '../../src/domain/ajoutTardif'
 import { nettoyerEnvie } from '../../src/domain/envies'
 import type { Evenement, Mission } from '../../src/domain/evenement'
 import { hasardCrypto, melanger } from '../../src/domain/hasard'
@@ -332,8 +333,8 @@ export async function ajouterAuTirage(env: Env, entrees: EntreesAjout): Promise<
     const r = await tirage.lire(court.rang)
     if (!r.ok) throw new ErreurOutil(t.tirageEfface)
     const mission = await dechiffrerMissionCourte(court.cle, r.mission)
-    if (mission === null)
-      throw new ErreurOutil(t.lienIllisible(adresseSite(env, fragmentCourt(court), langue)))
+    // Sans redire le lien : il a la bonne forme, et sa clé n'a pas à repasser dans la conversation.
+    if (mission === null) throw new ErreurOutil(t.lienIndechiffrable)
     lus.push({ court, mission })
   }
 
@@ -342,15 +343,16 @@ export async function ajouterAuTirage(env: Env, entrees: EntreesAjout): Promise<
   const existant = connus.find((n) => cleNom(n) === cleNom(nom))
   if (existant !== undefined) throw new ErreurOutil(t.dejaDansLeTirage(existant))
 
-  let choisi: { court: LienCourt; mission: Mission } | undefined
-  if (entrees.donneur !== undefined && nettoyerNom(entrees.donneur) !== '') {
-    const voulu = entrees.donneur
-    choisi = lus.find(({ mission }) => cleNom(mission.de ?? '') === cleNom(voulu))
-    if (choisi === undefined) throw new ErreurOutil(t.donneurAbsent(nettoyerNom(voulu)))
-  } else {
-    choisi = lus[hasardCrypto(lus.length)]
+  // Un donneur vide vaut « au hasard ».
+  const donneurDemande = nettoyerNom(entrees.donneur ?? '')
+  const choisi =
+    donneurDemande === ''
+      ? lus[hasardCrypto(lus.length)]
+      : lus.find(({ mission }) => cleNom(mission.de ?? '') === cleNom(donneurDemande))
+  if (choisi === undefined) {
+    if (donneurDemande !== '') throw new ErreurOutil(t.donneurAbsent(donneurDemande))
+    throw new Error('aucun-lien')
   }
-  if (choisi === undefined) throw new ErreurOutil(t.lienIllisible(''))
 
   const { court: lienA, mission: ancienne } = choisi
   const evenement: Partial<Evenement> = {}
@@ -358,21 +360,12 @@ export async function ajouterAuTirage(env: Env, entrees: EntreesAjout): Promise<
     const valeur = ancienne[champ]
     if (valeur !== undefined) evenement[champ] = valeur
   }
-  const idee = nettoyerEnvie(entrees.idee ?? '')
-  const missionA: Mission = {
-    ...(ancienne.de !== undefined && { de: ancienne.de }),
-    pour: nom,
-    ...evenement,
-    ...(idee && { envie: idee }),
-    changee: true,
-  }
-  // L'idée que A avait pour sa cible passe au nouveau, avec la cible.
-  const missionNouveau: Mission = {
-    de: nom,
-    pour: ancienne.pour,
-    ...evenement,
-    ...(ancienne.envie && { envie: ancienne.envie }),
-  }
+  const { missionA, missionNouveau } = missionsDeLAjout(
+    ancienne,
+    nom,
+    evenement,
+    nettoyerEnvie(entrees.idee ?? ''),
+  )
   const remplace = await rechiffrerMissionCourte(missionA, lienA.cle)
   const neuf = await chiffrerMissionCourte(missionNouveau)
   const r = await tirage.ajouter(
@@ -382,17 +375,21 @@ export async function ajouterAuTirage(env: Env, entrees: EntreesAjout): Promise<
     neuf.donnees,
   )
   if (!r.ok) {
-    if (r.code === 'jeton') throw new ErreurOutil(t.jetonRefuse)
-    if (r.code === 'complet') throw new ErreurOutil(t.tirageComplet)
-    if (r.code === 'introuvable') throw new ErreurOutil(t.tirageEfface)
-    throw new Error('ajout-impossible')
+    switch (r.code) {
+      case 'jeton':
+        throw new ErreurOutil(t.jetonRefuse)
+      case 'complet':
+        throw new ErreurOutil(t.tirageComplet)
+      case 'introuvable':
+        throw new ErreurOutil(t.tirageEfface)
+      default:
+        throw new Error('ajout-impossible')
+    }
   }
   return {
     participant: nom,
     lien: adresseSite(env, fragmentCourt({ id: entrees.id, rang: r.rang, cle: neuf.cle }), langue),
-    ...(entrees.donneur !== undefined &&
-      nettoyerNom(entrees.donneur) !== '' &&
-      ancienne.de !== undefined && { donneur: ancienne.de }),
+    ...(donneurDemande !== '' && ancienne.de !== undefined && { donneur: ancienne.de }),
   }
 }
 

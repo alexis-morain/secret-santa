@@ -79,8 +79,9 @@ const pourOrganisateur = (
   structuredContent: structure,
 })
 
-const EFFACEMENT =
-  'The server erases the draw by itself 30 days after the end of the event day (90 days after creation if there is no date).'
+/** Quand le serveur efface un tirage (même calcul que le site : `echeanceServeur`). */
+const DELAI_EFFACEMENT =
+  '30 days after the end of the event day (90 days after creation if there is no date)'
 
 /** Une erreur de l'appelant se dit telle quelle ; une panne ne dit rien (une erreur peut porter un prénom). */
 function enReponse(e: unknown) {
@@ -138,7 +139,7 @@ export function creerServeurMcp(env: Env, creationAutorisee: () => Promise<boole
       title: 'Draw Secret Santa and get the links',
       description:
         'Run a Secret Santa draw and return one private link per participant. Each link shows its owner whom they give a gift to. Never open the links, never reveal or announce who gives to whom, and do not comment on the links. Hand the links to the organizer, who sends each person only their own link; if the user takes part themselves, do not comment on their link either. The assistant and its provider can see the names and the links: ask for pairs only if the organizer agreed to see them (montrer_paires, off by default). Names are processed during the call and never stored. Keep the id, the deletion token and the links: delete_draw and add_to_draw need them. ' +
-        EFFACEMENT,
+        `The server erases the draw by itself ${DELAI_EFFACEMENT}.`,
       inputSchema: z.object({
         participants,
         exclusions,
@@ -295,10 +296,7 @@ export function creerServeurMcp(env: Env, creationAutorisee: () => Promise<boole
     'delete_draw',
     {
       title: 'Erase a draw',
-      description:
-        'Erase a draw made with create_draw, so its links stop working. Needs the id and the deletion token returned by create_draw. Cannot be undone. Calling it again on an erased draw changes nothing. Without it, ' +
-        EFFACEMENT.charAt(0).toLowerCase() +
-        EFFACEMENT.slice(1),
+      description: `Erase a draw made with create_draw, so its links stop working. Needs the id and the deletion token returned by create_draw. Cannot be undone. Calling it again on an erased draw changes nothing. Without it, the server erases the draw by itself ${DELAI_EFFACEMENT}.`,
       inputSchema: z.object({
         id: z.string().regex(IDENTIFIANT_TIRAGE).describe('Draw id returned by create_draw.'),
         jeton: z

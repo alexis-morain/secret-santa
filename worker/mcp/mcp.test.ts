@@ -2,7 +2,7 @@ import { env, exports } from 'cloudflare:workers'
 import { runInDurableObject } from 'cloudflare:test'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { dechiffrerMissionCourte } from '../../src/crypto/lienChiffre'
-import { lireFragmentCourt } from '../../src/features/commun/liensCourts'
+import { fragmentCourt, lireFragmentCourt } from '../../src/features/commun/liensCourts'
 
 /**
  * Le MCP public de bout en bout, dans le vrai runtime : protocole (initialize, tools/list,
@@ -654,6 +654,12 @@ describe('add_to_draw', () => {
       expect(r.resultat.isError).toBe(true)
       expect(r.resultat.content[0]?.text).toMatch(message)
     }
+    // Bonne forme, mauvaise clé : refus, sans redire le lien (sa clé n'a pas à repasser).
+    const court = lireFragmentCourt(new URL(lienDe(t, 'Zélie')).hash.slice(1))!
+    const faux = `https://alexis.morain.fr/secretsanta/#${fragmentCourt({ ...court, cle: 'A'.repeat(22) })}`
+    const r = await appeler('add_to_draw', { ...base, liens: [faux], nouveau: 'Gaspard' })
+    expect(r.resultat.isError).toBe(true)
+    expect(r.resultat.content[0]?.text).not.toContain(faux)
     for (const nom of PRENOMS) {
       expect((await ouvrir(lienDe(t, nom)))?.pour).toBe(t.cibles.get(nom))
     }

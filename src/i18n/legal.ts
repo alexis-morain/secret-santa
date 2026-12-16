@@ -3,6 +3,8 @@
  * Les liens s'écrivent [texte](adresse), l'adresse pouvant être une ancre (#confidentialite).
  * Chaque affirmation est vérifiée dans le code ou docs/protocole.md : les changer sans les relire est une faute.
  */
+import { typographie } from './typographie'
+
 export type Bloc = string | readonly string[]
 
 export interface SectionLegale {
@@ -21,12 +23,6 @@ export interface Legal {
   mentions: PageLegaleTextes
   confidentialite: PageLegaleTextes
 }
-
-const N = ' '
-
-/** Espaces insécables du français : avant « : ; ? ! » et après « « ». */
-const typographie = (texte: string) =>
-  texte.replace(/ ([:;?!»])/g, `${N}$1`).replace(/« /g, `«${N}`)
 
 const typer = (page: PageLegaleTextes): PageLegaleTextes => ({
   ...page,
@@ -94,7 +90,7 @@ export const legalFr: Legal = {
         blocs: [
           'Quand tu lances un tirage, chaque mission est chiffrée dans ton navigateur, avec une clé neuve par lien. Les textes sont remplis à taille fixe et publiés dans un ordre mélangé : leur taille et leur rang ne disent rien des prénoms. Le serveur garde ces textes chiffrés. La clé reste dans la partie du lien après le #, que le navigateur n’envoie jamais.',
           'Avec le site, le serveur ne reçoit jamais les prénoms, les clés ni les paires (le MCP et les bots font exception, voir plus bas). Il voit le nombre de liens, l’heure de création et la date d’effacement.',
-          'Le tirage est effacé 30 jours après le jour de l’événement, ou 90 jours après sa création si tu n’as pas mis de date. Refaire le tirage ou « Effacer ce groupe » l’efface tout de suite, ou à la date prévue si le serveur ne répond pas.',
+          'Le tirage est effacé 30 jours après la fin de l’événement, ou 90 jours après sa création si tu n’as pas mis de date. Refaire le tirage ou « Effacer ce groupe » l’efface tout de suite, ou à la date prévue si le serveur ne répond pas.',
           'Si le serveur ne répond pas, l’appli te donne des liens longs à la place.',
         ],
       },
@@ -103,7 +99,7 @@ export const legalFr: Legal = {
         blocs: [
           'Dans ce mode, chacun s’inscrit depuis un lien d’invitation. Les prénoms, les idées de cadeau, les infos de l’événement et les messages sont chiffrés dans ton navigateur, avec une clé qui reste dans le lien d’invitation, après le #, que le navigateur n’envoie jamais. Le serveur garde ces textes chiffrés.',
           'Le serveur voit en clair la date de l’événement (pour programmer l’effacement), le nombre d’inscrits, les horaires, des identifiants anonymes et qui offre à qui sous la forme de ces identifiants, jamais les prénoms. Des jetons d’accès, il ne garde que l’empreinte (SHA-256).',
-          'Le groupe est effacé 30 jours après le jour de l’événement, ou 90 jours après sa création si l’organisateur n’a pas mis de date. L’organisateur peut l’effacer tout de suite, et un inscrit peut se désinscrire tant que le tirage n’est pas fait.',
+          'Le groupe est effacé 30 jours après la fin de l’événement, ou 90 jours après sa création si l’organisateur n’a pas mis de date. L’organisateur peut l’effacer tout de suite, et un inscrit peut se désinscrire tant que le tirage n’est pas fait.',
           'Ton navigateur garde les liens et les clés de tes groupes dans le stockage local, jusqu’à la date d’effacement du groupe, ou jusqu’à ce que le serveur ne te reconnaisse plus. L’organisateur n’a aucun moyen de récupérer son lien d’organisateur s’il le perd.',
         ],
       },
@@ -239,7 +235,7 @@ export const legalEn: Legal = {
         blocs: [
           'When you draw names, each assignment is encrypted in your browser, with a new key for each link. The texts are padded to a fixed size and published in a shuffled order, so their size and position say nothing about the names. The server keeps these encrypted texts. The key stays in the part of the link after the #, which the browser never sends.',
           'With the website, the server never receives the names, the keys or the pairs (the MCP and the bots are the exceptions, see below). It can see the number of links, the time they were created and the date they will be deleted.',
-          'The draw is deleted 30 days after the day of the event, or 90 days after it was created if you set no date. Drawing again or ‘Delete this group’ deletes it straight away, or on the scheduled date if the server doesn’t answer.',
+          'The draw is deleted 30 days after the end of the event, or 90 days after it was created if you set no date. Drawing again or ‘Delete this group’ deletes it straight away, or on the scheduled date if the server doesn’t answer.',
           'If the server doesn’t answer, the app gives you long links instead.',
         ],
       },
@@ -248,7 +244,7 @@ export const legalEn: Legal = {
         blocs: [
           'In this mode, everyone signs up from an invitation link. Names, gift ideas, event details and messages are encrypted in your browser, with a key that stays in the invitation link, after the #, which the browser never sends. The server keeps these encrypted texts.',
           'The server sees in clear the event date (to schedule deletion), the number of sign-ups, the times, anonymous identifiers and who gives to whom in the form of those identifiers, never the names. Of the access tokens it only keeps the fingerprint (SHA-256).',
-          'The group is deleted 30 days after the day of the event, or 90 days after it was created if the organiser set no date. The organiser can delete it straight away, and someone who signed up can leave until the draw is done.',
+          'The group is deleted 30 days after the end of the event, or 90 days after it was created if the organiser set no date. The organiser can delete it straight away, and someone who signed up can leave until the draw is done.',
           'Your browser keeps the links and keys of your groups in local storage, until the group’s deletion date or until the server no longer recognises you. The organiser has no way to recover their organiser link if they lose it.',
         ],
       },

@@ -48,6 +48,7 @@ interface Textes {
   dejaDansLeTirage: (nom: string) => string
   donneurAbsent: (nom: string) => string
   lienIllisible: (lien: string) => string
+  lienIndechiffrable: string
   lienAutreTirage: string
   tirageEfface: string
   tirageComplet: string
@@ -105,6 +106,8 @@ const fr: Textes = {
   donneurAbsent: (nom) =>
     `« ${nom} » n'est dans aucun des liens donnés : ajoute son lien à liens, ou laisse donneur vide pour tirer au hasard.`,
   lienIllisible: (lien) => `Ce lien n'est pas un lien de participant lisible : ${lien}`,
+  lienIndechiffrable:
+    "Un des liens donnés ne s'ouvre pas avec sa clé : vérifie qu'il est copié en entier.",
   lienAutreTirage: "Un des liens donnés appartient à un autre tirage que l'id indiqué.",
   tirageEfface: 'Ce tirage est effacé (ou inconnu) : il faut en refaire un.',
   tirageComplet: 'Ce tirage a atteint le nombre maximal de personnes ajoutées.',
@@ -171,6 +174,7 @@ const en: Textes = {
   donneurAbsent: (nom) =>
     `"${nom}" is not in any of the links given: add their link to liens, or leave donneur empty to pick at random.`,
   lienIllisible: (lien) => `This is not a readable participant link: ${lien}`,
+  lienIndechiffrable: 'One of the links does not open with its key: check it was copied in full.',
   lienAutreTirage: 'One of the links belongs to another draw than the given id.',
   tirageEfface: 'This draw is erased (or unknown): make a new one.',
   tirageComplet: 'This draw has reached the maximum number of people added.',

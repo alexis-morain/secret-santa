@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTextes } from '../../i18n/contexte'
 import { cheminLangue } from '../../i18n/langue'
 import { AvecLiens } from '../commun/AvecLiens'
+import { RetourCopie } from '../commun/RetourCopie'
+import { useCopie } from '../commun/useCopie'
 import { PiedDePage } from '../commun/PiedDePage'
 import { Bouton, Papier } from '../commun/ui'
 import { assistantDe } from './textesAssistant'
@@ -9,43 +11,23 @@ import { assistantDe } from './textesAssistant'
 /** Un texte à copier tel quel (adresse, commande) : montré en entier, copié d'un bouton. */
 function Copiable({
   valeur,
-  copier,
-  copie,
-  impossible,
+  textes,
 }: {
   valeur: string
-  copier: string
-  copie: string
-  impossible: string
+  textes: { copier: string; copie: string; impossible: string }
 }) {
-  const [etat, setEtat] = useState<'rien' | 'copie' | 'echec'>('rien')
-  const copierValeur = async () => {
-    try {
-      await navigator.clipboard.writeText(valeur)
-      setEtat('copie')
-    } catch {
-      setEtat('echec')
-    }
-  }
+  const { etat, copier } = useCopie(valeur)
   return (
     <>
       <Papier className="lien-invitation">
         <code>{valeur}</code>
       </Papier>
       <div className="actions-partage">
-        <Bouton variante="secondaire" onClick={() => void copierValeur()}>
-          {copier}
+        <Bouton variante="secondaire" onClick={() => void copier()}>
+          {textes.copier}
         </Bouton>
       </div>
-      <p className="retour-copie" role="status">
-        {etat === 'copie' ? copie : ''}
-      </p>
-      {etat === 'echec' && (
-        <label className="retour-copie">
-          {impossible}
-          <input readOnly value={valeur} onFocus={(e) => e.target.select()} />
-        </label>
-      )}
+      <RetourCopie etat={etat} valeur={valeur} textes={textes} />
     </>
   )
 }
@@ -79,9 +61,11 @@ export function AssistantIA() {
             <p>{t.adresseAide}</p>
             <Copiable
               valeur={adresse}
-              copier={t.copierAdresse}
-              copie={t.adresseCopiee}
-              impossible={t.copieImpossible}
+              textes={{
+                copier: t.copierAdresse,
+                copie: t.adresseCopiee,
+                impossible: t.copieImpossible,
+              }}
             />
           </section>
 
@@ -98,9 +82,11 @@ export function AssistantIA() {
               <p>{t.claudeCode}</p>
               <Copiable
                 valeur={commande}
-                copier={t.copierCommande}
-                copie={t.commandeCopiee}
-                impossible={t.copieImpossible}
+                textes={{
+                  copier: t.copierCommande,
+                  copie: t.commandeCopiee,
+                  impossible: t.copieImpossible,
+                }}
               />
             </section>
             <section aria-labelledby="titre-ia-chatgpt">
