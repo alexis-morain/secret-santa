@@ -13,6 +13,7 @@ import {
   traiterDiscord,
 } from './bots/discord'
 import { planifier } from './bots/taches'
+import { CHEMIN_MCP, repondreMcp } from './mcp/route'
 import { traiterTelegram } from './bots/telegram'
 import type { CodeEchec, Echec, Fil, Reglages } from './groupe'
 import {
@@ -608,4 +609,16 @@ app.delete('/groupes/:groupe', async (c) => {
   return c.body(null, 204)
 })
 
-export default app
+// Le MCP vit hors de /api : son chemin passe d'abord, tout le reste est l'API (ou les assets).
+export default {
+  fetch(request: Request, env: Env, ctx: ExecutionContext): Response | Promise<Response> {
+    if (new URL(request.url).pathname === CHEMIN_MCP) {
+      return repondreMcp(request, env, ctx, async (ip) => {
+        // Jamais posé en production : seul `wrangler dev --var` coupe la limitation (e2e locaux).
+        if (String(env.SANS_LIMITE_DEBIT) === '1') return true
+        return (await env.LIMITE_MCP.limit({ key: ip })).success
+      })
+    }
+    return app.fetch(request, env, ctx)
+  },
+} satisfies ExportedHandler<Env>

@@ -69,6 +69,8 @@ describe('confidentialité', () => {
     expect(page).toHaveTextContent('article 82')
     expect(page).toHaveTextContent('Cloudflare, Inc. héberge l’appli')
     expect(page).toHaveTextContent('Bots Telegram et Discord')
+    expect(page).toHaveTextContent('Assistants IA (MCP)')
+    expect(page).toHaveTextContent('le serveur reçoit en clair les prénoms')
     expect(page).toHaveTextContent('un bot est un serveur')
     expect(page).toHaveTextContent(
       'Tout est effacé 30 jours après le jour de l’événement, ou 60 jours après la création',
@@ -125,6 +127,8 @@ describe('confidentialité', () => {
     expect(page).toHaveTextContent('strictly necessary')
     expect(page).toHaveTextContent('Cloudflare, Inc. hosts the app')
     expect(page).toHaveTextContent('Telegram and Discord bots')
+    expect(page).toHaveTextContent('AI assistants (MCP)')
+    expect(page).toHaveTextContent('the server receives first names')
     expect(page).toHaveTextContent('a bot is a server')
     expect(page).toHaveTextContent('60 days after creation when there is no date')
     expect(page).toHaveTextContent('Telegram and Discord are third-party services')
