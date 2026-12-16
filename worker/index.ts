@@ -608,4 +608,27 @@ app.delete('/groupes/:groupe', async (c) => {
   return c.body(null, 204)
 })
 
-export default app
+// Le MCP vit hors de /api : son chemin passe d'abord, tout le reste est l'API (ou les assets).
+// Son code (SDK, zod) n'est chargé qu'au premier appel : il ne pèse pas sur le reste.
+const CHEMIN_MCP = '/secretsanta/mcp'
+
+/** Jamais posé en production : seul `wrangler dev --var` coupe la limitation (e2e locaux). */
+const limiteurs = (env: Env) => {
+  const coupee = String(env.SANS_LIMITE_DEBIT) === '1'
+  return {
+    appel: async (ip: string) => coupee || (await env.LIMITE_MCP.limit({ key: ip })).success,
+    // Même plafond que la création sur le site (10 par minute), compté à part : clé préfixée.
+    creation: async (ip: string) =>
+      coupee || (await env.LIMITE_CREATION.limit({ key: `mcp:${ip}` })).success,
+  }
+}
+
+export default {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    if (new URL(request.url).pathname === CHEMIN_MCP) {
+      const { repondreMcp } = await import('./mcp/route')
+      return repondreMcp(request, env, limiteurs(env))
+    }
+    return app.fetch(request, env, ctx)
+  },
+} satisfies ExportedHandler<Env>

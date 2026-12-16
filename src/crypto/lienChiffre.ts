@@ -41,10 +41,10 @@ async function chiffrer(
   contexte: Uint8Array<ArrayBuffer>,
   remplir: boolean,
 ): Promise<{ cle: string; donnees: string }> {
-  const cle = await crypto.subtle.generateKey({ name: ALGO, length: TAILLE_CLE * 8 }, true, [
+  const cle = (await crypto.subtle.generateKey({ name: ALGO, length: TAILLE_CLE * 8 }, true, [
     'encrypt',
-  ])
-  const cleBrute = new Uint8Array(await crypto.subtle.exportKey('raw', cle))
+  ])) as CryptoKey
+  const cleBrute = new Uint8Array((await crypto.subtle.exportKey('raw', cle)) as ArrayBuffer)
   return {
     cle: versBase64Url(cleBrute),
     donnees: await chiffrerAvec(cle, mission, contexte, remplir),
@@ -89,7 +89,10 @@ async function dechiffrer(
       cle,
       donnees.slice(TAILLE_VECTEUR),
     )
-    const valeur: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(clair))
+    // `ignoreBOM` : exigé par les types du projet Worker, qui ne le laissent pas facultatif (défaut inchangé).
+    const valeur: unknown = JSON.parse(
+      new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(clair),
+    )
     return estMission(valeur) ? valeur : null
   } catch {
     return null

@@ -93,7 +93,7 @@ export const legalFr: Legal = {
         titre: 'Liens courts',
         blocs: [
           'Quand tu lances un tirage, chaque mission est chiffrée dans ton navigateur, avec une clé neuve par lien. Les textes sont remplis à taille fixe et publiés dans un ordre mélangé : leur taille et leur rang ne disent rien des prénoms. Le serveur garde ces textes chiffrés. La clé reste dans la partie du lien après le #, que le navigateur n’envoie jamais.',
-          'Le serveur ne reçoit jamais les prénoms, les clés ni les paires. Il voit le nombre de liens, l’heure de création et la date d’effacement.',
+          'Avec le site, le serveur ne reçoit jamais les prénoms, les clés ni les paires (le MCP et les bots font exception, voir plus bas). Il voit le nombre de liens, l’heure de création et la date d’effacement.',
           'Le tirage est effacé 30 jours après le jour de l’événement, ou 90 jours après sa création si tu n’as pas mis de date. Refaire le tirage ou « Effacer ce groupe » l’efface tout de suite, ou à la date prévue si le serveur ne répond pas.',
           'Si le serveur ne répond pas, l’appli te donne des liens longs à la place.',
         ],
@@ -121,6 +121,13 @@ export const legalFr: Legal = {
           'Si tu lances ou rejoins un Secret Santa par le bot Telegram ou Discord, la protection est différente de celle du site : un bot est un serveur, il lit en clair les prénoms (ceux de ton profil Telegram ou Discord) et garde en clair les identifiants, le budget, la date et qui offre à qui, pour pouvoir renvoyer un message privé. Rien n’est chiffré avec une clé que seuls les participants détiendraient.',
           'Tout est effacé 30 jours après le jour de l’événement, ou 60 jours après la création quand il n’y a pas de date. Les journaux de l’appli ne contiennent ni prénom ni paire, et rien n’est transmis à personne d’autre que Telegram ou Discord, qui acheminent les messages.',
           'Telegram et Discord sont des services tiers, avec leurs propres règles : ils voient les messages du groupe et les messages privés du bot, et peuvent traiter des données hors de l’Union européenne. Consulte leurs politiques de confidentialité. Le bot ne tire que si tu le demandes : ce traitement répond au service que tu demandes (RGPD, article 6.1.b). Pour l’effacement ou l’accès, écris à l’adresse de contact.',
+        ],
+      },
+      {
+        titre: 'Assistants IA (MCP)',
+        blocs: [
+          'Le site propose aussi un serveur MCP public, pour faire un tirage depuis un assistant IA (Claude, ChatGPT, Claude Code…). Là aussi, la protection diffère de celle du site : il n’y a pas de navigateur pour chiffrer, donc le serveur reçoit en clair les prénoms, les exclusions, le lieu, le budget, les notes et les idées de cadeau, le temps de l’appel. Il tire, chiffre chaque mission avec une clé neuve, publie seulement les textes chiffrés (comme le fait le site pour les liens courts), renvoie les liens, puis oublie le reste. Aucun prénom n’est écrit sur le serveur ni dans les journaux, et les paires ne sont rendues que si l’assistant les demande.',
+          'L’assistant que tu utilises et son fournisseur voient en revanche les prénoms et les liens, donc peuvent ouvrir les liens : c’est le même niveau de confiance que l’organisateur qui prépare les liens à la main. Leurs règles sont les leurs ; consulte leur politique de confidentialité. Comme pour les liens courts, le tirage est effacé 30 jours après le jour de l’événement, ou 90 jours après la création sans date, ou tout de suite sur demande (outil de suppression). La limitation du débit repose sur l’adresse IP de l’appelant, sans la garder.',
         ],
       },
       {
@@ -231,7 +238,7 @@ export const legalEn: Legal = {
         titre: 'Short links',
         blocs: [
           'When you draw names, each assignment is encrypted in your browser, with a new key for each link. The texts are padded to a fixed size and published in a shuffled order, so their size and position say nothing about the names. The server keeps these encrypted texts. The key stays in the part of the link after the #, which the browser never sends.',
-          'The server never receives the names, the keys or the pairs. It can see the number of links, the time they were created and the date they will be deleted.',
+          'With the website, the server never receives the names, the keys or the pairs (the MCP and the bots are the exceptions, see below). It can see the number of links, the time they were created and the date they will be deleted.',
           'The draw is deleted 30 days after the day of the event, or 90 days after it was created if you set no date. Drawing again or ‘Delete this group’ deletes it straight away, or on the scheduled date if the server doesn’t answer.',
           'If the server doesn’t answer, the app gives you long links instead.',
         ],
@@ -259,6 +266,13 @@ export const legalEn: Legal = {
           'If you start or join a Secret Santa through the Telegram or Discord bot, the protection differs from the website: a bot is a server, it reads first names in clear (those of your Telegram or Discord profile) and keeps in clear the identifiers, the budget, the date and who gives to whom, so it can resend a private message. Nothing is encrypted with a key that only participants would hold.',
           'Everything is deleted 30 days after the day of the event, or 60 days after creation when there is no date. The app’s logs contain no first name and no pair, and nothing is passed on to anyone but Telegram or Discord, which carry the messages.',
           'Telegram and Discord are third-party services with their own rules: they see the group’s messages and the bot’s private messages, and may process data outside the European Union. See their privacy policies. The bot only draws when you ask it to: this processing is part of the service you request (GDPR, article 6.1.b). For access or deletion, write to the contact address.',
+        ],
+      },
+      {
+        titre: 'AI assistants (MCP)',
+        blocs: [
+          'The site also offers a public MCP server, to run a draw from an AI assistant (Claude, ChatGPT, Claude Code…). Here too the protection differs from the website: there is no browser to encrypt, so the server receives first names, exclusions, place, budget, notes and gift ideas in clear, for the time of the call. It draws, encrypts each assignment with a fresh key, publishes only the encrypted texts (as the website does for short links), returns the links, then forgets the rest. No first name is written to the server or to the logs, and the pairs are only returned if the assistant asks for them.',
+          'The assistant you use and its provider, however, see the first names and the links, so they can open the links: this is the same level of trust as an organiser preparing the links by hand. Their rules are their own; see their privacy policy. As with short links, the draw is deleted 30 days after the day of the event, or 90 days after creation with no date, or right away on request (the delete tool). Rate limiting relies on the caller’s IP address, without keeping it.',
         ],
       },
       {

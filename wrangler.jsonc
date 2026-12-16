@@ -15,7 +15,7 @@
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/secretsanta/api/*"],
+    "run_worker_first": ["/secretsanta/api/*", "/secretsanta/mcp"],
   },
   // Un Durable Object (stockage SQLite) par groupe : isole les groupes et rend le tirage atomique.
   "durable_objects": {
@@ -69,6 +69,8 @@
     { "name": "LIMITE_LECTURE", "namespace_id": "1005", "simple": { "limit": 60, "period": 60 } },
     // Rappels : changements d'adresse mail, par groupe et par adresse.
     { "name": "LIMITE_MAIL", "namespace_id": "1006", "simple": { "limit": 5, "period": 60 } },
+    // MCP public : appels POST, par adresse. Large, car beaucoup d'utilisateurs partagent l'adresse d'un fournisseur de LLM.
+    { "name": "LIMITE_MCP", "namespace_id": "1007", "simple": { "limit": 120, "period": 60 } },
   ],
   "observability": { "enabled": true },
   // Deux routes précises : seul ce chemin quitte le site vitrine (Vercel).
