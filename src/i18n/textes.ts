@@ -78,6 +78,9 @@ export const fr = {
     menuAutres: 'Autres façons de tirer',
     assistant: 'Avec un assistant IA',
     bots: 'Avec Telegram ou Discord',
+    menuSoutien: 'Soutenir le projet',
+    soutien: 'Soutenir',
+    soutienAdresse: '#soutenir',
   },
   evenement: {
     date: 'Date',
@@ -492,6 +495,9 @@ export const en: Textes = {
     menuAutres: 'Other ways to draw',
     assistant: 'With an AI assistant',
     bots: 'With Telegram or Discord',
+    menuSoutien: 'Support the project',
+    soutien: 'Support',
+    soutienAdresse: '#support',
   },
   evenement: {
     date: 'Date',

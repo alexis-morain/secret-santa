@@ -164,6 +164,10 @@ Aucune image générée. Les illustrations du site sont du domaine public ou en 
 
 Polices : Libre Franklin et Source Serif 4 (SIL Open Font License), hébergées avec le site.
 
+## Soutenir
+
+Secret Santa est gratuit et sans publicité. Si tu veux aider à le garder en ligne : [la page de soutien](https://alexis.morain.fr/secretsanta/#soutenir) ou [GitHub Sponsors](https://github.com/sponsors/alexis-morain). Soutien volontaire, sans contrepartie, pas de reçu fiscal.
+
 ## Licence
 
 MIT. Projet d'[Alexis Morain](https://www.linkedin.com/in/alexis-morain/).
